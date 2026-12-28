@@ -102,17 +102,16 @@ v1.0.0 控制台 API 契约：
 - 诊断包与任何 API（除本地回环按需读取的 `/api/workspaces/:id/owner-password` 外）不得包含 `ownerToken`、`consoleAuthToken` 或任何凭据。
 - THINKING ORBIT 圆环必须由 `progress` 驱动，环心显示活跃子代理数，环底显示服务端自动兜底摘要。
 
-### 0.4 回归验证命令与当前证据
+### 0.4 回归验证命令与当前证据（v1.0.0 · 2026-12-28）
 
-- 预览阶段（已完成）：
-  - `node --check` 通过（抽取预览内联脚本到临时 JS 后校验）。
-  - 1440×900 桌面与 390×844 移动视口通过 CDP 真实渲染截图；1440 宽 `scrollWidth == innerWidth`，390 宽 `scrollWidth == innerWidth`；390 宽下 10 个工作区时 chips 内部横向滚动 `scrollWidth 582 > clientWidth 358`，页面无横向溢出。
-  - Headless Chrome 业务交互回归：初始状态 / 启停 / 空闲与停止 / 复制入口 / Owner 遮罩与显示 / 续接指令 / 行展开 / 活动页签 / 终止后台任务 / 技能页 / 隧道启停与日志 / 归档 / 新增 / 编辑 / 删除 / 全部退出 / 多工作区 chips 滚动 / 零 JS 例外，全部通过。
-  - 已知环境限制：无头 Chrome 对 `file://` 剪贴板写入返回拒绝，复制按钮走 `navigator.clipboard → execCommand('copy')` 降级并显示中文失败提示；真实有界面 Chrome 需手工点按复核剪贴板。
-- 正式 Phase 1（待实现后强制执行）：
-  - `node --test`（或项目测试脚本）覆盖 Host 路由、工作区状态机、归档、续接指令模板、SSE 广播；
-  - `scripts/smoke-*.mjs` 真实启动 Lite 并验证 `/api/state`、SSE 活动、隧道状态与服务优雅退出；
-  - 控制台真实页面 1440×900 / 390×844 截图复检，并与本节业务入口逐项对账。
+- **正式实现验证（本次发布前复跑，Node `v24.22.3`）**：
+  - `node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit` → 通过（exit 0）。
+  - `node node_modules/typescript/bin/tsc -p tsconfig.json` → 构建通过（exit 0）。
+  - `node --import ./bin/silence-sqlite-warning.js --test dist/tests/lite.test.js dist/tests/ops.test.js dist/tests/security.test.js` → **10 pass / 0 fail / 3 suites**。
+  - 测试覆盖：Host 路由与 `/web` 阻断、双 OAuth client 与 16 工具 schema、中文输出与后台任务接管、工作区别名校验与 CRUD、SSE 初始状态、Path Jail / 只读 / Code Mode 去 `fetch` / `clientId` 写入租约、脱敏、单实例锁与隧道槽位脚本 dry-run。
+- **预览阶段（历史证据，设计文件保留在 `docs/ui-redesign/preview/`）**：
+  - `node --check` 通过；1440×900 与 390×844 真实渲染截图均无横向溢出；Headless Chrome 业务交互回归通过。
+  - 已知环境限制：无头 Chrome 对 `file://` 剪贴板写入返回拒绝；正式 v1.0.0 控制台的复制入口由真实浏览器验证（见 CHANGELOG 的真实环境 E2E 记录）。
 
 ## 1. 风格定位与来源
 

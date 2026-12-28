@@ -8,9 +8,11 @@
 
 **简体中文** · [English](README.en.md)
 
-Gemini Workspace Lite 是运行在 Windows 11 本机的轻量级 MCP 宿主与多工作区控制台。它通过 **Google Gemini 网页版官方自定义连接器**接入用户本地的多个代码工作区，并用共享的 SQLite 状态保存任务进度、待办、交接摘要和后台任务，让不同的 Gemini 账号可以手动接续同一项工作。
+**让网页版 Gemini 直接读写你电脑上的本地文件、运行命令做开发，并支持多个子代理并行协作。**
 
-它适合希望在本地以较低资源开销长期运行 Gemini MCP、同时管理多个仓库，并经常在多个 Google 账号之间切换继续任务的开发者。
+Gemini Workspace Lite 是运行在 Windows 11 本机的轻量级 MCP 服务与多工作区控制台。它通过 **Google Gemini 网页版官方自定义连接器**，把本地代码仓库的文件读取、搜索编辑与命令执行能力交给 Gemini：网页版 Gemini 不只是给出建议，而是能直接读代码、改代码、跑测试完成开发；在 Gemini 任务模式下，多个云端子代理还能各自建立独立 MCP 会话，并行调用同一个本地工作区。共享的 SQLite 状态保存任务进度、待办、交接摘要和后台任务，让不同的 Gemini 账号也可以手动接续同一项工作。
+
+它同时适合需要在本地以较低资源开销管理多个仓库、精细控制访问边界，并经常在多个 Google 账号之间切换继续任务的开发者。
 
 > **合规边界**：本项目仅通过官方 Custom Connectors（Streamable HTTP + OAuth 2.1）与 Cloudflare Named Tunnel 接入 Gemini 网页版。**不使用 Gemini API Key、不做逆向工程、不抓 Cookie、不自动操作浏览器、不自动切换账号。** Gemini 账号中的聊天历史不会被读取、迁移或共享。
 
@@ -33,9 +35,11 @@ Gemini Workspace Lite 是运行在 Windows 11 本机的轻量级 MCP 宿主与�
 
 ## 核心特性
 
+- **网页版 Gemini 直连本地工作区**：通过官方 Custom Connector，Gemini 网页版可以真正读取本地仓库文件、检索代码、编辑文件并执行命令与测试，把「给建议」变成「直接开发」。
+- **原生支持多个并行子代理**：Gemini 任务模式（Task）可同时派生多个云端子代理；每个子代理拥有独立的 MCP 会话、后台任务与通知队列，并发调用同一工作区不串台。写入租约按 OAuth `clientId` 账号级隔离，同账号下的并行子代理共享写入权限。
+- **多账号手动接力**：`resume_work`、`update_plan`、`save_handoff` 读写同一工作区的 SQLite 状态；控制台一键生成续接指令，换号后可从待办、交接摘要、Git 状态与最近失败命令继续。
 - **单进程、零 Docker 依赖**：一个 Node.js 进程承载 MCP 网关与本地控制台，并托管一个 `cloudflared` 子进程；使用内置 `node:sqlite`，不需要 WSL、Electron 或额外数据库。
 - **单端口多工作区**：所有工作区共享 `127.0.0.1:7676`，按请求 `Host` 与可选的 `aliasHosts` 分发；新增、编辑、启动或停止工作区都不会重启隧道。
-- **多账号手动接力**：`resume_work`、`update_plan`、`save_handoff` 读写同一工作区的 SQLite 状态；控制台一键生成续接指令，换号后可从待办、交接摘要、Git 状态与最近失败命令继续。
 - **完整 MCP 工具集**：保留并整合文件读写、命令执行、跨会话后台任务、批量检索／编辑／校验、Code Mode 与任务交接，共 16 个 Gemini 安全工具。
 - **实时本地控制台**：零构建原生单页，通过 SSE 推送活动与状态；支持活动筛选与展开、技能开关、别名管理、归档任务恢复、写入租约释放与脱敏诊断导出。
 - **可配置的安全边界**：Path Jail 路径边界、只读模式、按 OAuth `clientId` 作用域的写入租约、控制台 Host/Origin 校验，以及日志与诊断脱敏。

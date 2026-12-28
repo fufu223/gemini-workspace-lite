@@ -8,9 +8,11 @@
 
 [简体中文](README.md) · **English**
 
-Gemini Workspace Lite is a lightweight local MCP host and multi-workspace console for Windows 11. It connects multiple local code workspaces to **Google Gemini Web Custom Connectors** and keeps task progress, plans, handoff summaries, and background jobs in a shared SQLite state, so different Gemini accounts can manually pick up the same work.
+**Give Google Gemini Web direct access to your local files and shell so it can build real software—and let multiple Task subagents work in parallel.**
 
-It is built for developers who want a low-overhead local MCP service for Gemini, need to manage several repositories at once, and frequently switch between Google accounts while continuing a task.
+Gemini Workspace Lite is a lightweight MCP host and multi-workspace console running locally on Windows 11. Through **Google Gemini Web's official Custom Connectors**, it lets Gemini Web read and edit files in your local repositories, search code, and run commands and tests—so Gemini Web does more than suggest changes: it actually develops against your codebase. In Gemini Task mode, multiple cloud subagents can each open an independent MCP session and call the same local workspace concurrently. Shared SQLite state preserves task progress, plans, handoff summaries, and background jobs, so different Google accounts can also manually pick up the same work.
+
+It is also built for developers who need a low-overhead local MCP service for several repositories, fine-grained access boundaries, and handoff between Google accounts.
 
 > **Compliance boundary**: This project connects exclusively through official Gemini Web Custom Connectors (Streamable HTTP + OAuth 2.1) and Cloudflare Named Tunnels. **No Gemini API keys, no reverse engineering, no cookie scraping, no browser automation, and no automatic account switching.** Chat history stored in Gemini accounts is never read, migrated, or shared.
 
@@ -33,9 +35,11 @@ It is built for developers who want a low-overhead local MCP service for Gemini,
 
 ## Features
 
+- **Gemini Web, wired directly into your local workspace**: Through an official Custom Connector, Gemini Web can actually read files in your local repositories, search and edit code, and run commands and tests—turning suggestions into working changes.
+- **Native support for parallel subagents**: Gemini Task mode can spawn multiple cloud subagents at once; each gets its own MCP session, background jobs, and notification queue, so concurrent calls to one workspace never collide. Write leases are scoped by OAuth `clientId`, so parallel subagents under the same account share write access.
+- **Manual multi-account handoff**: `resume_work`, `update_plan`, and `save_handoff` read and write one workspace's SQLite state. The console generates a resume prompt with one click, so a second account can continue from the plan, handoff summary, Git snapshot, and recent failures.
 - **Single process, no Docker dependency**: One Node.js process hosts the MCP gateway and local console and manages one `cloudflared` child process. It uses built-in `node:sqlite` and needs no WSL, Electron shell, or external database.
 - **Multiple workspaces on one port**: Every workspace shares `127.0.0.1:7676` and is routed by the request `Host` header plus optional `aliasHosts`. Adding, editing, starting, or stopping a workspace never restarts the tunnel.
-- **Manual multi-account handoff**: `resume_work`, `update_plan`, and `save_handoff` read and write one workspace's SQLite state. The console generates a resume prompt with one click, so a second account can continue from the plan, handoff summary, Git snapshot, and recent failures.
 - **Complete MCP toolset**: 16 Gemini-safe tools covering file editing, command execution, cross-session background jobs, batch reading/editing/checks, Code Mode, and task handoff.
 - **Real-time local console**: A zero-build native single-page app with SSE updates, activity filtering and expansion, skill toggles, account aliases, archived task restore, write-lease release, and redacted diagnostics export.
 - **Configurable security boundaries**: Path Jail, read-only mode, OAuth `clientId`-scoped write leases, console Host/Origin validation, and redaction for logs and diagnostics.

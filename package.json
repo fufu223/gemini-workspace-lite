@@ -1,7 +1,7 @@
 {
   "name": "gemini-workspace-lite",
   "version": "1.0.0",
-  "description": "Lightweight single-process multi-workspace MCP host and handoff console for Gemini Web Custom Connectors on Windows.",
+  "description": "让 Google Gemini 网页版直接读写本地文件、运行命令与测试进行开发，并支持多个子代理并行协作；轻量级 Windows MCP 宿主与多工作区控制台。",
   "type": "module",
   "license": "MIT",
   "author": "fufu223",

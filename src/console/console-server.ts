@@ -1,0 +1,767 @@
+import { timingSafeEqual } from "node:crypto";
+import express, { type NextFunction, type Request, type Response } from "express";
+import type { ConfigStore, UpdateWorkspacePatch } from "../runtime/config-store.js";
+import type { McpGateway } from "../runtime/mcp-gateway.js";
+import type { TunnelManager } from "../runtime/tunnel-manager.js";
+import {
+  LITE_VERSION,
+  type ConsoleSseEvent,
+  type ConsoleStateResponse,
+  type WorkspaceSnapshot,
+} from "../types.js";
+
+const SSE_HEARTBEAT_MS = 25_000;
+const CONSOLE_SESSION_COOKIE = "lite_console_session";
+const ALLOWED_LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+const SENSITIVE_KEY_RE = /^(ownerToken|password|secret|token|authorization|cookie|consoleAuthToken|apiKey)$/i;
+
+export interface ConsoleServerOptions {
+  configStore: ConfigStore;
+  gateway: McpGateway;
+  tunnel: TunnelManager;
+  publicDir: string;
+  consoleAuthToken?: string;
+  onExitAll: () => void;
+}
+
+export interface ConsoleServerHandle {
+  app: express.Express;
+  broadcast: (ev: ConsoleSseEvent) => void;
+  closeSseClients: () => void;
+}
+
+function getParam(raw: string | string[] | undefined): string {
+  if (Array.isArray(raw)) return raw[0] ?? "";
+  return typeof raw === "string" ? raw : "";
+}
+
+function getErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message.trim()) return err.message;
+  return fallback;
+}
+
+function isClientValidationError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const msg = err.message;
+  return (
+    msg.includes("不能为空") ||
+    msg.includes("格式无效") ||
+    msg.includes("绝对路径") ||
+    msg.includes("已存在") ||
+    msg.includes("已被工作区") ||
+    msg.includes("至少需要保留一个") ||
+    msg.includes("非法的工作区") ||
+    msg.includes("别名") ||
+    msg.includes("租约") ||
+    msg.includes("重复") ||
+    msg.includes("冲突") ||
+    msg.includes("只读") ||
+    msg.includes("无效")
+  );
+}
+
+function isNotFoundError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return (
+    err.message.includes("未找到工作区") ||
+    err.message.includes("未找到任务") ||
+    err.message.includes("未找到归档任务") ||
+    err.message.includes("未找到后台任务")
+  );
+}
+
+function isLoopbackAddress(addr: string | undefined): boolean {
+  if (!addr) return false;
+  return addr === "127.0.0.1" || addr === "::1" || addr === "::ffff:127.0.0.1";
+}
+
+function extractHostHostname(rawHost: string | undefined): string {
+  if (!rawHost) return "";
+  const trimmed = rawHost.trim().toLowerCase();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("[")) {
+    const end = trimmed.indexOf("]");
+    return end >= 0 ? trimmed.slice(0, end + 1) : "";
+  }
+  const colonIdx = trimmed.indexOf(":");
+  return colonIdx >= 0 ? trimmed.slice(0, colonIdx) : trimmed;
+}
+
+function timingSafeMatch(provided: string | undefined, expected: string): boolean {
+  if (!provided || !expected) return false;
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+function parseCookieValue(cookieHeader: string | undefined, name: string): string | undefined {
+  if (!cookieHeader) return undefined;
+  const parts = cookieHeader.split(";");
+  for (const part of parts) {
+    const eqIdx = part.indexOf("=");
+    if (eqIdx <= 0) continue;
+    const key = part.slice(0, eqIdx).trim();
+    if (key !== name) continue;
+    const rawVal = part.slice(eqIdx + 1).trim();
+    try {
+      return decodeURIComponent(rawVal);
+    } catch {
+      return rawVal;
+    }
+  }
+  return undefined;
+}
+
+function isAuthorizedRequest(req: Request, expectedToken: string): boolean {
+  const cookieToken = parseCookieValue(req.headers.cookie, CONSOLE_SESSION_COOKIE);
+  if (timingSafeMatch(cookieToken, expectedToken)) return true;
+  const headerToken = req.headers["x-lite-token"];
+  if (typeof headerToken === "string" && timingSafeMatch(headerToken.trim(), expectedToken)) return true;
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === "string" && /^Bearer\s+/i.test(authHeader)) {
+    const bearer = authHeader.replace(/^Bearer\s+/i, "").trim();
+    if (timingSafeMatch(bearer, expectedToken)) return true;
+  }
+  return false;
+}
+
+function redactSecrets(value: unknown, seen = new WeakSet<object>()): unknown {
+  if (value === null || typeof value !== "object") return value;
+  if (seen.has(value)) return "[Circular]";
+  seen.add(value);
+  if (Array.isArray(value)) {
+    return value.map((item) => redactSecrets(item, seen));
+  }
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (SENSITIVE_KEY_RE.test(k)) continue;
+    out[k] = redactSecrets(v, seen);
+  }
+  return out;
+}
+
+const LOGIN_REQUIRED_HTML = `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lite · 需要访问令牌</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;
+    font-family:"Segoe UI Variable Text","Noto Sans SC","Microsoft YaHei UI",sans-serif;
+    color:#1c2a25;background:radial-gradient(900px 560px at 8% -10%,#ffe6d5 0%,transparent 60%),radial-gradient(840px 520px at 104% 6%,#dcefe5 0%,transparent 56%),#f5f1ea;}
+  main{max-width:420px;width:100%;background:#fffdf8;border:1px solid rgba(28,42,37,.08);
+    border-radius:24px;padding:28px 26px;box-shadow:0 16px 44px rgba(92,72,44,.08);}
+  h1{margin:0 0 10px;font-size:20px;font-weight:600;letter-spacing:0;color:#16241f;}
+  p{margin:0;font-size:13px;line-height:1.7;color:#5b6960;}
+  code{font-family:"Cascadia Code","Cascadia Mono",monospace;background:#f3eee5;padding:2px 6px;border-radius:6px;font-size:12px;color:#1c2a25;}
+</style>
+</head>
+<body>
+<main>
+  <h1>需要控制台访问令牌</h1>
+  <p>当前实例已启用本地访问保护（<code>LITE_CONSOLE_AUTH=1</code>）。请使用启动终端中打印的一次性本地登录链接打开控制台。</p>
+</main>
+</body>
+</html>`;
+
+function sendError(res: Response, status: number, message: string): void {
+  res.status(status).json({ error: message });
+}
+
+function formatSseMessage(ev: ConsoleSseEvent): string {
+  return `data: ${JSON.stringify(ev)}\n\n`;
+}
+
+function findWorkspaceSnapshot(
+  configStore: ConfigStore,
+  gateway: McpGateway,
+  id: string,
+): WorkspaceSnapshot | undefined {
+  const cfg = configStore.getWorkspace(id);
+  if (!cfg) return undefined;
+  return gateway.getWorkspaceSnapshot(cfg);
+}
+
+function buildStateResponse(options: ConsoleServerOptions): ConsoleStateResponse {
+  const ports = options.configStore.getPorts();
+  return {
+    version: LITE_VERSION,
+    mcpPort: ports.mcpPort,
+    consolePort: ports.consolePort,
+    workspaces: options.gateway.getAllSnapshots(options.configStore.listWorkspaces()),
+    tunnel: options.tunnel.getSnapshot(),
+  };
+}
+
+export function createConsoleServer(options: ConsoleServerOptions): ConsoleServerHandle {
+  const { configStore, gateway, tunnel, publicDir, onExitAll } = options;
+  const app = express();
+  const sseClients = new Set<Response>();
+  let exitTriggered = false;
+
+  const broadcast = (ev: ConsoleSseEvent): void => {
+    if (sseClients.size === 0) return;
+    const chunk = formatSseMessage(ev);
+    for (const client of sseClients) {
+      if (client.writableEnded || client.destroyed) {
+        sseClients.delete(client);
+        continue;
+      }
+      try {
+        client.write(chunk);
+      } catch {
+        sseClients.delete(client);
+      }
+    }
+  };
+
+  const heartbeat = setInterval(() => {
+    if (sseClients.size === 0) return;
+    for (const client of sseClients) {
+      if (client.writableEnded || client.destroyed) {
+        sseClients.delete(client);
+        continue;
+      }
+      try {
+        client.write(": ping\n\n");
+      } catch {
+        sseClients.delete(client);
+      }
+    }
+  }, SSE_HEARTBEAT_MS);
+  heartbeat.unref();
+
+  const closeSseClients = (): void => {
+    clearInterval(heartbeat);
+    for (const client of sseClients) {
+      try {
+        client.end();
+      } catch {
+        // Ignore stream close errors during shutdown.
+      }
+    }
+    sseClients.clear();
+  };
+
+  const broadcastState = (): void => {
+    broadcast({
+      type: "state",
+      payload: buildStateResponse(options),
+      ts: new Date().toISOString(),
+    });
+  };
+
+  const broadcastWorkspace = (snapshot: WorkspaceSnapshot): void => {
+    broadcast({
+      type: "workspace",
+      workspaceId: snapshot.id,
+      payload: snapshot,
+      ts: new Date().toISOString(),
+    });
+  };
+
+  app.disable("x-powered-by");
+
+  // Anti-DNS-rebinding Host validation & anti-CSRF Origin validation.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const hostname = extractHostHostname(req.headers.host);
+    if (!ALLOWED_LOOPBACK_HOSTS.has(hostname)) {
+      sendError(res, 403, "仅允许本机回环 Host 访问。");
+      return;
+    }
+
+    if (req.path === "/api" || req.path.startsWith("/api/")) {
+      const origin = req.headers.origin;
+      if (typeof origin === "string" && origin.trim()) {
+        let originHostname = "";
+        try {
+          originHostname = new URL(origin.trim()).hostname.toLowerCase();
+        } catch {
+          sendError(res, 403, "拒绝跨站请求。");
+          return;
+        }
+        if (!ALLOWED_LOOPBACK_HOSTS.has(originHostname)) {
+          sendError(res, 403, "拒绝跨站请求。");
+          return;
+        }
+      }
+    }
+
+    next();
+  });
+
+  // Optional console access token (enabled when LITE_CONSOLE_AUTH=1).
+  if (options.consoleAuthToken) {
+    const expectedToken = options.consoleAuthToken;
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      if (req.method === "GET" && req.path === "/" && typeof req.query.token === "string") {
+        if (timingSafeMatch(req.query.token, expectedToken)) {
+          res.setHeader(
+            "Set-Cookie",
+            `${CONSOLE_SESSION_COOKIE}=${encodeURIComponent(expectedToken)}; HttpOnly; SameSite=Strict; Path=/`,
+          );
+          res.setHeader("Cache-Control", "no-store");
+          res.redirect(302, "/");
+          return;
+        }
+      }
+
+      if (isAuthorizedRequest(req, expectedToken)) {
+        next();
+        return;
+      }
+
+      if (req.path === "/api" || req.path.startsWith("/api/")) {
+        sendError(res, 401, "需要控制台访问令牌。");
+        return;
+      }
+
+      if (req.path === "/" || req.path === "/index.html") {
+        res.status(401);
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.setHeader("Cache-Control", "no-store");
+        res.send(LOGIN_REQUIRED_HTML);
+        return;
+      }
+
+      next();
+    });
+  }
+
+  app.use(express.json({ limit: "1mb" }));
+
+  app.get("/api/state", (_req: Request, res: Response) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json(buildStateResponse(options));
+  });
+
+  app.get("/api/workspaces/:id/owner-password", (req: Request, res: Response) => {
+    if (!isLoopbackAddress(req.socket.remoteAddress)) {
+      sendError(res, 403, "仅允许本机回环地址读取 Owner Password。");
+      return;
+    }
+    const id = getParam(req.params.id);
+    if (!configStore.getWorkspace(id)) {
+      sendError(res, 404, `未找到工作区：“${id}”。`);
+      return;
+    }
+    try {
+      const ownerToken = configStore.getOwnerToken(id);
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Pragma", "no-cache");
+      res.json({ ownerToken });
+    } catch (err) {
+      sendError(res, 500, getErrorMessage(err, "读取 Owner Password 失败。"));
+    }
+  });
+
+  app.get("/api/events", (req: Request, res: Response) => {
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders();
+
+    sseClients.add(res);
+    const initial: ConsoleSseEvent = {
+      type: "state",
+      payload: buildStateResponse(options),
+      ts: new Date().toISOString(),
+    };
+    res.write(formatSseMessage(initial));
+
+    const cleanup = (): void => {
+      sseClients.delete(res);
+    };
+    req.on("close", cleanup);
+    res.on("close", cleanup);
+    res.on("error", cleanup);
+  });
+
+  app.post("/api/workspaces", (req: Request, res: Response) => {
+    const body = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : null;
+    if (!body) {
+      sendError(res, 400, "请求体必须是 JSON 对象。");
+      return;
+    }
+    const name = typeof body.name === "string" ? body.name : "";
+    const wsPath = typeof body.path === "string" ? body.path : "";
+    const host = typeof body.host === "string" ? body.host : "";
+    const aliasHosts = Array.isArray(body.aliasHosts)
+      ? body.aliasHosts.filter((h): h is string => typeof h === "string")
+      : undefined;
+    const skillPaths = Array.isArray(body.skillPaths)
+      ? body.skillPaths.filter((p): p is string => typeof p === "string")
+      : undefined;
+    const disabledSkills = Array.isArray(body.disabledSkills)
+      ? body.disabledSkills.filter((s): s is string => typeof s === "string")
+      : undefined;
+    const codeMode = typeof body.codeMode === "boolean" ? body.codeMode : undefined;
+    const readOnly = typeof body.readOnly === "boolean" ? body.readOnly : undefined;
+    const pathJail = typeof body.pathJail === "boolean" ? body.pathJail : undefined;
+    const writeLeaseTtlMs =
+      typeof body.writeLeaseTtlMs === "number" && Number.isFinite(body.writeLeaseTtlMs)
+        ? body.writeLeaseTtlMs
+        : undefined;
+
+    try {
+      const created = configStore.addWorkspace({
+        name,
+        path: wsPath,
+        host,
+        ...(aliasHosts !== undefined ? { aliasHosts } : {}),
+        ...(skillPaths !== undefined ? { skillPaths } : {}),
+        ...(disabledSkills !== undefined ? { disabledSkills } : {}),
+        ...(codeMode !== undefined ? { codeMode } : {}),
+        ...(readOnly !== undefined ? { readOnly } : {}),
+        ...(pathJail !== undefined ? { pathJail } : {}),
+        ...(writeLeaseTtlMs !== undefined ? { writeLeaseTtlMs } : {}),
+      });
+      broadcastState();
+      const snapshot = findWorkspaceSnapshot(configStore, gateway, created.id);
+      if (snapshot) {
+        res.status(201).json(snapshot);
+        return;
+      }
+      res.status(201).json({
+        id: created.id,
+        name: created.name,
+        path: created.path,
+        host: created.host,
+        aliasHosts: created.aliasHosts ?? [],
+        status: "stopped",
+        sessions: 0,
+        subagents: 0,
+        updated: "刚刚",
+        lastClient: "",
+        clientAlias: "",
+        lastTool: "",
+        autoState: "暂无活动",
+        branch: "",
+        taskTitle: "等待新任务",
+        handoff: "",
+        todos: [],
+        jobs: [],
+        skills: [],
+        activities: [],
+        progress: 0,
+        progressText: "0 / 0",
+        readOnly: Boolean(created.readOnly),
+        pathJail: created.pathJail !== false,
+        codeMode: Boolean(created.codeMode),
+        writeLease: null,
+        archivedCount: 0,
+        sessionSummaries: [],
+      } satisfies WorkspaceSnapshot);
+    } catch (err) {
+      const status = isClientValidationError(err) ? 400 : 500;
+      sendError(res, status, getErrorMessage(err, "创建工作区失败。"));
+    }
+  });
+
+  app.patch("/api/workspaces/:id", async (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    const body = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : null;
+    if (!body) {
+      sendError(res, 400, "请求体必须是 JSON 对象。");
+      return;
+    }
+
+    const patch: UpdateWorkspacePatch = {};
+    if (typeof body.name === "string") patch.name = body.name;
+    if (typeof body.path === "string") patch.path = body.path;
+    if (typeof body.host === "string") patch.host = body.host;
+    if (Array.isArray(body.aliasHosts)) {
+      patch.aliasHosts = body.aliasHosts.filter((h): h is string => typeof h === "string");
+    }
+    if (Array.isArray(body.skillPaths)) {
+      patch.skillPaths = body.skillPaths.filter((p): p is string => typeof p === "string");
+    }
+    if (Array.isArray(body.disabledSkills)) {
+      patch.disabledSkills = body.disabledSkills.filter((s): s is string => typeof s === "string");
+    }
+    if (typeof body.codeMode === "boolean") patch.codeMode = body.codeMode;
+    if (typeof body.readOnly === "boolean") patch.readOnly = body.readOnly;
+    if (typeof body.pathJail === "boolean") patch.pathJail = body.pathJail;
+    if (typeof body.writeLeaseTtlMs === "number" && Number.isFinite(body.writeLeaseTtlMs)) {
+      patch.writeLeaseTtlMs = body.writeLeaseTtlMs;
+    }
+    if (typeof body.autoStart === "boolean") patch.autoStart = body.autoStart;
+
+    try {
+      const updated = configStore.updateWorkspace(id, patch);
+      const restarted = await gateway.restartIfRunning(updated);
+      broadcastState();
+      res.json(restarted ?? gateway.getWorkspaceSnapshot(updated));
+    } catch (err) {
+      const status = isNotFoundError(err) ? 404 : isClientValidationError(err) ? 400 : 500;
+      sendError(res, status, getErrorMessage(err, "更新工作区失败。"));
+    }
+  });
+
+  app.delete("/api/workspaces/:id", async (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    if (!configStore.getWorkspace(id)) {
+      sendError(res, 404, `未找到工作区：“${id}”。`);
+      return;
+    }
+    if (configStore.listWorkspaces().length <= 1) {
+      sendError(res, 400, "至少需要保留一个工作区，无法删除最后一个工作区。");
+      return;
+    }
+    try {
+      await gateway.stopWorkspace(id);
+      configStore.deleteWorkspace(id);
+      broadcastState();
+      res.json({ ok: true });
+    } catch (err) {
+      const status = isNotFoundError(err) ? 404 : isClientValidationError(err) ? 400 : 500;
+      sendError(res, status, getErrorMessage(err, "删除工作区失败。"));
+    }
+  });
+
+  app.post("/api/workspaces/:id/start", async (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    const cfg = configStore.getWorkspace(id);
+    if (!cfg) {
+      sendError(res, 404, `未找到工作区：“${id}”。`);
+      return;
+    }
+    try {
+      const snapshot = await gateway.startWorkspace(cfg);
+      broadcastWorkspace(snapshot);
+      res.json(snapshot);
+    } catch (err) {
+      sendError(res, 500, getErrorMessage(err, "启动工作区失败。"));
+    }
+  });
+
+  app.post("/api/workspaces/:id/stop", async (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    const cfg = configStore.getWorkspace(id);
+    if (!cfg) {
+      sendError(res, 404, `未找到工作区：“${id}”。`);
+      return;
+    }
+    try {
+      await gateway.stopWorkspace(id);
+      const snapshot = gateway.getWorkspaceSnapshot(cfg);
+      broadcastWorkspace(snapshot);
+      res.json(snapshot);
+    } catch (err) {
+      sendError(res, 500, getErrorMessage(err, "停止工作区失败。"));
+    }
+  });
+
+  app.post("/api/workspaces/:id/archive", (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    const cfg = configStore.getWorkspace(id);
+    if (!cfg) {
+      sendError(res, 404, `未找到工作区：“${id}”。`);
+      return;
+    }
+    try {
+      const snapshot = gateway.archiveTask(id);
+      if (!snapshot) {
+        sendError(res, 409, "请先启动工作区后再归档当前任务。");
+        return;
+      }
+      broadcastWorkspace(snapshot);
+      res.json(snapshot);
+    } catch (err) {
+      sendError(res, isNotFoundError(err) ? 404 : 500, getErrorMessage(err, "归档任务失败。"));
+    }
+  });
+
+  app.get("/api/workspaces/:id/tasks", (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    if (!configStore.getWorkspace(id)) {
+      sendError(res, 404, `未找到工作区：“${id}”。`);
+      return;
+    }
+    try {
+      const rawLimit = typeof req.query.limit === "string" ? Number(req.query.limit) : undefined;
+      const limit =
+        rawLimit !== undefined && Number.isInteger(rawLimit) && rawLimit > 0
+          ? Math.min(rawLimit, 200)
+          : undefined;
+      const archived = gateway.getArchivedTasks(id, limit);
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ archived });
+    } catch (err) {
+      sendError(res, isNotFoundError(err) ? 404 : 500, getErrorMessage(err, "读取历史任务失败。"));
+    }
+  });
+
+  app.post("/api/workspaces/:id/tasks/:taskId/restore", (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    const rawTaskId = getParam(req.params.taskId);
+    if (!configStore.getWorkspace(id)) {
+      sendError(res, 404, `未找到工作区：“${id}”。`);
+      return;
+    }
+    if (!/^\d+$/.test(rawTaskId)) {
+      sendError(res, 400, `归档任务 ID 无效：“${rawTaskId}”。`);
+      return;
+    }
+    const taskId = Number(rawTaskId);
+    if (!Number.isSafeInteger(taskId) || taskId <= 0) {
+      sendError(res, 400, `归档任务 ID 无效：“${rawTaskId}”。`);
+      return;
+    }
+    if (!gateway.isRunning(id)) {
+      sendError(res, 409, "请先启动工作区后再恢复归档任务。");
+      return;
+    }
+    try {
+      const snapshot = gateway.restoreArchivedTask(id, taskId);
+      if (!snapshot) {
+        sendError(res, 404, `未找到归档任务：“${taskId}”。`);
+        return;
+      }
+      broadcastWorkspace(snapshot);
+      res.json(snapshot);
+    } catch (err) {
+      sendError(res, isNotFoundError(err) ? 404 : 500, getErrorMessage(err, "恢复归档任务失败。"));
+    }
+  });
+
+  app.post("/api/workspaces/:id/lease/release", (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    if (!configStore.getWorkspace(id)) {
+      sendError(res, 404, `未找到工作区：“${id}”。`);
+      return;
+    }
+    try {
+      const snapshot = gateway.releaseWriteLease(id);
+      if (!snapshot) {
+        sendError(res, 409, "请先启动工作区后再释放写入租约。");
+        return;
+      }
+      broadcastWorkspace(snapshot);
+      res.json(snapshot);
+    } catch (err) {
+      sendError(res, isNotFoundError(err) ? 404 : 500, getErrorMessage(err, "释放写入租约失败。"));
+    }
+  });
+
+  app.get("/api/diagnostics", (req: Request, res: Response) => {
+    try {
+      const ports = configStore.getPorts();
+      const tunnelSnap = tunnel.getSnapshot();
+      const rawPayload = {
+        version: LITE_VERSION,
+        mcpPort: ports.mcpPort,
+        consolePort: ports.consolePort,
+        platform: process.platform,
+        nodeVersion: process.version,
+        uptimeSec: Math.floor(process.uptime()),
+        tunnel: {
+          running: tunnelSnap.running,
+          binExists: tunnelSnap.binExists,
+          pid: tunnelSnap.pid,
+          configPath: tunnelSnap.configPath,
+          logCount: tunnelSnap.logs.length,
+          ...(tunnelSnap.lastError ? { lastError: tunnelSnap.lastError } : {}),
+        },
+        gateway: gateway.getDiagnostics(),
+      };
+      const payload = redactSecrets(rawPayload);
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      if (req.query.download === "1") {
+        res.setHeader("Content-Disposition", 'attachment; filename="lite-diagnostics.json"');
+      }
+      res.send(JSON.stringify(payload, null, 2));
+    } catch (err) {
+      sendError(res, 500, getErrorMessage(err, "生成诊断信息失败。"));
+    }
+  });
+
+  app.post("/api/workspaces/:id/jobs/:jobId/terminate", async (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    const jobId = getParam(req.params.jobId);
+    if (!configStore.getWorkspace(id)) {
+      sendError(res, 404, `未找到工作区：“${id}”。`);
+      return;
+    }
+    try {
+      const snapshot = await gateway.terminateJob(id, jobId);
+      if (!snapshot) {
+        sendError(res, 409, "工作区未启动或未找到该后台任务。");
+        return;
+      }
+      broadcastWorkspace(snapshot);
+      res.json(snapshot);
+    } catch (err) {
+      sendError(res, isNotFoundError(err) ? 404 : 500, getErrorMessage(err, "终止后台任务失败。"));
+    }
+  });
+
+  app.post("/api/workspaces/:id/client-alias", async (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    const body = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : null;
+    if (!body || typeof body.clientId !== "string" || typeof body.alias !== "string") {
+      sendError(res, 400, "请提供 clientId 和 alias 字符串。");
+      return;
+    }
+    try {
+      const updated = configStore.setClientAlias(id, body.clientId, body.alias);
+      await gateway.restartIfRunning(updated);
+      const snapshot = gateway.getWorkspaceSnapshot(updated);
+      broadcastWorkspace(snapshot);
+      res.json(snapshot);
+    } catch (err) {
+      const status = isNotFoundError(err) ? 404 : isClientValidationError(err) ? 400 : 500;
+      sendError(res, status, getErrorMessage(err, "更新客户端别名失败。"));
+    }
+  });
+
+  app.post("/api/tunnel/start", async (_req: Request, res: Response) => {
+    try {
+      const snapshot = await tunnel.start();
+      res.json(snapshot);
+    } catch (err) {
+      sendError(res, 500, getErrorMessage(err, "启动隧道失败。"));
+    }
+  });
+
+  app.post("/api/tunnel/stop", async (_req: Request, res: Response) => {
+    try {
+      const snapshot = await tunnel.stop();
+      res.json(snapshot);
+    } catch (err) {
+      sendError(res, 500, getErrorMessage(err, "停止隧道失败。"));
+    }
+  });
+
+  app.post("/api/exit-all", (_req: Request, res: Response) => {
+    res.json({ ok: true });
+    if (!exitTriggered) {
+      exitTriggered = true;
+      const timer = setTimeout(() => {
+        onExitAll();
+      }, 120);
+      timer.unref();
+    }
+  });
+
+  app.use("/api", (_req: Request, res: Response) => {
+    sendError(res, 404, "API 接口不存在。");
+  });
+
+  app.use(express.static(publicDir));
+
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (res.headersSent) return;
+    if (err && typeof err === "object" && "type" in err && (err as { type?: string }).type === "entity.parse.failed") {
+      sendError(res, 400, "JSON 请求体格式错误。");
+      return;
+    }
+    sendError(res, 500, getErrorMessage(err, "服务器内部错误。"));
+  });
+
+  return { app, broadcast, closeSseClients };
+}

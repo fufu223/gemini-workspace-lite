@@ -1,0 +1,12 @@
+node_modules/
+dist/
+data/
+data-preview/
+.lite-env.bat
+*.log
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+auth.json
+.DS_Store
+Thumbs.db

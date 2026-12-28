@@ -1,0 +1,2218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lite · 工作台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%231c2a25'/%3E%3Ccircle cx='16' cy='16' r='4' fill='none' stroke='%23fffdf8' stroke-width='2'/%3E%3Ccircle cx='23' cy='9' r='2.5' fill='%23f07a5a'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg-canvas:#f5f1ea;
+    --bg-surface:#fffdf8;
+    --bg-surface-soft:rgba(255,253,248,.82);
+    --bg-subtle:#f3eee5;
+    --bg-ink:#1c2a25;
+    --text-primary:#1c2a25;
+    --text-heading:#16241f;
+    --text-secondary:#5b6960;
+    --text-muted:#7c7265;
+    --border-default:rgba(28,42,37,.08);
+    --border-strong:rgba(28,42,37,.18);
+    --accent-primary:#1f6b54;
+    --accent-primary-hover:#24775e;
+    --accent-foreground:#fffdf8;
+    --accent-coral:#f07a5a;
+    --accent-coral-text:#b34c2d;
+    --status-success:#287a5e;
+    --status-success-bg:#dcefe5;
+    --status-warning-bg:#ffe5d9;
+    --status-error:#b64d2c;
+    --status-error-bg:#ffe7db;
+    --sans:"Segoe UI Variable Text","Noto Sans SC","Microsoft YaHei UI",sans-serif;
+    --mono:"Cascadia Code","Cascadia Mono","Noto Sans SC",monospace;
+    --radius-sm:10px;
+    --radius-md:14px;
+    --radius-lg:20px;
+    --radius-xl:24px;
+    --radius-pill:999px;
+    --shadow-hero:0 16px 44px rgba(92,72,44,.06);
+    --shadow-card:0 10px 28px rgba(92,72,44,.035);
+    --shadow-cta:0 8px 20px rgba(31,107,84,.18);
+    --ease:cubic-bezier(.2,.8,.2,1);
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:var(--sans);
+    font-size:13px;
+    line-height:1.6;
+    color:var(--text-primary);
+    background:
+      radial-gradient(1000px 600px at 8% -10%,#ffe6d5 0%,rgba(255,230,213,0) 60%),
+      radial-gradient(900px 580px at 104% 6%,#dcefe5 0%,rgba(220,239,229,0) 56%),
+      var(--bg-canvas);
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden;
+  }
+  button,input,select{font:inherit;color:inherit}
+  button{border:0;background:none;padding:0;cursor:pointer}
+  button:disabled{cursor:not-allowed}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[role="button"]:focus-visible{
+    outline:2px solid var(--accent-primary);
+    outline-offset:2px;
+  }
+  code,pre{font-family:var(--mono)}
+  svg.ic{
+    width:16px;height:16px;flex:none;display:inline-block;
+    vertical-align:middle;fill:none;stroke:currentColor;
+    stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+  }
+
+  .app{
+    height:100vh;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+
+  /* ---------- Top Bar (60px) ---------- */
+  .topbar{
+    height:60px;flex:none;
+    display:flex;align-items:center;gap:20px;
+    padding:0 28px;
+  }
+  .brand{display:flex;align-items:center;gap:9px;flex:none}
+  .brand-mark{
+    width:34px;height:34px;border-radius:50%;
+    display:grid;place-items:center;
+    background:var(--bg-ink);color:var(--accent-foreground);
+    box-shadow:0 6px 16px rgba(28,42,37,.14);
+  }
+  .brand b{
+    font-size:17px;font-weight:600;letter-spacing:0;line-height:1;
+    color:var(--text-heading);
+  }
+  .topnav{display:flex;align-items:center;gap:2px}
+  .topnav button{
+    height:34px;padding:0 13px;border-radius:var(--radius-pill);
+    font-size:13px;font-weight:500;color:var(--text-secondary);
+    border:1px solid transparent;
+    transition:background .18s var(--ease),color .18s var(--ease),box-shadow .18s var(--ease);
+  }
+  .topnav button:hover{color:var(--text-primary);background:rgba(255,253,248,.5)}
+  .topnav button.on{
+    background:rgba(255,253,248,.88);color:var(--text-heading);
+    border-color:var(--border-default);
+    box-shadow:0 4px 12px rgba(84,66,42,.05);
+  }
+  .top-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
+  .tunnel-pill{
+    height:34px;padding:0 13px;border-radius:var(--radius-pill);
+    background:rgba(255,253,248,.74);border:1px solid var(--border-default);
+    display:inline-flex;align-items:center;gap:7px;
+    font-size:12px;font-weight:500;color:var(--status-success);
+    white-space:nowrap;
+    transition:background .18s var(--ease),transform .16s var(--ease),border-color .18s var(--ease);
+  }
+  .tunnel-pill:hover{background:var(--bg-surface);transform:translateY(-1px);border-color:rgba(31,107,84,.22)}
+  .tunnel-pill i{
+    width:7px;height:7px;border-radius:50%;background:#3c9d7a;
+    box-shadow:0 0 0 3px rgba(60,157,122,.14);
+  }
+  .tunnel-pill.off{color:var(--text-muted)}
+  .tunnel-pill.off i{background:#b4a89a;box-shadow:0 0 0 3px rgba(150,135,118,.12)}
+  .top-add{
+    height:34px;padding:0 13px;border-radius:var(--radius-pill);
+    background:rgba(255,253,248,.82);border:1px solid var(--border-default);
+    display:inline-flex;align-items:center;gap:6px;
+    font-size:12.5px;font-weight:500;color:var(--text-primary);
+    white-space:nowrap;
+    transition:background .18s var(--ease),transform .16s var(--ease),box-shadow .18s var(--ease);
+  }
+  .top-add:hover{background:var(--bg-surface);transform:translateY(-1px);box-shadow:0 6px 16px rgba(84,66,42,.08)}
+  .icon-circle{
+    width:34px;height:34px;flex:none;border-radius:50%;
+    display:grid;place-items:center;
+    background:rgba(255,253,248,.66);border:1px solid var(--border-default);
+    color:var(--text-secondary);
+    transition:color .18s var(--ease),background .18s var(--ease),border-color .18s var(--ease),transform .16s var(--ease);
+  }
+  .icon-circle:hover{color:var(--status-error);background:#fff1e9;border-color:rgba(182,77,44,.25);transform:translateY(-1px)}
+
+  /* ---------- Content Container ---------- */
+  .content{
+    flex:1;min-height:0;
+    display:flex;flex-direction:column;gap:14px;
+    padding:0 28px 20px;
+    max-width:1440px;width:100%;margin:0 auto;
+  }
+
+  /* ---------- Workspace Chips ---------- */
+  .chips{
+    display:flex;align-items:center;gap:9px;flex:none;
+    overflow-x:auto;flex-wrap:nowrap;
+    padding:2px 2px 4px;margin:-2px -2px 0;
+    scrollbar-width:none;
+  }
+  .chips::-webkit-scrollbar{display:none}
+  .chip{
+    flex:none;display:flex;align-items:center;gap:10px;
+    padding:8px 14px 8px 10px;border-radius:18px;
+    background:rgba(255,253,248,.62);border:1px solid var(--border-default);
+    text-align:left;color:var(--text-primary);
+    transition:background .2s var(--ease),box-shadow .2s var(--ease),transform .16s var(--ease),border-color .2s var(--ease);
+  }
+  .chip:hover{transform:translateY(-1px);background:rgba(255,253,248,.9)}
+  .chip.on{
+    background:var(--bg-surface);
+    border-color:rgba(31,107,84,.22);
+    box-shadow:0 8px 22px rgba(84,66,42,.08);
+  }
+  .chip-dot{
+    width:28px;height:28px;border-radius:50%;flex:none;
+    display:grid;place-items:center;
+    background:#efe9df;color:var(--text-muted);
+  }
+  .chip.on .chip-dot{background:var(--status-success-bg);color:var(--accent-primary)}
+  .chip.idle .chip-dot{background:#f3e8d8;color:#9a713a}
+  .chip.running .chip-dot{background:var(--status-success-bg);color:var(--accent-primary)}
+  .chip b{display:block;font-size:13px;font-weight:600;line-height:1.25;letter-spacing:0;white-space:nowrap}
+  .chip small{display:block;font-size:11.5px;color:var(--text-muted);line-height:1.3;margin-top:1px;white-space:nowrap}
+  .chip-add{
+    border-style:dashed;background:transparent;color:var(--text-muted);
+    padding:10px 14px;font-size:12.5px;font-weight:500;gap:6px;
+  }
+  .chip-add:hover{color:var(--accent-primary);border-color:rgba(31,107,84,.32);background:rgba(255,253,248,.48)}
+
+  /* ---------- Main Grid ---------- */
+  .grid{
+    flex:1;min-height:0;
+    display:grid;
+    grid-template-columns:minmax(0,1.5fr) minmax(290px,.68fr);
+    gap:14px;
+  }
+  .maincol,.rail{
+    display:flex;flex-direction:column;gap:14px;
+    min-height:0;overflow:auto;padding-right:2px;
+    scrollbar-width:thin;
+    scrollbar-color:rgba(28,42,37,.12) transparent;
+  }
+  .maincol::-webkit-scrollbar,.rail::-webkit-scrollbar,.subview::-webkit-scrollbar{width:5px}
+  .maincol::-webkit-scrollbar-thumb,.rail::-webkit-scrollbar-thumb,.subview::-webkit-scrollbar-thumb{
+    background:rgba(28,42,37,.14);border-radius:99px;
+  }
+
+  /* ---------- Cards ---------- */
+  .hero{
+    background:var(--bg-surface);
+    border:1px solid var(--border-default);
+    border-radius:var(--radius-xl);
+    padding:20px 22px 18px;
+    box-shadow:var(--shadow-hero);
+    flex:none;
+  }
+  .hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .hero h1{
+    margin:0;
+    font-size:22px;line-height:1.3;font-weight:600;
+    letter-spacing:0;color:var(--text-heading);
+    min-width:0;overflow-wrap:anywhere;
+  }
+  .hero-top-right{display:flex;align-items:center;gap:8px;flex:none}
+  .state-chip{
+    display:inline-flex;align-items:center;height:26px;padding:0 11px;
+    border-radius:var(--radius-pill);
+    font-size:12px;font-weight:500;white-space:nowrap;
+    background:#ede8df;color:var(--text-muted);
+  }
+  .state-chip.idle{background:var(--status-warning-bg);color:var(--accent-coral-text)}
+  .state-chip.running{background:var(--status-success-bg);color:var(--status-success)}
+  .state-chip.stopped{background:#ede8df;color:var(--text-muted)}
+  .state-chip.readonly{background:#efe7dc;color:#7a5f37;border:1px solid rgba(122,95,55,.18)}
+  .lease-pill{
+    display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;
+    border-radius:var(--radius-pill);
+    background:var(--status-warning-bg);color:var(--accent-coral-text);
+    border:1px solid rgba(179,76,45,.18);
+    font-size:12px;font-weight:500;white-space:nowrap;max-width:210px;
+    overflow:hidden;text-overflow:ellipsis;
+    transition:background .16s var(--ease),transform .16s var(--ease),border-color .16s var(--ease);
+  }
+  .lease-pill:hover{background:#ffd7c5;border-color:rgba(179,76,45,.34);transform:translateY(-1px)}
+  .lease-pill i{width:6px;height:6px;border-radius:50%;background:var(--accent-coral);flex:none}
+  .card-head-actions{display:inline-flex;align-items:center;gap:10px;flex:none}
+  .kebab{
+    width:30px;height:30px;border-radius:50%;
+    display:grid;place-items:center;
+    background:rgba(31,107,84,.06);color:var(--text-secondary);
+    transition:background .18s var(--ease),color .18s var(--ease);
+  }
+  .kebab:hover{background:rgba(31,107,84,.12);color:var(--text-heading)}
+  .pathline{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    margin-top:8px;
+    font-family:var(--mono);font-size:12px;line-height:1.5;
+    color:var(--text-muted);
+  }
+  .pathline .path-code{
+    color:var(--text-secondary);
+    background:rgba(28,42,37,.045);
+    padding:2px 8px;border-radius:7px;
+    overflow-wrap:anywhere;
+  }
+  .pathline .sep{opacity:.45}
+  .pathline .branch{display:inline-flex;align-items:center;gap:5px;color:#4f6b5f;overflow-wrap:anywhere}
+  .pathline .branch svg{width:13px;height:13px}
+  .hero-actions{
+    margin-top:16px;
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  }
+  .btn-primary{
+    height:38px;padding:0 16px;border-radius:var(--radius-md);
+    display:inline-flex;align-items:center;gap:7px;
+    background:var(--accent-primary);color:var(--accent-foreground);
+    font-size:13px;font-weight:500;letter-spacing:0;
+    box-shadow:var(--shadow-cta);white-space:nowrap;
+    transition:transform .16s var(--ease),background .18s var(--ease),box-shadow .18s var(--ease);
+  }
+  .btn-primary:hover:not(:disabled){transform:translateY(-1px);background:var(--accent-primary-hover);box-shadow:0 12px 24px rgba(31,107,84,.24)}
+  .btn-primary:active:not(:disabled){transform:scale(.985)}
+  .btn-primary:disabled{opacity:.38;cursor:not-allowed;box-shadow:none}
+  .btn-ghost{
+    height:38px;padding:0 14px;border-radius:var(--radius-md);
+    display:inline-flex;align-items:center;gap:7px;
+    background:rgba(31,107,84,.07);color:var(--accent-primary);
+    font-size:13px;font-weight:500;white-space:nowrap;
+    transition:background .18s var(--ease),transform .16s var(--ease);
+  }
+  .btn-ghost:hover:not(:disabled){background:rgba(31,107,84,.13);transform:translateY(-1px)}
+  .btn-ghost:disabled{opacity:.45;cursor:not-allowed}
+  .hero-last{
+    margin-left:auto;
+    font-size:12px;color:var(--text-muted);
+    display:inline-flex;align-items:center;gap:6px;
+    padding:4px 10px;border-radius:var(--radius-pill);
+    background:var(--bg-subtle);
+    white-space:nowrap;
+    transition:background .16s var(--ease),color .16s var(--ease);
+  }
+  .hero-last.clickable:hover{background:#eae2d6;color:var(--text-primary)}
+  .hero-last i{width:6px;height:6px;border-radius:50%;background:#3c9d7a;flex:none}
+  .hero-last.idle i{background:var(--accent-coral)}
+  .hero-last.none i{background:#b4a89a}
+
+  /* ---------- Running Job Bar ---------- */
+  .job-bar{
+    display:flex;align-items:center;gap:10px;
+    min-height:42px;padding:8px 14px;border-radius:15px;
+    background:var(--bg-ink);color:#f4efe6;
+    box-shadow:0 10px 24px rgba(28,42,37,.12);
+    flex:none;
+  }
+  .job-dot{
+    width:8px;height:8px;border-radius:50%;flex:none;
+    background:#ff9d7a;box-shadow:0 0 0 4px rgba(255,157,122,.16);
+    animation:blink 1.6s ease-in-out infinite;
+  }
+  .job-text{
+    flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-family:var(--mono);font-size:12px;
+  }
+  .job-text b{font-weight:600;color:#fffdf8}
+  .job-kill{
+    height:28px;padding:0 11px;border-radius:9px;flex:none;
+    border:1px solid rgba(255,227,216,.28);color:#ffe0d3;
+    font-size:12px;font-weight:500;
+    display:inline-flex;align-items:center;gap:5px;
+    transition:background .18s var(--ease),border-color .18s var(--ease);
+  }
+  .job-kill:hover:not(:disabled){background:rgba(240,122,90,.25);border-color:rgba(255,200,180,.5)}
+  .job-kill:disabled{opacity:.45;cursor:not-allowed}
+
+  /* ---------- Section Cards ---------- */
+  .card{
+    background:var(--bg-surface-soft);
+    border:1px solid var(--border-default);
+    border-radius:var(--radius-lg);
+    padding:16px 20px;
+    box-shadow:var(--shadow-card);
+    flex:none;
+  }
+  .card-head{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    margin-bottom:8px;
+  }
+  .card-head h2,.card-head h3{
+    margin:0;font-size:15px;font-weight:600;line-height:1.3;
+    letter-spacing:0;color:var(--text-heading);
+  }
+  .pill-count{
+    display:inline-flex;align-items:center;height:24px;padding:0 10px;
+    border-radius:var(--radius-pill);
+    background:#efe9df;color:var(--text-secondary);
+    font-family:var(--mono);font-size:12px;font-weight:500;white-space:nowrap;
+  }
+  .text-link{
+    display:inline-flex;align-items:center;gap:5px;
+    font-size:12.5px;font-weight:500;color:var(--accent-primary);
+    white-space:nowrap;transition:gap .16s var(--ease),color .16s var(--ease);
+  }
+  .text-link:hover:not(:disabled){gap:8px}
+  .text-link:disabled{opacity:.4;cursor:not-allowed}
+  .text-link.muted-link{color:var(--text-muted);font-size:12px}
+  .text-link.muted-link:hover:not(:disabled){color:var(--status-error);gap:5px}
+
+  /* ---------- Todos ---------- */
+  .done-toggle{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:4px 10px;margin:2px 0 6px;
+    border-radius:var(--radius-pill);
+    background:rgba(28,42,37,.045);
+    font-size:12px;color:var(--text-secondary);
+    transition:background .16s var(--ease),color .16s var(--ease);
+  }
+  .done-toggle:hover{background:rgba(31,107,84,.09);color:var(--text-heading)}
+  .done-toggle svg{width:13px;height:13px;transition:transform .2s var(--ease)}
+  .done-toggle.open svg{transform:rotate(90deg)}
+  .todos{display:flex;flex-direction:column}
+  .todo{
+    display:flex;align-items:flex-start;gap:10px;
+    padding:9px 0;border-top:1px solid rgba(28,42,37,.065);
+  }
+  .todo:first-child{border-top:0}
+  .tick{
+    width:20px;height:20px;border-radius:50%;flex:none;
+    display:grid;place-items:center;margin-top:1px;
+    background:#efe9df;color:#a89a89;
+  }
+  .tick svg{width:12px;height:12px;stroke-width:2.2}
+  .todo.done .tick{background:var(--status-success-bg);color:var(--accent-primary)}
+  .todo.doing .tick{background:var(--status-warning-bg);color:var(--accent-coral-text)}
+  .todo-text{flex:1;min-width:0;font-size:13px;line-height:1.55;color:var(--text-primary);overflow-wrap:anywhere}
+  .todo.done .todo-text{color:var(--text-muted);text-decoration:line-through;text-decoration-color:rgba(124,114,101,.4)}
+  .todo-tag{
+    flex:none;font-size:11.5px;font-weight:500;color:var(--accent-coral-text);
+    background:var(--status-warning-bg);padding:2px 8px;border-radius:var(--radius-pill);
+    white-space:nowrap;
+  }
+
+  /* ---------- Activity Rows ---------- */
+  .act-row{
+    width:100%;display:flex;align-items:center;gap:10px;
+    padding:9px 6px;border-top:1px solid rgba(28,42,37,.06);
+    border-radius:var(--radius-sm);text-align:left;
+    transition:background .16s var(--ease);
+  }
+  .act-row:first-of-type{border-top:0}
+  .act-row:hover{background:rgba(31,107,84,.045)}
+  .act-ic{
+    width:26px;height:26px;border-radius:8px;flex:none;
+    display:grid;place-items:center;
+    background:var(--bg-subtle);color:var(--text-secondary);
+  }
+  .act-main{
+    flex:1;min-width:0;font-size:13px;color:var(--text-primary);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .act-side{
+    flex:none;font-family:var(--mono);font-size:11.5px;color:var(--text-muted);
+    white-space:nowrap;
+  }
+  .act-side.ok{color:var(--status-success)}
+  .act-side.warn{color:var(--status-error)}
+  .act-side.run{color:var(--accent-primary)}
+  .act-chev{color:#a89b8d;display:grid;place-items:center;flex:none;transition:transform .2s var(--ease)}
+  .act-chev svg{width:14px;height:14px}
+  .act-row.open .act-chev{transform:rotate(90deg);color:var(--accent-primary)}
+  .act-detail{
+    margin:0 0 8px 36px;padding:11px 14px;border-radius:12px;
+    background:#f6f1e8;border:1px solid var(--border-default);
+    animation:fadeSlide .2s var(--ease);
+  }
+  .act-detail-head{
+    display:flex;justify-content:space-between;gap:10px;
+    font-family:var(--mono);font-size:11.5px;color:var(--text-muted);
+    margin-bottom:6px;flex-wrap:wrap;
+  }
+  .act-detail pre{
+    margin:0;white-space:pre-wrap;word-break:break-word;
+    font-size:12px;line-height:1.65;color:#4a3d33;
+    max-height:190px;overflow:auto;
+  }
+  @keyframes fadeSlide{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+
+  /* ---------- Right Rail ---------- */
+  .orbit-card{
+    background:var(--bg-surface);
+    border:1px solid var(--border-default);
+    border-radius:var(--radius-xl);
+    padding:18px 16px 16px;
+    display:flex;flex-direction:column;align-items:center;
+    box-shadow:var(--shadow-hero);
+    flex:none;
+  }
+  .orbit{
+    width:124px;height:124px;border-radius:50%;
+    position:relative;display:grid;place-items:center;
+    background:conic-gradient(var(--accent-coral) 0 var(--p,0%),#efe7dc var(--p,0%) 100%);
+  }
+  .orbit::before{
+    content:"";position:absolute;inset:7px;border-radius:50%;
+    background:var(--bg-surface);
+    box-shadow:inset 0 2px 6px rgba(92,72,44,.045);
+  }
+  .orbit-ring{position:absolute;inset:0;border-radius:50%}
+  .orbit-ring.spinning{animation:orbitSpin 8s linear infinite}
+  .orbit-ring::after{
+    content:"";position:absolute;top:-3px;left:50%;
+    width:8px;height:8px;border-radius:50%;
+    background:var(--accent-coral);transform:translateX(-50%);
+    box-shadow:0 0 0 4px rgba(240,122,90,.16);
+  }
+  @keyframes orbitSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+  @keyframes blink{0%,100%{opacity:.4}50%{opacity:1}}
+  .orbit-core{position:relative;z-index:1;text-align:center}
+  .orbit-num{
+    display:block;font-size:32px;font-weight:600;line-height:1;
+    letter-spacing:-0.03em;color:var(--text-heading);
+  }
+  .orbit-lbl{
+    display:block;margin-top:4px;font-size:11.5px;color:var(--text-muted);
+  }
+  .orbit-cap{
+    margin-top:12px;font-size:12px;color:var(--text-secondary);
+    text-align:center;line-height:1.45;overflow-wrap:anywhere;
+  }
+
+  .handoff-text{
+    margin:0 0 10px;
+    font-size:13px;line-height:1.65;color:var(--text-secondary);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
+  .handoff-empty{margin:0;font-size:12.5px;color:var(--text-muted)}
+
+  .conn-rows{display:flex;flex-direction:column;gap:8px}
+  .conn-row{
+    display:flex;align-items:center;gap:8px;
+    min-height:40px;padding:6px 8px 6px 12px;border-radius:12px;
+    background:var(--bg-subtle);border:1px solid rgba(28,42,37,.05);
+  }
+  .conn-row.clickable{width:100%;text-align:left;transition:background .16s var(--ease),border-color .16s var(--ease)}
+  .conn-row.clickable:hover{background:#eaf2ed;border-color:rgba(31,107,84,.22)}
+  .conn-label{font-size:12px;color:var(--text-muted);flex:none}
+  .conn-val{
+    flex:1;min-width:0;font-family:var(--mono);font-size:12px;
+    color:#2c5244;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .mini-icon-btn{
+    width:28px;height:28px;border-radius:8px;flex:none;
+    display:grid;place-items:center;
+    background:var(--bg-surface);border:1px solid var(--border-default);
+    color:var(--text-secondary);
+    transition:color .16s var(--ease),border-color .16s var(--ease),transform .16s var(--ease);
+  }
+  .mini-icon-btn:hover:not(:disabled){color:var(--accent-primary);border-color:rgba(31,107,84,.26);transform:translateY(-1px)}
+  .mini-icon-btn:disabled{opacity:.45;cursor:not-allowed}
+  .mini-icon-btn svg{width:14px;height:14px}
+
+  /* ---------- Subviews & Blank States ---------- */
+  .subview{
+    flex:1;min-height:0;overflow:auto;
+    background:var(--bg-surface-soft);
+    border:1px solid var(--border-default);
+    border-radius:var(--radius-xl);
+    padding:20px 24px;
+    box-shadow:var(--shadow-hero);
+    display:flex;flex-direction:column;gap:14px;
+  }
+  .state-card{
+    flex:1;min-height:220px;
+    background:var(--bg-surface-soft);
+    border:1px solid var(--border-default);
+    border-radius:var(--radius-xl);
+    padding:36px 24px;
+    box-shadow:var(--shadow-hero);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;gap:12px;
+  }
+  .state-card h2{margin:0;font-size:18px;font-weight:600;letter-spacing:0;color:var(--text-heading)}
+  .state-card p{margin:0;font-size:13px;color:var(--text-secondary);max-width:420px}
+  .state-card .err-text{color:var(--status-error)}
+  .subhead{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:none;flex-wrap:wrap}
+  .subhead h1{margin:0;font-size:20px;font-weight:600;letter-spacing:0;color:var(--text-heading)}
+  .subhead p{margin:4px 0 0;font-size:12.5px;color:var(--text-secondary)}
+  .skill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .skill-item{
+    background:var(--bg-surface);border:1px solid var(--border-default);
+    border-radius:18px;padding:16px 18px;
+    display:flex;flex-direction:column;gap:8px;
+    transition:opacity .18s var(--ease),border-color .18s var(--ease);
+  }
+  .skill-item.disabled{opacity:.66;background:rgba(243,238,229,.72)}
+  .skill-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .skill-title-wrap{min-width:0;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .skill-item h3{margin:0;font-size:15px;font-weight:600;letter-spacing:0;color:var(--text-heading);overflow-wrap:anywhere}
+  .skill-source{
+    display:inline-flex;align-items:center;height:21px;padding:0 8px;
+    border-radius:var(--radius-pill);
+    background:var(--bg-subtle);border:1px solid rgba(28,42,37,.08);
+    font-family:var(--mono);font-size:11.5px;color:var(--text-secondary);
+    white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;
+  }
+  .skill-toggle{
+    height:28px;padding:0 11px;border-radius:var(--radius-pill);flex:none;
+    font-size:12px;font-weight:500;white-space:nowrap;
+    border:1px solid var(--border-default);background:var(--bg-subtle);color:var(--text-secondary);
+    transition:background .16s var(--ease),color .16s var(--ease),border-color .16s var(--ease);
+  }
+  .skill-toggle:hover:not(:disabled){background:#eae2d6;color:var(--text-heading)}
+  .skill-toggle.on{
+    background:var(--status-success-bg);color:var(--status-success);
+    border-color:rgba(40,122,94,.22);
+  }
+  .skill-toggle.on:hover:not(:disabled){background:#cce6d8}
+  .skill-toggle:disabled{opacity:.45;cursor:not-allowed}
+  .skill-item p{margin:0;font-size:13px;line-height:1.6;color:var(--text-secondary);overflow-wrap:anywhere}
+  .skill-item code{font-size:11.5px;color:var(--text-muted);overflow-wrap:anywhere}
+
+  /* ---------- Activity Filters & Sessions ---------- */
+  .subhead-actions{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}
+  .btn-compact{
+    height:32px;padding:0 12px;border-radius:var(--radius-pill);
+    display:inline-flex;align-items:center;gap:6px;
+    background:var(--bg-surface);border:1px solid var(--border-default);
+    font-size:12px;font-weight:500;color:var(--text-primary);white-space:nowrap;
+    transition:background .16s var(--ease),border-color .16s var(--ease),transform .16s var(--ease);
+  }
+  .btn-compact:hover:not(:disabled){background:#eaf2ed;border-color:rgba(31,107,84,.24);transform:translateY(-1px)}
+  .btn-compact:disabled{opacity:.45;cursor:not-allowed}
+  .btn-compact svg{width:14px;height:14px}
+  .session-row{
+    display:flex;align-items:center;gap:7px;flex-wrap:wrap;flex:none;
+  }
+  .session-pill{
+    display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;
+    border-radius:var(--radius-pill);
+    background:var(--bg-surface);border:1px solid var(--border-default);
+    font-size:12px;color:var(--text-secondary);white-space:nowrap;max-width:100%;
+  }
+  .session-pill i{width:6px;height:6px;border-radius:50%;background:#b4a89a;flex:none}
+  .session-pill.active i{background:#3c9d7a;box-shadow:0 0 0 3px rgba(60,157,122,.14)}
+  .session-pill .s-err{color:var(--status-error);font-family:var(--mono);font-size:11.5px}
+  .session-pill .s-cnt{font-family:var(--mono);font-size:11.5px;color:var(--text-muted)}
+  .act-filter-bar{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none;
+    padding:9px 12px;border-radius:14px;
+    background:var(--bg-surface);border:1px solid var(--border-default);
+  }
+  .filter-pills{display:inline-flex;align-items:center;gap:4px;flex:none}
+  .filter-pill{
+    height:28px;padding:0 11px;border-radius:var(--radius-pill);
+    font-size:12px;font-weight:500;color:var(--text-secondary);
+    background:transparent;border:1px solid transparent;white-space:nowrap;
+    transition:background .16s var(--ease),color .16s var(--ease);
+  }
+  .filter-pill:hover{background:var(--bg-subtle);color:var(--text-primary)}
+  .filter-pill.on{
+    background:var(--status-success-bg);color:var(--status-success);
+    border-color:rgba(40,122,94,.2);
+  }
+  .filter-select,.filter-input{
+    height:30px;padding:0 10px;border-radius:10px;
+    border:1px solid var(--border-strong);background:var(--bg-subtle);
+    font-size:12px;color:var(--text-primary);outline:none;
+    transition:border-color .16s var(--ease),box-shadow .16s var(--ease);
+  }
+  .filter-select{max-width:200px;min-width:120px}
+  .filter-input{flex:1 1 160px;min-width:130px}
+  .filter-select:focus,.filter-input:focus{border-color:var(--accent-primary);box-shadow:0 0 0 3px rgba(31,107,84,.12)}
+
+  /* ---------- Archived Task Drawer ---------- */
+  .arch-list{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow:auto;padding-right:2px}
+  .arch-item{
+    background:#f6f1e8;border:1px solid var(--border-default);
+    border-radius:14px;padding:13px 14px;
+    display:flex;flex-direction:column;gap:7px;
+  }
+  .arch-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .arch-title{margin:0;font-size:13.5px;font-weight:600;color:var(--text-heading);overflow-wrap:anywhere;min-width:0}
+  .arch-summary{margin:0;font-size:12.5px;line-height:1.6;color:var(--text-secondary);overflow-wrap:anywhere}
+  .arch-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--mono);font-size:11.5px;color:var(--text-muted)}
+  .arch-restore{
+    height:28px;padding:0 11px;border-radius:9px;flex:none;
+    background:var(--bg-surface);border:1px solid rgba(31,107,84,.24);
+    color:var(--accent-primary);font-size:12px;font-weight:500;white-space:nowrap;
+    transition:background .16s var(--ease),transform .16s var(--ease);
+  }
+  .arch-restore:hover:not(:disabled){background:var(--status-success-bg);transform:translateY(-1px)}
+  .arch-restore:disabled{opacity:.45;cursor:not-allowed}
+
+  .tunnel-warn{
+    padding:10px 14px;border-radius:12px;
+    background:var(--status-warning-bg);color:var(--accent-coral-text);
+    font-size:12.5px;
+  }
+  .tunnel-meta{
+    font-family:var(--mono);font-size:12px;color:var(--text-muted);
+    margin-bottom:4px;overflow-wrap:anywhere;
+  }
+  .tunnel-row{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:10px 0;border-top:1px solid rgba(28,42,37,.065);
+    font-family:var(--mono);font-size:12.5px;color:var(--text-primary);
+  }
+  .tunnel-row:first-child{border-top:0}
+  .tunnel-host-cell{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;overflow-wrap:anywhere}
+  .tunnel-alias-tag{
+    font-family:var(--sans);font-size:11.5px;font-weight:500;
+    color:var(--text-secondary);background:var(--bg-subtle);
+    padding:1px 7px;border-radius:var(--radius-pill);
+  }
+  .tunnel-state{font-family:var(--sans);font-size:12px;color:var(--text-muted);white-space:nowrap}
+  .tunnel-state.on{color:var(--status-success);font-weight:500}
+  .tunnel-log{
+    margin:0;padding:14px 16px;border-radius:14px;
+    background:var(--bg-ink);color:#ebe5da;
+    font-family:var(--mono);font-size:12px;line-height:1.75;
+    white-space:pre-wrap;overflow:auto;max-height:240px;
+  }
+  .empty-line{padding:10px 0 4px;font-size:12.5px;color:var(--text-muted)}
+
+  /* ---------- Overlay / Drawer / Modal ---------- */
+  #overlay{position:fixed;inset:0;z-index:100;pointer-events:none}
+  #overlay.open{pointer-events:auto}
+  .ov-backdrop{
+    position:absolute;inset:0;background:rgba(18,24,20,.42);
+    backdrop-filter:blur(2px);opacity:0;transition:opacity .2s var(--ease);
+  }
+  #overlay.open .ov-backdrop{opacity:1}
+  .ov-drawer{
+    position:absolute;top:0;right:0;bottom:0;width:min(520px,94vw);
+    background:var(--bg-surface);color:var(--text-primary);
+    border-left:1px solid var(--border-default);
+    box-shadow:-20px 0 60px rgba(28,42,37,.16);
+    padding:26px 26px 22px;display:flex;flex-direction:column;
+    transform:translateX(20px);opacity:0;
+    transition:transform .26s var(--ease),opacity .2s var(--ease);
+    overflow:auto;
+  }
+  #overlay.open .ov-drawer{transform:none;opacity:1}
+  .ov-modal{
+    position:absolute;left:50%;top:50%;width:min(490px,92vw);max-height:calc(100vh - 32px);overflow:auto;
+    transform:translate(-50%,-47%) scale(.985);opacity:0;
+    transition:transform .22s var(--ease),opacity .18s var(--ease);
+    background:var(--bg-surface);border:1px solid var(--border-default);
+    border-radius:var(--radius-xl);box-shadow:0 28px 80px rgba(28,42,37,.22);
+    padding:24px;
+  }
+  .ov-toggles{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;
+  }
+  .ov-toggle{
+    display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;
+    border-radius:var(--radius-pill);
+    background:var(--bg-subtle);border:1px solid var(--border-default);
+    font-size:12.5px;font-weight:500;color:var(--text-primary);
+    cursor:pointer;user-select:none;
+    transition:background .16s var(--ease),border-color .16s var(--ease);
+  }
+  .ov-toggle:hover{border-color:rgba(31,107,84,.28)}
+  .ov-toggle input{accent-color:var(--accent-primary);width:14px;height:14px;margin:0;cursor:pointer}
+  .ov-toggle.disabled{opacity:.5;cursor:not-allowed}
+  .ov-toggle.disabled input{cursor:not-allowed}
+  .ov-hint{margin:6px 0 0;font-size:11.5px;color:var(--text-muted);line-height:1.45}
+  #overlay.open .ov-modal{transform:translate(-50%,-50%) scale(1);opacity:1}
+  .ov-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .ov-title{margin:0;font-size:19px;font-weight:600;letter-spacing:0;color:var(--text-heading)}
+  .ov-close{
+    width:32px;height:32px;border-radius:50%;flex:none;
+    display:grid;place-items:center;
+    background:var(--bg-subtle);color:var(--text-secondary);
+    transition:background .16s var(--ease),color .16s var(--ease);
+  }
+  .ov-close:hover{background:#eae2d6;color:var(--text-heading)}
+  .ov-desc{margin:10px 0 14px;font-size:13px;line-height:1.6;color:var(--text-secondary);overflow-wrap:anywhere}
+  .ov-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+  .ov-chip{
+    display:inline-flex;align-items:center;gap:5px;padding:4px 10px;
+    border-radius:var(--radius-pill);background:var(--bg-subtle);
+    color:var(--text-secondary);font-size:12px;
+  }
+  .ov-prompt{
+    flex:1;min-height:180px;margin:0;padding:16px;
+    border-radius:16px;background:#f6f1e8;border:1px solid var(--border-default);
+    font-family:var(--mono);font-size:12.5px;line-height:1.75;
+    color:#2e3e37;white-space:pre-wrap;word-break:break-word;overflow:auto;
+  }
+  .ov-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .ov-field{margin-top:14px}
+  .ov-field label{display:block;font-size:12.5px;font-weight:500;color:var(--text-secondary);margin-bottom:6px}
+  .ov-field input{
+    width:100%;height:40px;padding:0 12px;border-radius:12px;
+    border:1px solid var(--border-strong);background:var(--bg-subtle);
+    font-size:13px;color:var(--text-primary);outline:none;
+    transition:border-color .16s var(--ease),box-shadow .16s var(--ease);
+  }
+  .ov-field input:focus{border-color:var(--accent-primary);box-shadow:0 0 0 3px rgba(31,107,84,.12)}
+  .ov-error{min-height:18px;margin-top:10px;font-size:12px;color:var(--status-error)}
+  .btn-danger{
+    height:38px;padding:0 15px;border-radius:var(--radius-md);
+    display:inline-flex;align-items:center;gap:6px;
+    background:var(--status-error);color:var(--accent-foreground);
+    font-size:13px;font-weight:500;
+    transition:filter .16s var(--ease),transform .16s var(--ease);
+  }
+  .btn-danger:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px)}
+  .btn-danger:disabled{opacity:.45;cursor:not-allowed}
+
+  /* ---------- Toast ---------- */
+  #toast{
+    position:fixed;left:50%;bottom:24px;z-index:130;
+    transform:translate(-50%,14px);opacity:0;pointer-events:none;
+    background:var(--accent-primary);color:var(--accent-foreground);
+    border-radius:var(--radius-pill);padding:10px 18px;
+    font-size:13px;font-weight:500;max-width:min(92vw,520px);
+    display:inline-flex;align-items:center;gap:8px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;
+    box-shadow:0 14px 36px rgba(28,42,37,.22);
+    transition:transform .22s var(--ease),opacity .18s var(--ease);
+  }
+  #toast.error{background:var(--status-error)}
+  #toast.show{transform:translate(-50%,0);opacity:1}
+  #toast svg{color:#ffe2d5}
+
+  /* ---------- Responsive ---------- */
+  @media (max-width:960px){
+    html,body{overflow-x:hidden;overflow-y:auto;width:100%}
+    .app{height:auto;min-height:100vh;width:100%;max-width:100vw;overflow-x:hidden;overflow-y:visible}
+    .topbar{height:auto;width:100%;max-width:100%;flex-wrap:wrap;padding:12px 14px 8px;gap:8px}
+    .brand{gap:7px}
+    .brand-mark{width:30px;height:30px}
+    .brand b{font-size:15.5px}
+    .topnav{order:3;width:100%;overflow-x:auto;scrollbar-width:none}
+    .topnav::-webkit-scrollbar{display:none}
+    .topnav button{white-space:nowrap;padding:0 11px;font-size:12.5px}
+    .top-right{margin-left:auto;gap:6px;min-width:0}
+    .tunnel-pill{height:32px;padding:0 10px;font-size:11.5px;gap:5px}
+    .top-add{height:32px;padding:0 10px;font-size:12px;gap:4px}
+    .icon-circle{width:32px;height:32px}
+    .content{width:100%;max-width:100%;min-width:0;padding:4px 14px 24px;gap:12px}
+    .chips{width:100%;max-width:100%;min-width:0}
+    .grid{display:flex;flex-direction:column;gap:12px;width:100%;max-width:100%;min-width:0}
+    .maincol,.rail{width:100%;max-width:100%;min-width:0;overflow:visible;padding-right:0}
+    .hero,.card,.orbit-card,.subview,.job-bar,.state-card{width:100%;max-width:100%;min-width:0}
+    .hero{padding:15px 15px 14px}
+    .hero-top{align-items:flex-start;gap:8px;flex-wrap:wrap}
+    .hero-top-right{gap:6px}
+    .hero h1{font-size:19px;flex:1 1 160px;min-width:0}
+    .pathline{gap:5px 8px;max-width:100%;min-width:0}
+    .pathline .sep{display:none}
+    .pathline .path-code,.pathline .branch{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+    .hero-last{margin-left:0}
+    .lease-pill{max-width:100%}
+    .hero-actions{gap:8px}
+    .hero-actions .btn-primary{flex:1 1 auto;justify-content:center}
+    .job-bar{padding:8px 12px;gap:8px}
+    .job-text{font-size:11.5px}
+    .card{padding:14px 15px}
+    .act-row{width:100%;max-width:100%;min-width:0;gap:7px;padding:8px 2px}
+    .act-main{font-size:12.5px}
+    .act-detail{margin-left:0}
+    .act-filter-bar{padding:8px 10px;gap:6px}
+    .filter-select{flex:1 1 120px;max-width:none;min-width:0}
+    .filter-input{flex:1 1 100%;min-width:0}
+    .todo{min-width:0;gap:8px}
+    .todo-text{font-size:12.5px;overflow-wrap:anywhere}
+    .skill-grid{grid-template-columns:1fr}
+    .subview{padding:15px}
+    .tunnel-row{flex-direction:column;align-items:flex-start;gap:4px}
+    .ov-drawer{width:100vw}
+    .ov-modal{padding:20px 18px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
+  }
+</style>
+</head>
+<body>
+  <div id="app" class="app"></div>
+  <div id="overlay"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const MAX_ACTIVITIES = 300;
+const ICONS = {
+  orbit:'<circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M10.4 21.9a10 10 0 0 0 9.4-9.3"/><path d="M13.5 2.1a10 10 0 0 0-9.4 9.3"/>',
+  layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  activity:'<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+  plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
+  play:'<polygon points="6 3 20 12 6 21 6 3"/>',
+  stop:'<rect x="6" y="6" width="12" height="12" rx="1"/>',
+  copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  arrowRight:'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  chevronRight:'<path d="m9 18 6-6-6-6"/>',
+  gitBranch:'<path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+  bookmark:'<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+  terminal:'<path d="m4 17 6-6-6-6"/><path d="M12 19h8"/>',
+  fileText:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  filePen:'<path d="M12 22h6a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v10"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m17.8 14.8-5.3 5.3-3 1 1-3 5.3-5.3a1.4 1.4 0 0 1 2 2z"/>',
+  circleDot:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>',
+  power:'<path d="M12 2v10"/><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/>',
+  pencil:'<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  trash:'<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+  more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff:'<path d="m2 2 20 20"/><path d="M6.7 6.7C3.9 8.6 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.3"/><path d="M10.6 5.1C11.1 5 11.5 5 12 5c6.5 0 10 7 10 7a19.8 19.8 0 0 1-2.3 3.4"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  alert:'<circle cx="12" cy="12" r="9"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  history:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  rotateCcw:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  dot:'<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>'
+};
+const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.dot}</svg>`;
+const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const safeState = (s) => (s === 'ok' || s === 'warn' || s === 'run') ? s : 'ok';
+const safeWsStatus = (s) => (s === 'running' || s === 'idle' || s === 'stopped') ? s : 'stopped';
+const safeTodoStatus = (s) => (s === 'done' || s === 'doing' || s === 'todo') ? s : 'todo';
+
+const state = {
+  loading: true,
+  loadError: '',
+  exited: false,
+  version: '1.0.0',
+  mcpPort: 7676,
+  consolePort: 17890,
+  activeId: '',
+  tab: 'workspace',
+  overlay: null,
+  editingId: null,
+  busy: false,
+  showDoneTodos: false,
+  actFilterStatus: 'all',
+  actFilterTool: '',
+  actFilterQuery: '',
+  archivedTasks: [],
+  archivedLoading: false,
+  archivedError: '',
+  expandedActs: new Set(),
+  revealedOwners: new Map(),
+  tunnel: { running: false, configPath: '', binExists: false, pid: null, logs: [], lastError: '' },
+  workspaces: []
+};
+
+let eventSource = null;
+let reconnectTimer = null;
+let toastTimer = null;
+
+const normalizeWorkspace = (w) => {
+  if (!w || typeof w !== 'object') return null;
+  const activities = Array.isArray(w.activities) ? w.activities.slice(0, MAX_ACTIVITIES) : [];
+  const aliasHosts = Array.isArray(w.aliasHosts)
+    ? w.aliasHosts.filter(h => typeof h === 'string' && h.trim()).map(h => h.trim())
+    : [];
+  const skillPaths = Array.isArray(w.skillPaths)
+    ? w.skillPaths.filter(p => typeof p === 'string' && p.trim()).map(p => p.trim())
+    : [];
+  const writeLease = (w.writeLease && typeof w.writeLease === 'object' && w.writeLease.holderClientId)
+    ? {
+        holderClientId: String(w.writeLease.holderClientId),
+        holderAlias: String(w.writeLease.holderAlias || ''),
+        acquiredAt: String(w.writeLease.acquiredAt || ''),
+        expiresAt: String(w.writeLease.expiresAt || '')
+      }
+    : null;
+  return {
+    ...w,
+    aliasHosts,
+    skillPaths,
+    readOnly: Boolean(w.readOnly),
+    pathJail: w.pathJail !== false,
+    codeMode: Boolean(w.codeMode),
+    writeLease,
+    archivedCount: Math.max(0, Number(w.archivedCount) || 0),
+    sessionSummaries: Array.isArray(w.sessionSummaries) ? w.sessionSummaries : [],
+    status: safeWsStatus(w.status),
+    sessions: Number(w.sessions) || 0,
+    subagents: Number(w.subagents) || 0,
+    todos: Array.isArray(w.todos) ? w.todos : [],
+    jobs: Array.isArray(w.jobs) ? w.jobs : [],
+    skills: Array.isArray(w.skills) ? w.skills : [],
+    activities
+  };
+};
+
+const applyServerState = (data) => {
+  if (!data || typeof data !== 'object') return;
+  if (typeof data.version === 'string' && data.version) state.version = data.version;
+  if (Number.isFinite(Number(data.mcpPort)) && Number(data.mcpPort) > 0) state.mcpPort = Number(data.mcpPort);
+  if (Number.isFinite(Number(data.consolePort)) && Number(data.consolePort) > 0) state.consolePort = Number(data.consolePort);
+  if (Array.isArray(data.workspaces)) {
+    state.workspaces = data.workspaces.map(normalizeWorkspace).filter(Boolean);
+    const aliveIds = new Set(state.workspaces.map(w => w.id));
+    for (const id of state.revealedOwners.keys()) {
+      if (!aliveIds.has(id)) state.revealedOwners.delete(id);
+    }
+    if (!aliveIds.has(state.activeId)) {
+      state.activeId = state.workspaces[0] ? state.workspaces[0].id : '';
+    }
+  }
+  if (data.tunnel && typeof data.tunnel === 'object') {
+    state.tunnel = {
+      running: Boolean(data.tunnel.running),
+      configPath: String(data.tunnel.configPath || ''),
+      binExists: Boolean(data.tunnel.binExists),
+      pid: data.tunnel.pid ?? null,
+      logs: Array.isArray(data.tunnel.logs) ? data.tunnel.logs.slice(-200) : [],
+      lastError: data.tunnel.lastError ? String(data.tunnel.lastError) : ''
+    };
+  }
+  state.loading = false;
+  state.loadError = '';
+};
+
+const upsertWorkspace = (raw) => {
+  const ws = normalizeWorkspace(raw);
+  if (!ws) return;
+  const idx = state.workspaces.findIndex(w => w.id === ws.id);
+  if (idx >= 0) state.workspaces[idx] = ws;
+  else state.workspaces.push(ws);
+  if (!state.activeId) state.activeId = ws.id;
+};
+
+const activeWs = () => state.workspaces.find(w => w.id === state.activeId) || state.workspaces[0] || null;
+const statusInfo = (w) => {
+  if (w.status === 'running') return { label: '运行中', cls: 'running', chip: `运行中 · ${w.sessions}` };
+  if (w.status === 'idle') return { label: '待续接', cls: 'idle', chip: '待续接' };
+  return { label: '已停止', cls: 'stopped', chip: '已停止' };
+};
+const todoStats = (w) => {
+  const todos = w.todos || [];
+  const done = todos.filter(t => t.status === 'done').length;
+  const total = todos.length;
+  return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
+};
+const orbitPct = (w) => {
+  const p = Number(w.progress);
+  if (Number.isFinite(p) && p > 0) return Math.max(0, Math.min(100, Math.round(p <= 1 ? p * 100 : p)));
+  return todoStats(w).pct;
+};
+const canCopyPrompt = (w) => {
+  if (!w || w.status === 'stopped') return false;
+  const auto = String(w.autoState || '').trim();
+  return Boolean(
+    (w.handoff && String(w.handoff).trim()) ||
+    (w.todos && w.todos.length) ||
+    (w.activities && w.activities.length) ||
+    (auto && auto !== '暂无活动')
+  );
+};
+
+const shortClientId = (id) => {
+  const s = String(id || '').trim();
+  if (!s) return '未知客户端';
+  return s.length > 14 ? `${s.slice(0, 12)}…` : s;
+};
+
+const parseCommaList = (raw) =>
+  String(raw || '')
+    .split(/[,，\r\n]+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+
+const filterActivities = (w) => {
+  const all = Array.isArray(w.activities) ? w.activities.slice(0, MAX_ACTIVITIES) : [];
+  const statusF = state.actFilterStatus;
+  const toolF = state.actFilterTool;
+  const query = state.actFilterQuery.trim().toLowerCase();
+  return all.filter(a => {
+    const isErr = Boolean(a.isError || a.state === 'warn');
+    if (statusF === 'ok' && isErr) return false;
+    if (statusF === 'err' && !isErr) return false;
+    if (toolF && a.tool !== toolF) return false;
+    if (query) {
+      const hay = `${a.tool || ''} ${a.text || ''} ${a.meta || ''} ${a.detail || ''} ${a.session || ''} ${a.clientId || ''}`.toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+    return true;
+  });
+};
+
+const buildPrompt = (w) => {
+  const st = todoStats(w);
+  const title = w.taskTitle || '当前任务';
+  return `请使用工作区「${w.name}」的 MCP 连接器，继续未完成任务。
+开始前先调用 resume_work 读取最新共享状态，不要重做已完成步骤。
+当前状态：${title}（${st.done}/${st.total}）；${w.autoState || '无异常'}；交接：${w.handoff || '无（请以自动采集快照为准）'}
+推进过程中请使用 update_plan 同步任务标题与待办进度。
+阶段完成或结束前，请调用 save_handoff 保存进度与下一步。`;
+};
+
+const jobBarHtml = (w) =>
+  (w.jobs || []).filter(j => j.running).map(j => `
+    <div class="job-bar">
+      <span class="job-dot"></span>
+      <span class="job-text"><b>${esc(j.id)}</b> · ${esc(j.command || j.toolSummary)} · ${esc(j.elapsed || '')}</span>
+      <button class="job-kill" data-action="terminate-job" data-id="${esc(w.id)}" data-job="${esc(j.id)}" ${state.busy ? 'disabled' : ''}>${icon('stop')}终止</button>
+    </div>
+  `).join('');
+
+const activityRowsHtml = (w, limit, customList) => {
+  const all = Array.isArray(customList) ? customList : (Array.isArray(w.activities) ? w.activities : []);
+  const list = limit ? all.slice(0, limit) : all.slice(0, MAX_ACTIVITIES);
+  if (!list.length) {
+    return `<div class="empty-line">${Array.isArray(customList) && w.activities.length ? '无匹配的活动记录' : '向连接器发出第一个任务后实时出现'}</div>`;
+  }
+  return list.map(a => {
+    const key = `${w.id}:${a.id}`;
+    const open = state.expandedActs.has(key);
+    const aState = safeState(a.state);
+    return `
+      <button class="act-row ${open ? 'open' : ''}" data-action="toggle-act" data-key="${esc(key)}" aria-expanded="${open}">
+        <span class="act-ic">${icon(a.icon || 'dot')}</span>
+        <span class="act-main">${esc(a.text || a.tool)}</span>
+        <span class="act-side ${aState}">${esc(a.meta || '')}</span>
+        <span class="act-chev">${icon('chevronRight')}</span>
+      </button>
+      ${open ? `
+        <div class="act-detail">
+          <div class="act-detail-head"><span>${esc(a.tool)} · ${esc(a.session || '')}</span><span>${esc(a.time || '')}</span></div>
+          <pre>${esc(a.detail || '无更多输出')}</pre>
+        </div>` : ''}
+    `;
+  }).join('');
+};
+
+function renderTopbar(tab, showNav = true) {
+  const navHtml = showNav
+    ? [['workspace','工作区'],['activity','活动'],['skills','技能'],['tunnel','隧道']]
+        .map(([k, lbl]) => `<button class="${tab === k ? 'on' : ''}" data-action="set-tab" data-tab="${k}" ${tab === k ? 'aria-current="page"' : ''}>${lbl}</button>`)
+        .join('')
+    : '';
+  return `
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">${icon('orbit')}</span><b>Lite</b></div>
+      <nav class="topnav" aria-label="主导航">${navHtml}</nav>
+      <div class="top-right">
+        <button class="tunnel-pill ${state.tunnel.running ? '' : 'off'}" data-action="set-tab" data-tab="tunnel">
+          <i></i>${state.tunnel.running ? '隧道正常' : '隧道已停'}
+        </button>
+        <button class="top-add" data-action="open-add" ${state.exited ? 'disabled' : ''}>${icon('plus')}新增</button>
+        <button class="icon-circle" data-action="exit-all" title="全部停止并退出" aria-label="全部停止并退出" ${state.exited ? 'disabled' : ''}>${icon('power')}</button>
+      </div>
+    </header>
+  `;
+}
+
+function renderTunnelView() {
+  const t = state.tunnel;
+  return `
+    <div class="subview">
+      <div class="subhead">
+        <div>
+          <h1>隧道</h1>
+          <p>统一转发至 127.0.0.1:${esc(state.mcpPort)}，增删工作区不重启隧道。</p>
+        </div>
+        <button class="btn-primary" data-action="toggle-tunnel" ${state.busy ? 'disabled' : ''}>
+          ${icon(t.running ? 'stop' : 'play')}${t.running ? '停止隧道' : '启动隧道'}
+        </button>
+      </div>
+      ${!t.binExists ? `<div class="tunnel-warn">未检测到 cloudflared 可执行文件，请检查本机安装路径配置。</div>` : ''}
+      ${t.lastError ? `<div class="tunnel-warn">最近错误：${esc(t.lastError)}</div>` : ''}
+      <div class="card">
+        ${t.configPath ? `<div class="tunnel-meta">配置文件：${esc(t.configPath)}${t.pid ? ` · PID ${esc(t.pid)}` : ''}</div>` : ''}
+        ${state.workspaces.length
+          ? state.workspaces.map(w => {
+              const hosts = [{ host: w.host, isAlias: false }, ...(w.aliasHosts || []).map(h => ({ host: h, isAlias: true }))];
+              return hosts.map(({ host, isAlias }) => `
+                <div class="tunnel-row">
+                  <span class="tunnel-host-cell">${icon('cloud')} <span>${esc(host)} → :${esc(state.mcpPort)}</span>${isAlias ? `<span class="tunnel-alias-tag">别名</span>` : ''}</span>
+                  <span class="tunnel-state ${w.status !== 'stopped' && t.running ? 'on' : ''}">${t.running ? statusInfo(w).label : '隧道已停'}</span>
+                </div>`).join('');
+            }).join('')
+          : `<div class="empty-line">暂无工作区路由</div>`}
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>最近日志</h3></div>
+        <pre class="tunnel-log">${esc((t.logs && t.logs.length) ? t.logs.join('\n') : '暂无隧道日志')}</pre>
+      </div>
+    </div>
+  `;
+}
+
+function render() {
+  const prevFocus = document.activeElement;
+  const preserveSearch = Boolean(prevFocus && prevFocus.id === 'actSearchInput');
+  const selStart = preserveSearch && typeof prevFocus.selectionStart === 'number' ? prevFocus.selectionStart : null;
+  const selEnd = preserveSearch && typeof prevFocus.selectionEnd === 'number' ? prevFocus.selectionEnd : null;
+  const appEl = document.getElementById('app');
+  const finishRender = () => {
+    if (preserveSearch) {
+      const nextInput = document.getElementById('actSearchInput');
+      if (nextInput) {
+        nextInput.focus({ preventScroll: true });
+        if (selStart !== null && selEnd !== null) {
+          try { nextInput.setSelectionRange(selStart, selEnd); } catch {}
+        }
+      }
+    }
+  };
+
+  if (state.exited) {
+    appEl.innerHTML = `
+      ${renderTopbar('workspace', false)}
+      <main class="content">
+        <section class="state-card">
+          <h2>Lite 已退出</h2>
+          <p>全部工作区、后台任务与隧道已停止。如需继续使用，请重新运行启动脚本。</p>
+        </section>
+      </main>`;
+    return;
+  }
+
+  if (state.loading) {
+    appEl.innerHTML = `
+      ${renderTopbar('workspace', false)}
+      <main class="content">
+        <section class="state-card">
+          <h2>正在连接控制台…</h2>
+          <p>正在读取工作区与隧道状态。</p>
+        </section>
+      </main>`;
+    return;
+  }
+
+  if (state.loadError && !state.workspaces.length) {
+    appEl.innerHTML = `
+      ${renderTopbar('workspace', false)}
+      <main class="content">
+        <section class="state-card">
+          <h2>无法连接本地控制台</h2>
+          <p class="err-text">${esc(state.loadError)}</p>
+          <button class="btn-primary" data-action="reload-state">重试连接</button>
+        </section>
+      </main>`;
+    return;
+  }
+
+  const ws = activeWs();
+  const tab = state.tab;
+  const topbar = renderTopbar(tab, true);
+
+  if (!ws && tab !== 'tunnel') {
+    appEl.innerHTML = `
+      ${topbar}
+      <main class="content">
+        <section class="state-card">
+          <h2>尚未添加工作区</h2>
+          <p>添加一个本地项目目录与公网子域，所有工作区共享本地端口 :${esc(state.mcpPort)}。</p>
+          <button class="btn-primary" data-action="open-add">${icon('plus')}新增工作区</button>
+        </section>
+      </main>`;
+    return;
+  }
+
+  const showChips = tab !== 'tunnel' && state.workspaces.length > 0;
+  const chipsHtml = showChips ? `
+    <div class="chips">
+      ${state.workspaces.map(w => {
+        const info = statusInfo(w);
+        const ico = w.status === 'running' ? 'activity' : (w.status === 'idle' ? 'arrowRight' : 'layers');
+        return `
+          <button class="chip ${w.id === ws.id ? 'on ' : ''}${w.status}" data-action="select" data-id="${esc(w.id)}">
+            <span class="chip-dot">${icon(ico)}</span>
+            <span><b>${esc(w.name)}</b><small>${esc(info.chip)}</small></span>
+          </button>`;
+      }).join('')}
+      <button class="chip chip-add" data-action="open-add">${icon('plus')}新建</button>
+    </div>
+  ` : '';
+
+  let bodyHtml = '';
+  if (tab === 'tunnel') {
+    bodyHtml = renderTunnelView();
+  } else if (tab === 'workspace') {
+    const sm = statusInfo(ws);
+    const st = todoStats(ws);
+    const doneTodos = (ws.todos || []).filter(t => t.status === 'done');
+    const openTodos = (ws.todos || []).filter(t => t.status !== 'done');
+    const visibleTodos = state.showDoneTodos ? (ws.todos || []) : openTodos;
+    const todosHtml = !(ws.todos && ws.todos.length)
+      ? `<div class="empty-line">暂无待办</div>`
+      : `
+        ${doneTodos.length ? `
+          <button class="done-toggle ${state.showDoneTodos ? 'open' : ''}" data-action="toggle-done">
+            ${icon('chevronRight')}已完成 ${doneTodos.length} 项
+          </button>` : ''}
+        <div class="todos">
+          ${visibleTodos.map(t => {
+            const ts = safeTodoStatus(t.status);
+            return `
+              <div class="todo ${ts}">
+                <span class="tick">${icon(ts === 'done' ? 'check' : 'circleDot')}</span>
+                <span class="todo-text">${esc(t.text)}</span>
+                ${ts === 'doing' ? `<span class="todo-tag">进行中</span>` : ''}
+              </div>`;
+          }).join('')}
+        </div>`;
+
+    const copyAllowed = canCopyPrompt(ws);
+    const revealToken = state.revealedOwners.get(ws.id);
+    const isRevealed = typeof revealToken === 'string' && revealToken.length > 0;
+    const spinning = ws.status === 'running' && ws.subagents > 0;
+    const lastLabel = ws.lastClient ? `上次：${ws.clientAlias || ws.lastClient}` : '尚未连接';
+    const lastCls = ws.status === 'idle' ? 'idle' : (ws.lastClient ? '' : 'none');
+    const disabledTip = ws.status === 'stopped' ? '先启动工作区' : '暂无可续接的任务、待办或活动';
+    const leaseLabel = ws.writeLease
+      ? `写入：${ws.writeLease.holderAlias || shortClientId(ws.writeLease.holderClientId)}`
+      : '';
+    const historyLabel = ws.archivedCount > 0 ? `历史 ${ws.archivedCount}` : '历史';
+
+    bodyHtml = `
+      <div class="grid">
+        <div class="maincol">
+          <section class="hero">
+            <div class="hero-top">
+              <h1>${esc(ws.taskTitle || '等待新任务')}</h1>
+              <div class="hero-top-right">
+                ${ws.readOnly ? `<span class="state-chip readonly">只读</span>` : ''}
+                <span class="state-chip ${sm.cls}">${sm.label}</span>
+                <button class="kebab" data-action="open-ws-actions" title="编辑 / 删除" aria-label="工作区操作">${icon('more')}</button>
+              </div>
+            </div>
+            <div class="pathline">
+              <span class="path-code">${esc(ws.path)}</span>
+              <span class="sep">·</span>
+              <span class="branch">${icon('gitBranch')}${esc(ws.branch || '无 Git')}</span>
+            </div>
+            <div class="hero-actions">
+              <button class="btn-primary" data-action="copy" ${copyAllowed ? '' : `disabled title="${esc(disabledTip)}"`}>
+                ${icon('copy')}复制续接指令
+              </button>
+              <button class="btn-ghost" data-action="toggle" data-id="${esc(ws.id)}" ${state.busy ? 'disabled' : ''}>
+                ${icon(ws.status === 'stopped' ? 'play' : 'stop')}${ws.status === 'stopped' ? '启动工作区' : '停止工作区'}
+              </button>
+              ${ws.writeLease
+                ? `<button class="lease-pill" data-action="open-release-lease" title="${esc(`写入租约持有者：${ws.writeLease.holderClientId} · 点击释放`)}"><i></i>${esc(leaseLabel)}</button>`
+                : ''}
+              ${ws.lastClient
+                ? `<button class="hero-last clickable ${lastCls}" data-action="open-alias" title="${esc(`${ws.lastClient} · 点击编辑别名`)}"><i></i>${esc(lastLabel)}</button>`
+                : `<span class="hero-last ${lastCls}" title="等待首次连接"><i></i>${esc(lastLabel)}</span>`}
+            </div>
+          </section>
+
+          ${jobBarHtml(ws)}
+
+          <section class="card">
+            <div class="card-head">
+              <h2>待办</h2>
+              <span class="pill-count">${st.done} / ${st.total}</span>
+            </div>
+            ${todosHtml}
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>最近调用</h2>
+              <button class="text-link" data-action="set-tab" data-tab="activity">全部 ${ws.activities.length} 条 ${icon('arrowRight')}</button>
+            </div>
+            ${activityRowsHtml(ws, 3)}
+          </section>
+        </div>
+
+        <aside class="rail">
+          <section class="orbit-card">
+            <div class="orbit" style="--p:${orbitPct(ws)}%">
+              <div class="orbit-ring ${spinning ? 'spinning' : ''}"></div>
+              <div class="orbit-core">
+                <span class="orbit-num">${ws.subagents || 0}</span>
+                <span class="orbit-lbl">活跃子代理</span>
+              </div>
+            </div>
+            <div class="orbit-cap">${esc(ws.autoState || '暂无活动')}</div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h3>交接</h3>
+              <div class="card-head-actions">
+                <button class="text-link muted-link" data-action="open-history">${icon('history')}${esc(historyLabel)}</button>
+                ${(ws.handoff || (ws.todos && ws.todos.length)) ? `<button class="text-link muted-link" data-action="archive-task">归档</button>` : ''}
+              </div>
+            </div>
+            ${ws.handoff
+              ? `<p class="handoff-text">${esc(ws.handoff)}</p><button class="text-link" data-action="copy" ${copyAllowed ? '' : `disabled title="${esc(disabledTip)}"`}>查看续接指令 ${icon('arrowRight')}</button>`
+              : `<p class="handoff-empty">暂无摘要，将以自动快照兜底。</p>`}
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h3>连接</h3>
+              <span class="pill-count">:${esc(state.mcpPort)}</span>
+            </div>
+            <div class="conn-rows">
+              <button class="conn-row clickable" data-action="copy-url" title="复制完整 MCP 地址">
+                <span class="conn-val">${esc(ws.host)}/mcp</span>
+                <span class="mini-icon-btn" aria-hidden="true">${icon('copy')}</span>
+              </button>
+              <div class="conn-row">
+                <span class="conn-label">密码</span>
+                <span class="conn-val">${isRevealed ? esc(revealToken) : '••••••••••••'}</span>
+                <button class="mini-icon-btn" data-action="toggle-owner" title="${isRevealed ? '隐藏' : '显示'}" aria-label="${isRevealed ? '隐藏密码' : '显示密码'}">
+                  ${icon(isRevealed ? 'eyeOff' : 'eye')}
+                </button>
+                <button class="mini-icon-btn" data-action="copy-owner" title="复制密码" aria-label="复制密码">
+                  ${icon('copy')}
+                </button>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    `;
+  } else if (tab === 'activity') {
+    const tools = [...new Set((ws.activities || []).map(a => a.tool).filter(Boolean))].sort();
+    const filtered = filterActivities(ws);
+    const sessions = Array.isArray(ws.sessionSummaries) ? ws.sessionSummaries : [];
+    bodyHtml = `
+      <div class="subview">
+        <div class="subhead">
+          <div>
+            <h1>${esc(ws.name)} · 全部活动</h1>
+            <p>点击任意一行展开参数与输出尾段，最多保留最近 ${MAX_ACTIVITIES} 条。</p>
+          </div>
+          <div class="subhead-actions">
+            <span class="pill-count" id="actCountPill">${filtered.length} / ${ws.activities.length} 条</span>
+            <button class="btn-compact" data-action="export-diagnostics">${icon('download')}导出诊断</button>
+          </div>
+        </div>
+        ${sessions.length ? `
+          <div class="session-row" aria-label="会话摘要">
+            ${sessions.map(s => `
+              <span class="session-pill ${s.active ? 'active' : ''}" title="${esc(`${s.clientId || s.sessionId} · 最近：${s.lastAt || ''}`)}">
+                <i></i>
+                <span>${esc(s.clientAlias || shortClientId(s.clientId || s.sessionId))}</span>
+                <span class="s-cnt">${Number(s.calls) || 0} 次</span>
+                ${Number(s.errors) > 0 ? `<span class="s-err">${Number(s.errors)} 错</span>` : ''}
+              </span>`).join('')}
+          </div>` : ''}
+        <div class="act-filter-bar">
+          <div class="filter-pills" role="group" aria-label="按状态筛选">
+            <button class="filter-pill ${state.actFilterStatus === 'all' ? 'on' : ''}" data-action="set-act-status" data-status="all">全部</button>
+            <button class="filter-pill ${state.actFilterStatus === 'ok' ? 'on' : ''}" data-action="set-act-status" data-status="ok">成功</button>
+            <button class="filter-pill ${state.actFilterStatus === 'err' ? 'on' : ''}" data-action="set-act-status" data-status="err">失败</button>
+          </div>
+          <select class="filter-select" id="actToolSelect" aria-label="按工具筛选">
+            <option value="">全部工具</option>
+            ${tools.map(t => `<option value="${esc(t)}" ${state.actFilterTool === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+          </select>
+          <input class="filter-input" id="actSearchInput" type="search" value="${esc(state.actFilterQuery)}" placeholder="搜索工具、摘要或输出…" autocomplete="off" aria-label="搜索活动">
+        </div>
+        ${jobBarHtml(ws)}
+        <div class="card" id="actListContainer">${activityRowsHtml(ws, 0, filtered)}</div>
+      </div>
+    `;
+  } else {
+    const skills = Array.isArray(ws.skills) ? ws.skills : [];
+    const enabledCount = skills.filter(sk => sk.enabled !== false).length;
+    bodyHtml = `
+      <div class="subview">
+        <div class="subhead">
+          <div>
+            <h1>${esc(ws.name)} · 已发现技能</h1>
+            <p>启动时注入名称与路径，正文按需读取。可按工作区单独启用或停用。</p>
+          </div>
+          <span class="pill-count">${enabledCount} / ${skills.length} 启用</span>
+        </div>
+        ${skills.length
+          ? `<div class="skill-grid">
+              ${skills.map(sk => {
+                const enabled = sk.enabled !== false;
+                return `
+                  <div class="skill-item ${enabled ? '' : 'disabled'}">
+                    <div class="skill-head">
+                      <div class="skill-title-wrap">
+                        <h3>${esc(sk.name)}</h3>
+                        ${sk.source ? `<span class="skill-source">${esc(sk.source)}</span>` : ''}
+                      </div>
+                      <button class="skill-toggle ${enabled ? 'on' : ''}" data-action="toggle-skill" data-skill="${esc(sk.name)}" ${state.busy ? 'disabled' : ''}>
+                        ${enabled ? '已启用' : '已停用'}
+                      </button>
+                    </div>
+                    <p>${esc(sk.description || '本地技能目录中的 SKILL.md。')}</p>
+                    <code>${esc(sk.path || '')}</code>
+                  </div>`;
+              }).join('')}
+            </div>`
+          : `<div class="card"><div class="empty-line">当前工作区暂未发现可用技能。</div></div>`}
+      </div>
+    `;
+  }
+
+  appEl.innerHTML = `${topbar}<main class="content">${chipsHtml}${bodyHtml}</main>`;
+  finishRender();
+}
+
+const nextHost = () => {
+  const first = state.workspaces[0];
+  if (first && first.host && first.host.includes('.')) {
+    const dotIdx = first.host.indexOf('.');
+    const suffix = first.host.slice(dotIdx + 1);
+    for (let i = 1; i <= 50; i++) {
+      const h = `ws${i}.${suffix}`;
+      if (!state.workspaces.some(w => w.host.toLowerCase() === h.toLowerCase() || (w.aliasHosts || []).some(a => a.toLowerCase() === h.toLowerCase()))) return h;
+    }
+  }
+  return '';
+};
+const validHost = (h) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(h);
+const validWinPath = (p) => /^[A-Za-z]:[\\/]/.test(p);
+
+const modalShell = (title, desc, body, foot) => `
+  <div class="ov-backdrop" data-action="close-overlay"></div>
+  <div class="ov-modal" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+    <div class="ov-head"><h2 class="ov-title" id="ovTitle">${title}</h2><button class="ov-close" data-action="close-overlay" aria-label="关闭">${icon('x')}</button></div>
+    ${desc ? `<p class="ov-desc">${desc}</p>` : ''}
+    ${body}
+    <div class="ov-error" id="ovError"></div>
+    <div class="ov-foot">${foot}</div>
+  </div>
+`;
+
+function renderOverlay() {
+  const ov = document.getElementById('overlay');
+  if (!state.overlay) { ov.classList.remove('open'); ov.innerHTML = ''; return; }
+  const ws = activeWs();
+  let html = '';
+  let focusId = '';
+
+  if (state.overlay === 'prompt' && ws) {
+    html = `
+      <div class="ov-backdrop" data-action="close-overlay"></div>
+      <aside class="ov-drawer" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+        <div class="ov-head"><h2 class="ov-title" id="ovTitle">续接指令</h2><button class="ov-close" data-action="close-overlay" aria-label="关闭">${icon('x')}</button></div>
+        <p class="ov-desc">切到另一账号新开「任务」对话，@ 连接器并粘贴发送。</p>
+        <div class="ov-chips">
+          <span class="ov-chip">${esc(ws.name)}</span>
+          <span class="ov-chip">0 token</span>
+          <span class="ov-chip">不含凭据</span>
+        </div>
+        <pre class="ov-prompt">${esc(buildPrompt(ws))}</pre>
+        <div class="ov-foot">
+          <button class="btn-ghost" data-action="close-overlay">关闭</button>
+          <button class="btn-primary" data-action="copy-prompt">${icon('copy')}复制</button>
+        </div>
+      </aside>`;
+  } else if (state.overlay === 'history' && ws) {
+    const canRestore = ws.status !== 'stopped';
+    const itemsHtml = state.archivedLoading
+      ? `<div class="empty-line">正在读取历史归档任务…</div>`
+      : state.archivedError
+        ? `<div class="ov-error" style="margin-top:0">${esc(state.archivedError)}</div>`
+        : !state.archivedTasks.length
+          ? `<div class="empty-line">暂无已归档任务。</div>`
+          : state.archivedTasks.map(item => `
+              <div class="arch-item">
+                <div class="arch-top">
+                  <h3 class="arch-title">${esc(item.title || '未命名任务')}</h3>
+                  <button class="arch-restore" data-action="restore-task" data-task-id="${esc(item.id)}" ${canRestore && !state.busy ? '' : `disabled title="${canRestore ? '处理中' : '先启动工作区'}"`}>
+                    ${icon('rotateCcw')} 恢复
+                  </button>
+                </div>
+                ${item.summary ? `<p class="arch-summary">${esc(item.summary)}</p>` : ''}
+                <div class="arch-meta">
+                  <span>#${esc(item.id)}</span>
+                  <span>待办 ${Number(item.doneCount) || 0}/${Number(item.todosCount) || 0}</span>
+                  ${item.updatedAt ? `<span>${esc(item.updatedAt)}</span>` : ''}
+                </div>
+              </div>`).join('');
+    html = `
+      <div class="ov-backdrop" data-action="close-overlay"></div>
+      <aside class="ov-drawer" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+        <div class="ov-head"><h2 class="ov-title" id="ovTitle">历史任务</h2><button class="ov-close" data-action="close-overlay" aria-label="关闭">${icon('x')}</button></div>
+        <p class="ov-desc">${esc(ws.name)} 的归档任务记录。${canRestore ? '恢复后将覆盖当前交接摘要与待办。' : '当前工作区已停止，启动后可恢复。'}</p>
+        <div class="arch-list">${itemsHtml}</div>
+        <div class="ov-foot">
+          <button class="btn-ghost" data-action="close-overlay">关闭</button>
+        </div>
+      </aside>`;
+  } else if (state.overlay === 'add' || state.overlay === 'edit-ws') {
+    const editing = state.overlay === 'edit-ws';
+    const w = editing ? state.workspaces.find(x => x.id === state.editingId) : null;
+    const isReadOnly = w ? Boolean(w.readOnly) : false;
+    const isPathJail = w ? w.pathJail !== false : true;
+    const isCodeMode = w ? Boolean(w.codeMode) && !isReadOnly : false;
+    const aliasVal = w && Array.isArray(w.aliasHosts) ? w.aliasHosts.join(', ') : '';
+    const skillPathsVal = w && Array.isArray(w.skillPaths) ? w.skillPaths.join(', ') : '';
+    html = modalShell(
+      editing ? '编辑工作区' : '新增工作区',
+      `所有工作区共用本地端口 :${esc(state.mcpPort)}。`,
+      `
+        <div class="ov-field"><label for="wsName">名称</label><input id="wsName" type="text" value="${esc(w ? w.name : '')}" placeholder="例如 fs-mis-backend" autocomplete="off"></div>
+        <div class="ov-field"><label for="wsPath">本地路径</label><input id="wsPath" type="text" value="${esc(w ? w.path : '')}" placeholder="D:\\project\\backend\\fs-mis-backend" autocomplete="off"></div>
+        <div class="ov-field"><label for="wsHost">公网子域</label><input id="wsHost" type="text" value="${esc(w ? w.host : nextHost())}" placeholder="ws5.example.com" autocomplete="off"></div>
+        <div class="ov-toggles">
+          <label class="ov-toggle"><input id="wsReadOnly" type="checkbox" ${isReadOnly ? 'checked' : ''}>只读模式</label>
+          <label class="ov-toggle"><input id="wsPathJail" type="checkbox" ${isPathJail ? 'checked' : ''}>路径边界</label>
+          <label class="ov-toggle ${isReadOnly ? 'disabled' : ''}" id="wsCodeModeWrap"><input id="wsCodeMode" type="checkbox" ${isCodeMode ? 'checked' : ''} ${isReadOnly ? 'disabled' : ''}>Code Mode</label>
+        </div>
+        <p class="ov-hint" id="wsCodeModeHint">${isReadOnly ? '只读模式下已自动禁用 Code Mode，防止执行写入脚本。' : '建议保持路径边界开启；只读模式会禁止文件修改与命令执行。'}</p>
+        <div class="ov-field"><label for="wsAliasHosts">别名子域（可选，逗号分隔）</label><input id="wsAliasHosts" type="text" value="${esc(aliasVal)}" placeholder="例如 ws5-b.example.com" autocomplete="off"></div>
+        <div class="ov-field"><label for="wsSkillPaths">附加技能目录（可选，逗号分隔）</label><input id="wsSkillPaths" type="text" value="${esc(skillPathsVal)}" placeholder="例如 D:\\skills\\team" autocomplete="off"></div>
+      `,
+      `<button class="btn-ghost" data-action="close-overlay">取消</button><button class="btn-primary" data-action="${editing ? 'save-edit' : 'add-workspace'}">${icon('check')}${editing ? '保存' : '创建'}</button>`
+    );
+    focusId = 'wsName';
+  } else if (state.overlay === 'confirm-release-lease' && ws && ws.writeLease) {
+    const holder = ws.writeLease.holderAlias
+      ? `${ws.writeLease.holderAlias}（${ws.writeLease.holderClientId}）`
+      : ws.writeLease.holderClientId;
+    html = modalShell(
+      '释放写入租约？',
+      `当前持有者：${esc(holder)}。释放后其他客户端可立即获取写入权限，请确认对方已停止写入。`,
+      '',
+      `<button class="btn-ghost" data-action="close-overlay">取消</button><button class="btn-danger" data-action="confirm-release-lease">${icon('lock')}释放租约</button>`
+    );
+  } else if (state.overlay === 'edit-alias' && ws) {
+    html = modalShell(
+      '客户端别名',
+      `为 ${esc(ws.lastClient)} 设置易于辨认的本地别名。`,
+      `<div class="ov-field"><label for="clientAliasInput">别名</label><input id="clientAliasInput" type="text" value="${esc(ws.clientAlias || '')}" placeholder="例如 主号 Pro" autocomplete="off"></div>`,
+      `<button class="btn-ghost" data-action="close-overlay">取消</button><button class="btn-primary" data-action="save-alias">${icon('check')}保存</button>`
+    );
+    focusId = 'clientAliasInput';
+  } else if (state.overlay === 'ws-actions' && ws) {
+    html = modalShell(
+      esc(ws.name),
+      esc(ws.host),
+      '',
+      `<button class="btn-ghost" data-action="close-overlay">取消</button><button class="btn-ghost" data-action="open-delete">${icon('trash')}删除</button><button class="btn-primary" data-action="open-edit">${icon('pencil')}编辑</button>`
+    );
+  } else if (state.overlay === 'confirm-delete' && ws) {
+    html = modalShell(
+      '删除工作区？',
+      `将移除 ${esc(ws.name)} 的配置与路由，不会删除本地仓库文件。`,
+      '',
+      `<button class="btn-ghost" data-action="close-overlay">取消</button><button class="btn-danger" data-action="confirm-delete">${icon('trash')}删除</button>`
+    );
+  } else if (state.overlay === 'confirm-archive' && ws) {
+    html = modalShell(
+      '归档当前任务？',
+      '将清空交接摘要与待办，保留历史活动和运行中的后台任务。',
+      '',
+      `<button class="btn-ghost" data-action="close-overlay">取消</button><button class="btn-primary" data-action="confirm-archive">${icon('bookmark')}归档</button>`
+    );
+  } else if (state.overlay === 'confirm-exit') {
+    html = modalShell(
+      '全部停止并退出？',
+      `将停止 ${state.workspaces.length} 个工作区、后台任务与隧道。`,
+      '',
+      `<button class="btn-ghost" data-action="close-overlay">取消</button><button class="btn-danger" data-action="confirm-exit">${icon('power')}退出</button>`
+    );
+  }
+
+  ov.innerHTML = html;
+  requestAnimationFrame(() => ov.classList.add('open'));
+  if (focusId) setTimeout(() => document.getElementById(focusId)?.focus(), 80);
+}
+
+function showToast(text, isError = false) {
+  const t = document.getElementById('toast');
+  t.className = isError ? 'error show' : 'show';
+  t.innerHTML = `${icon(isError ? 'alert' : 'check')}<span>${esc(text)}</span>`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), isError ? 3200 : 2200);
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly','');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      const ok = document.execCommand('copy'); ta.remove(); return ok;
+    } catch { return false; }
+  }
+}
+
+async function apiFetch(url, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (options.body !== undefined && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const res = await fetch(url, { ...options, headers });
+  let data = null;
+  try { data = await res.json(); } catch {}
+  if (!res.ok) {
+    throw new Error((data && data.error) ? String(data.error) : `请求失败（HTTP ${res.status}）`);
+  }
+  return data;
+}
+
+async function fetchOwnerPassword(wsId) {
+  const data = await apiFetch(`/api/workspaces/${encodeURIComponent(wsId)}/owner-password`, { cache: 'no-store' });
+  if (!data || typeof data.ownerToken !== 'string' || !data.ownerToken) {
+    throw new Error('未能读取 Owner Password');
+  }
+  return data.ownerToken;
+}
+
+async function loadInitialState() {
+  state.loading = true;
+  state.loadError = '';
+  render();
+  try {
+    const data = await apiFetch('/api/state', { cache: 'no-store' });
+    applyServerState(data);
+    render();
+    connectSse();
+  } catch (err) {
+    state.loading = false;
+    state.loadError = err instanceof Error ? err.message : '加载状态失败';
+    render();
+  }
+}
+
+function handleSseEvent(raw) {
+  if (!raw || typeof raw !== 'object') return;
+  const { type, workspaceId, payload } = raw;
+  if (type === 'state') {
+    applyServerState(payload);
+    render();
+  } else if (type === 'workspace') {
+    upsertWorkspace(payload);
+    render();
+  } else if (type === 'activity' && workspaceId && payload) {
+    const ws = state.workspaces.find(w => w.id === workspaceId);
+    if (!ws) return;
+    const list = Array.isArray(ws.activities) ? ws.activities : [];
+    if (!payload.id || !list.some(a => a.id === payload.id)) {
+      ws.activities = [payload, ...list].slice(0, MAX_ACTIVITIES);
+      ws.updated = '刚刚';
+      if (payload.tool) ws.lastTool = payload.tool;
+      render();
+    }
+  } else if (type === 'job' && workspaceId && payload) {
+    const ws = state.workspaces.find(w => w.id === workspaceId);
+    if (!ws) return;
+    const jobs = Array.isArray(ws.jobs) ? ws.jobs.slice() : [];
+    const idx = jobs.findIndex(j => j.id === payload.id);
+    if (idx >= 0) jobs[idx] = payload;
+    else jobs.unshift(payload);
+    ws.jobs = jobs;
+    render();
+  } else if (type === 'tunnel' && payload) {
+    state.tunnel = {
+      running: Boolean(payload.running),
+      configPath: String(payload.configPath || ''),
+      binExists: Boolean(payload.binExists),
+      pid: payload.pid ?? null,
+      logs: Array.isArray(payload.logs) ? payload.logs.slice(-200) : [],
+      lastError: payload.lastError ? String(payload.lastError) : ''
+    };
+    render();
+  }
+}
+
+function connectSse() {
+  if (state.exited) return;
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  if (eventSource) {
+    try { eventSource.close(); } catch {}
+    eventSource = null;
+  }
+  const es = new EventSource('/api/events');
+  eventSource = es;
+  es.onmessage = (ev) => {
+    try {
+      const parsed = JSON.parse(ev.data);
+      handleSseEvent(parsed);
+    } catch {}
+  };
+  es.onerror = () => {
+    if (state.exited) return;
+    if (es.readyState === EventSource.CLOSED && !reconnectTimer) {
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        connectSse();
+      }, 2500);
+    }
+  };
+}
+
+async function saveWorkspace(editing) {
+  const name = document.getElementById('wsName')?.value.trim();
+  const path = document.getElementById('wsPath')?.value.trim();
+  const host = (document.getElementById('wsHost')?.value.trim() || '').toLowerCase();
+  const readOnly = Boolean(document.getElementById('wsReadOnly')?.checked);
+  const pathJail = document.getElementById('wsPathJail') ? Boolean(document.getElementById('wsPathJail').checked) : true;
+  const codeMode = readOnly ? false : Boolean(document.getElementById('wsCodeMode')?.checked);
+  const aliasHosts = parseCommaList(document.getElementById('wsAliasHosts')?.value).map(h => h.toLowerCase());
+  const skillPaths = parseCommaList(document.getElementById('wsSkillPaths')?.value);
+  const errEl = document.getElementById('ovError');
+  if (!name || !path || !host) { if (errEl) errEl.textContent = '请填写完整信息。'; return; }
+  if (!validWinPath(path)) { if (errEl) errEl.textContent = '请输入 Windows 绝对路径。'; return; }
+  if (!validHost(host)) { if (errEl) errEl.textContent = '子域格式不正确。'; return; }
+  for (const ah of aliasHosts) {
+    if (!validHost(ah)) { if (errEl) errEl.textContent = `别名子域格式不正确：${ah}`; return; }
+    if (ah === host) { if (errEl) errEl.textContent = `别名子域不能与主子域相同：${ah}`; return; }
+  }
+  const uniqueAliases = [...new Set(aliasHosts)];
+  const selfId = editing ? state.editingId : null;
+  if (state.workspaces.some(x => x.id !== selfId && (x.host.toLowerCase() === host || (x.aliasHosts || []).some(a => a.toLowerCase() === host)))) {
+    if (errEl) errEl.textContent = '该子域已被占用。'; return;
+  }
+  for (const ah of uniqueAliases) {
+    if (state.workspaces.some(x => x.id !== selfId && (x.host.toLowerCase() === ah || (x.aliasHosts || []).some(a => a.toLowerCase() === ah)))) {
+      if (errEl) errEl.textContent = `别名子域已被占用：${ah}`; return;
+    }
+  }
+  if (state.workspaces.some(x => x.id !== selfId && x.path.toLowerCase() === path.toLowerCase())) {
+    if (errEl) errEl.textContent = '该路径已添加。'; return;
+  }
+
+  const payload = {
+    name,
+    path,
+    host,
+    readOnly,
+    pathJail,
+    codeMode,
+    aliasHosts: uniqueAliases,
+    skillPaths
+  };
+
+  state.busy = true;
+  try {
+    if (editing && selfId) {
+      const updated = await apiFetch(`/api/workspaces/${encodeURIComponent(selfId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload)
+      });
+      upsertWorkspace(updated);
+      showToast(`已保存 ${name}`);
+    } else {
+      const created = await apiFetch('/api/workspaces', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      upsertWorkspace(created);
+      if (created && created.id) state.activeId = created.id;
+      state.tab = 'workspace';
+      showToast(`已创建 ${name}`);
+    }
+    state.overlay = null;
+    render();
+    renderOverlay();
+  } catch (err) {
+    if (errEl) errEl.textContent = err instanceof Error ? err.message : '保存失败';
+  } finally {
+    state.busy = false;
+  }
+}
+
+async function openHistoryDrawer() {
+  const ws = activeWs();
+  if (!ws) return;
+  state.overlay = 'history';
+  state.archivedTasks = [];
+  state.archivedLoading = true;
+  state.archivedError = '';
+  renderOverlay();
+  try {
+    const data = await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}/tasks`, { cache: 'no-store' });
+    if (state.overlay !== 'history' || activeWs()?.id !== ws.id) return;
+    state.archivedTasks = Array.isArray(data?.archived) ? data.archived : [];
+    state.archivedLoading = false;
+    renderOverlay();
+  } catch (err) {
+    if (state.overlay !== 'history') return;
+    state.archivedLoading = false;
+    state.archivedError = err instanceof Error ? err.message : '读取历史任务失败';
+    renderOverlay();
+  }
+}
+
+function updateFilteredActivityDom() {
+  const ws = activeWs();
+  if (!ws || state.tab !== 'activity') return;
+  const filtered = filterActivities(ws);
+  const listEl = document.getElementById('actListContainer');
+  const countEl = document.getElementById('actCountPill');
+  if (listEl) listEl.innerHTML = activityRowsHtml(ws, 0, filtered);
+  if (countEl) countEl.textContent = `${filtered.length} / ${ws.activities.length} 条`;
+}
+
+function triggerDiagnosticsDownload() {
+  const a = document.createElement('a');
+  a.href = '/api/diagnostics?download=1';
+  a.download = 'lite-diagnostics.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  showToast('正在导出诊断文件');
+}
+
+async function saveClientAlias() {
+  const ws = activeWs();
+  if (!ws || !ws.lastClient) return;
+  const alias = document.getElementById('clientAliasInput')?.value.trim() || '';
+  const errEl = document.getElementById('ovError');
+  state.busy = true;
+  try {
+    const updated = await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}/client-alias`, {
+      method: 'POST',
+      body: JSON.stringify({ clientId: ws.lastClient, alias })
+    });
+    upsertWorkspace(updated);
+    state.overlay = null;
+    render();
+    renderOverlay();
+    showToast(alias ? `已更新别名为「${alias}」` : '已清除别名');
+  } catch (err) {
+    if (errEl) errEl.textContent = err instanceof Error ? err.message : '保存别名失败';
+  } finally {
+    state.busy = false;
+  }
+}
+
+document.getElementById('app').addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-action]');
+  if (!el || el.disabled) return;
+  const { action, id, tab, key, job, status, skill } = el.dataset;
+  const ws = activeWs();
+
+  if (action === 'reload-state') { await loadInitialState(); return; }
+  if (action === 'select') {
+    state.activeId = id;
+    state.showDoneTodos = false;
+    state.actFilterStatus = 'all';
+    state.actFilterTool = '';
+    state.actFilterQuery = '';
+    render();
+    return;
+  }
+  if (action === 'set-tab') { state.tab = tab; render(); return; }
+  if (action === 'set-act-status' && status) {
+    state.actFilterStatus = status;
+    render();
+    return;
+  }
+  if (action === 'export-diagnostics') { triggerDiagnosticsDownload(); return; }
+  if (action === 'open-history') { await openHistoryDrawer(); return; }
+  if (action === 'open-release-lease' && ws && ws.writeLease) {
+    state.overlay = 'confirm-release-lease';
+    renderOverlay();
+    return;
+  }
+  if (action === 'toggle-skill' && ws && skill && !state.busy) {
+    const disabledSet = new Set(
+      (ws.skills || []).filter(sk => sk.enabled === false).map(sk => sk.name)
+    );
+    const wasDisabled = disabledSet.has(skill);
+    if (wasDisabled) disabledSet.delete(skill);
+    else disabledSet.add(skill);
+    state.busy = true;
+    render();
+    try {
+      const updated = await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ disabledSkills: [...disabledSet] })
+      });
+      upsertWorkspace(updated);
+      showToast(`${wasDisabled ? '已启用' : '已停用'}技能 ${skill}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '切换技能状态失败', true);
+    } finally {
+      state.busy = false;
+      render();
+    }
+    return;
+  }
+  if (action === 'toggle-done') { state.showDoneTodos = !state.showDoneTodos; render(); return; }
+  if (action === 'open-add') { state.overlay = 'add'; state.editingId = null; renderOverlay(); return; }
+  if (action === 'open-ws-actions') { state.overlay = 'ws-actions'; renderOverlay(); return; }
+  if (action === 'open-alias') { state.overlay = 'edit-alias'; renderOverlay(); return; }
+  if (action === 'archive-task') { state.overlay = 'confirm-archive'; renderOverlay(); return; }
+  if (action === 'exit-all') { state.overlay = 'confirm-exit'; renderOverlay(); return; }
+  if (action === 'toggle-act') {
+    if (state.expandedActs.has(key)) state.expandedActs.delete(key);
+    else state.expandedActs.add(key);
+    render();
+    return;
+  }
+
+  if (action === 'toggle' && id) {
+    const target = state.workspaces.find(x => x.id === id);
+    if (!target || state.busy) return;
+    const isStopped = target.status === 'stopped';
+    state.busy = true;
+    render();
+    try {
+      const updated = await apiFetch(`/api/workspaces/${encodeURIComponent(id)}/${isStopped ? 'start' : 'stop'}`, { method: 'POST' });
+      upsertWorkspace(updated);
+      showToast(`${isStopped ? '已启动' : '已停止'} ${target.name}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '操作失败', true);
+    } finally {
+      state.busy = false;
+      render();
+    }
+    return;
+  }
+
+  if (action === 'copy' && ws) {
+    const ok = await copyText(buildPrompt(ws));
+    state.overlay = 'prompt';
+    renderOverlay();
+    showToast(ok ? '已复制续接指令' : '已生成，请手动复制', !ok);
+    return;
+  }
+
+  if (action === 'copy-url' && ws) {
+    const ok = await copyText(`https://${ws.host}/mcp`);
+    showToast(ok ? '已复制 MCP 地址' : '复制失败', !ok);
+    return;
+  }
+
+  if (action === 'copy-owner' && ws) {
+    try {
+      const token = await fetchOwnerPassword(ws.id);
+      const ok = await copyText(token);
+      showToast(ok ? '已复制密码' : '复制失败', !ok);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '读取密码失败', true);
+    }
+    return;
+  }
+
+  if (action === 'toggle-owner' && ws) {
+    if (state.revealedOwners.has(ws.id)) {
+      state.revealedOwners.delete(ws.id);
+      render();
+    } else {
+      try {
+        const token = await fetchOwnerPassword(ws.id);
+        state.revealedOwners.set(ws.id, token);
+        render();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : '读取密码失败', true);
+      }
+    }
+    return;
+  }
+
+  if (action === 'terminate-job' && id && job && !state.busy) {
+    state.busy = true;
+    render();
+    try {
+      const updated = await apiFetch(`/api/workspaces/${encodeURIComponent(id)}/jobs/${encodeURIComponent(job)}/terminate`, { method: 'POST' });
+      upsertWorkspace(updated);
+      showToast(`已终止 ${job}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '终止任务失败', true);
+    } finally {
+      state.busy = false;
+      render();
+    }
+    return;
+  }
+
+  if (action === 'toggle-tunnel' && !state.busy) {
+    const starting = !state.tunnel.running;
+    state.busy = true;
+    render();
+    try {
+      const snap = await apiFetch(`/api/tunnel/${starting ? 'start' : 'stop'}`, { method: 'POST' });
+      if (snap && typeof snap === 'object') {
+        state.tunnel = {
+          running: Boolean(snap.running),
+          configPath: String(snap.configPath || ''),
+          binExists: Boolean(snap.binExists),
+          pid: snap.pid ?? null,
+          logs: Array.isArray(snap.logs) ? snap.logs.slice(-200) : [],
+          lastError: snap.lastError ? String(snap.lastError) : ''
+        };
+      }
+      showToast(starting ? '隧道已启动' : '隧道已停止');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '隧道操作失败', true);
+    } finally {
+      state.busy = false;
+      render();
+    }
+  }
+});
+
+document.getElementById('app').addEventListener('input', (e) => {
+  if (e.target && e.target.id === 'actSearchInput') {
+    state.actFilterQuery = e.target.value;
+    updateFilteredActivityDom();
+  }
+});
+
+document.getElementById('app').addEventListener('change', (e) => {
+  if (e.target && e.target.id === 'actToolSelect') {
+    state.actFilterTool = e.target.value;
+    updateFilteredActivityDom();
+  }
+});
+
+document.getElementById('overlay').addEventListener('change', (e) => {
+  if (e.target && e.target.id === 'wsReadOnly') {
+    const checked = Boolean(e.target.checked);
+    const codeInput = document.getElementById('wsCodeMode');
+    const codeWrap = document.getElementById('wsCodeModeWrap');
+    const hint = document.getElementById('wsCodeModeHint');
+    if (codeInput) {
+      if (checked) codeInput.checked = false;
+      codeInput.disabled = checked;
+    }
+    if (codeWrap) codeWrap.classList.toggle('disabled', checked);
+    if (hint) {
+      hint.textContent = checked
+        ? '只读模式下已自动禁用 Code Mode，防止执行写入脚本。'
+        : '建议保持路径边界开启；只读模式会禁止文件修改与命令执行。';
+    }
+  }
+});
+
+document.getElementById('overlay').addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-action]');
+  if (!el || el.disabled) return;
+  const { action, taskId } = el.dataset;
+  const ws = activeWs();
+
+  if (action === 'close-overlay') { state.overlay = null; renderOverlay(); return; }
+  if (action === 'copy-prompt' && ws) {
+    const ok = await copyText(buildPrompt(ws));
+    showToast(ok ? '已复制' : '复制失败', !ok);
+    return;
+  }
+  if (action === 'add-workspace') { await saveWorkspace(false); return; }
+  if (action === 'save-edit') { await saveWorkspace(true); return; }
+  if (action === 'save-alias') { await saveClientAlias(); return; }
+  if (action === 'open-edit' && ws) { state.editingId = ws.id; state.overlay = 'edit-ws'; renderOverlay(); return; }
+  if (action === 'open-delete' && ws) { state.overlay = 'confirm-delete'; renderOverlay(); return; }
+
+  if (action === 'confirm-release-lease' && ws && !state.busy) {
+    const errEl = document.getElementById('ovError');
+    state.busy = true;
+    try {
+      const updated = await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}/lease/release`, { method: 'POST' });
+      upsertWorkspace(updated);
+      state.overlay = null;
+      render();
+      renderOverlay();
+      showToast('已释放写入租约');
+    } catch (err) {
+      if (errEl) errEl.textContent = err instanceof Error ? err.message : '释放租约失败';
+    } finally {
+      state.busy = false;
+    }
+    return;
+  }
+
+  if (action === 'restore-task' && ws && taskId && !state.busy) {
+    state.busy = true;
+    renderOverlay();
+    try {
+      const updated = await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}/tasks/${encodeURIComponent(taskId)}/restore`, { method: 'POST' });
+      upsertWorkspace(updated);
+      state.overlay = null;
+      state.showDoneTodos = false;
+      state.busy = false;
+      render();
+      renderOverlay();
+      showToast(`已恢复历史任务 #${taskId}`);
+    } catch (err) {
+      state.busy = false;
+      state.archivedError = err instanceof Error ? err.message : '恢复任务失败';
+      renderOverlay();
+      showToast(state.archivedError, true);
+    }
+    return;
+  }
+
+  if (action === 'confirm-delete' && ws && !state.busy) {
+    const errEl = document.getElementById('ovError');
+    state.busy = true;
+    try {
+      await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}`, { method: 'DELETE' });
+      state.revealedOwners.delete(ws.id);
+      const i = state.workspaces.findIndex(w => w.id === ws.id);
+      if (i >= 0) state.workspaces.splice(i, 1);
+      state.activeId = state.workspaces[Math.max(0, i - 1)]?.id || '';
+      state.overlay = null;
+      render();
+      renderOverlay();
+      showToast(`已移除 ${ws.name}`);
+    } catch (err) {
+      if (errEl) errEl.textContent = err instanceof Error ? err.message : '删除失败';
+    } finally {
+      state.busy = false;
+    }
+    return;
+  }
+
+  if (action === 'confirm-archive' && ws && !state.busy) {
+    const errEl = document.getElementById('ovError');
+    state.busy = true;
+    try {
+      const updated = await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}/archive`, { method: 'POST' });
+      upsertWorkspace(updated);
+      state.overlay = null;
+      state.showDoneTodos = false;
+      render();
+      renderOverlay();
+      showToast('已归档');
+    } catch (err) {
+      if (errEl) errEl.textContent = err instanceof Error ? err.message : '归档失败';
+    } finally {
+      state.busy = false;
+    }
+    return;
+  }
+
+  if (action === 'confirm-exit' && !state.busy) {
+    const errEl = document.getElementById('ovError');
+    state.busy = true;
+    try {
+      await apiFetch('/api/exit-all', { method: 'POST' });
+      state.exited = true;
+      state.overlay = null;
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      if (eventSource) { try { eventSource.close(); } catch {} eventSource = null; }
+      state.revealedOwners.clear();
+      render();
+      renderOverlay();
+      showToast('正在停止全部服务并退出');
+    } catch (err) {
+      if (errEl) errEl.textContent = err instanceof Error ? err.message : '退出失败';
+    } finally {
+      state.busy = false;
+    }
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.overlay) {
+    state.overlay = null;
+    renderOverlay();
+  } else if (e.key === 'Enter' && state.overlay && e.target && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') {
+    e.preventDefault();
+    if (state.overlay === 'add') saveWorkspace(false);
+    else if (state.overlay === 'edit-ws') saveWorkspace(true);
+    else if (state.overlay === 'edit-alias') saveClientAlias();
+  }
+});
+
+loadInitialState();
+</script>
+</body>
+</html>

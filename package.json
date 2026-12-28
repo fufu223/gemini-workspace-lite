@@ -1,0 +1,48 @@
+{
+  "name": "gemini-workspace-lite",
+  "version": "1.0.0",
+  "description": "Lightweight single-process multi-workspace MCP host and handoff console for Gemini Web Custom Connectors on Windows.",
+  "type": "module",
+  "license": "MIT",
+  "author": "fufu223",
+  "homepage": "https://github.com/fufu223/gemini-workspace-lite#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fufu223/gemini-workspace-lite.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fufu223/gemini-workspace-lite/issues"
+  },
+  "keywords": [
+    "gemini",
+    "mcp",
+    "model-context-protocol",
+    "cloudflare-tunnel",
+    "oauth2",
+    "windows",
+    "multi-workspace",
+    "handoff"
+  ],
+  "engines": {
+    "node": ">=22.19 <27"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node --import ./bin/silence-sqlite-warning.js dist/console/main.js",
+    "test": "node --import ./bin/silence-sqlite-warning.js --test dist/tests/*.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "express": "^5.2.1",
+    "jsonc-parser": "^3.3.1",
+    "semver": "^7.8.4",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^25.9.1",
+    "@types/semver": "^7.7.1",
+    "typescript": "^6.0.3"
+  }
+}

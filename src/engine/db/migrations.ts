@@ -78,6 +78,8 @@ export function migrateDatabase(sqlite: SqliteDatabase): void {
         id text primary key,
         client_id text not null,
         title text not null default '',
+        topic_key text,
+        web_chat_id text,
         status text not null default 'active',
         created_at text not null,
         updated_at text not null
@@ -85,6 +87,23 @@ export function migrateDatabase(sqlite: SqliteDatabase): void {
 
       create index if not exists lite_threads_client_status_idx
         on lite_threads(client_id, status, updated_at desc);
+
+      create table if not exists lite_mirror_turns (
+        id integer primary key autoincrement,
+        thread_id text not null,
+        web_chat_id text not null,
+        turn_index integer not null,
+        user_text text not null default '',
+        thoughts_text text not null default '',
+        assistant_text text not null default '',
+        streaming integer not null default 0,
+        started_at text not null,
+        updated_at text not null,
+        unique(web_chat_id, turn_index)
+      );
+
+      create index if not exists lite_mirror_turns_thread_idx
+        on lite_mirror_turns(thread_id, turn_index asc);
 
       create table if not exists lite_tasks (
         id integer primary key autoincrement,
@@ -147,6 +166,23 @@ export function migrateDatabase(sqlite: SqliteDatabase): void {
     );
     sqlite.exec(
       "create index if not exists mcp_activity_calls_thread_id_idx on mcp_activity_calls(thread_id, id desc)",
+    );
+
+    const threadColumns = sqlite
+      .prepare("pragma table_info(lite_threads)")
+      .all() as Array<{ name?: string }>;
+    const existingThreadColumns = new Set(threadColumns.map((col) => col.name));
+    if (!existingThreadColumns.has("topic_key")) {
+      sqlite.exec("alter table lite_threads add column topic_key text");
+    }
+    if (!existingThreadColumns.has("web_chat_id")) {
+      sqlite.exec("alter table lite_threads add column web_chat_id text");
+    }
+    sqlite.exec(
+      "create index if not exists lite_threads_client_topic_idx on lite_threads(client_id, status, topic_key)",
+    );
+    sqlite.exec(
+      "create index if not exists lite_threads_web_chat_idx on lite_threads(web_chat_id)",
     );
 
     const hasOAuthMigration = sqlite

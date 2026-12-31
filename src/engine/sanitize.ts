@@ -1,6 +1,9 @@
 const SECRET_KEY_NAMES = new Set([
   "ownertoken",
   "owner_token",
+  "mirrortoken",
+  "mirror_token",
+  "x-lite-mirror-token",
   "access_token",
   "refresh_token",
   "authorization",
@@ -23,11 +26,11 @@ const BEARER_TOKEN_RE = /(\bBearer\s+)(\[REDACTED\]|[^\s"',;&)}\]]+)/gi;
 
 // JSON-style secret fields: "ownerToken": "value" or 'password': 'value'.
 const JSON_SECRET_FIELD_RE =
-  /(["'])(ownerToken|owner_token|access_token|refresh_token|authorization|x-lite-token|password|client_secret)\1(\s*:\s*)(["'])((?:\\.|(?!\4).)*)\4/gi;
+  /(["'])(ownerToken|owner_token|mirrorToken|mirror_token|x-lite-mirror-token|access_token|refresh_token|authorization|x-lite-token|password|client_secret)\1(\s*:\s*)(["'])((?:\\.|(?!\4).)*)\4/gi;
 
 // KV-style secret fields: owner_token=value or password: value (excluding JSON-quoted forms handled above).
 const KV_SECRET_FIELD_RE =
-  /(\b(ownerToken|owner_token|access_token|refresh_token|authorization|x-lite-token|password|client_secret)(\s*[:=]\s*))(\[REDACTED\]|[^\s"',;&)}\]]+)/gi;
+  /(\b(ownerToken|owner_token|mirrorToken|mirror_token|x-lite-mirror-token|access_token|refresh_token|authorization|x-lite-token|password|client_secret)(\s*[:=]\s*))(\[REDACTED\]|[^\s"',;&)}\]]+)/gi;
 
 export function redactSecrets(input: string): string {
   if (!input) return input;

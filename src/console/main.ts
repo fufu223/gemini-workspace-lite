@@ -166,11 +166,13 @@ async function main(): Promise<void> {
     process.exit(0);
   };
 
+  const extensionDir = resolve(rootDir, "extension");
   const consoleServer = createConsoleServer({
     configStore,
     gateway,
     tunnel,
     publicDir,
+    extensionDir,
     ...(consoleAuthToken ? { consoleAuthToken } : {}),
     onExitAll: () => {
       void shutdown("控制台请求退出");

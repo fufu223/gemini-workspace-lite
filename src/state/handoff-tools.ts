@@ -33,6 +33,10 @@ export function handoffToolDefinitions(): ExposedMcpTool[] {
             type: "string",
             description: "Optional: on the first tool call of a new user turn, copy the user's brief original request (<=120 chars) so the console splits turns by prompt.",
           },
+          chat_title: {
+            type: "string",
+            description: "Optional short stable topic title (6-18 chars) for this chat; reuse the exact same title across turns in this chat so parallel chats group separately in the console.",
+          },
         },
       }),
     },
@@ -87,6 +91,10 @@ export function handoffToolDefinitions(): ExposedMcpTool[] {
             enum: ["in_progress", "done"],
             description: "Overall task status.",
           },
+          chat_title: {
+            type: "string",
+            description: "Optional short stable topic title (6-18 chars) for this chat; reuse the exact same title across turns in this chat so parallel chats group separately in the console.",
+          },
         },
         required: ["summary"],
       }),
@@ -117,6 +125,10 @@ export function handoffToolDefinitions(): ExposedMcpTool[] {
               required: ["text", "status"],
             },
             description: "Ordered task checklist items (up to 30).",
+          },
+          chat_title: {
+            type: "string",
+            description: "Optional short stable topic title (6-18 chars) for this chat; reuse the exact same title across turns in this chat so parallel chats group separately in the console.",
           },
         },
         required: ["plan"],

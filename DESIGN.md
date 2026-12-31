@@ -57,7 +57,10 @@ v1.0.0 控制台 API 契约：
 
 `id, name, path, host, aliasHosts[], status('running'|'idle'|'stopped'), sessions, subagents（兼容字段，等于 activeSessions）, activeSessions, runningJobs, updated, lastClient, clientAlias, lastTool, autoState, branch, progress(0..1), progressText, taskTitle, handoff, todos[], jobs[], skills[], activities[], activityTotal, readOnly, pathJail, codeMode, writeLease, writeLeases[], archivedCount, sessionSummaries[], accountSummaries[], threads[]`
 
-- `threads[]`：`{ id, clientId, title, status('active'|'archived'), createdAt, updatedAt, running }`；每个账户默认长期复用同一条活跃逻辑对话（不受云端 MCP 连接池轮换或空闲时间切碎），直到用户在控制台点击「+ 新对话」才归档旧对话并新开线程；历史 SQLite 行首次打开时自动回填到所属账户的活跃线程
+- `threads[]`：`{ id, clientId, title, webChatId?, mirrorStreaming?, status('active'|'archived'), createdAt, updatedAt, running }`；支持两种多对话自动分卡机制：
+  1. **被动浏览器镜像精确归并（方案 B）**：本地极简 MV3 扩展（`extension/`，仅申请 `storage` + 本机回环 `host_permissions`，被动只读 `gemini.google.com` 已渲染 DOM，不碰 Cookie、不拦截网络请求）通过回环 `POST /api/mirror/sync`（强制校验 `X-Lite-Mirror-Token` + 回环/`chrome-extension://` Origin，绝不开放 `*` CORS）同步真实 `webChatId` 与单轮 `userText` / `thoughtsText` / `assistantText` / `streaming` 至 `lite_mirror_turns` 表，并通过 SSE `type:"mirror"` 实时广播；当账号存在 `streaming=1` 的镜像线程时，后续未显式传 `chat_title` 的 MCP 工具调用自动配对归入该网页对话线程。
+  2. **纯 MCP 主题路由兜底**：核心工具支持可选参数 `chat_title`（6–18 字固定对话主题，经脱敏并写入 `lite_threads.topic_key`），按 `(clientId, 归一化 topic_key)` 拆分并行对话卡；漏传时优先继承当前 `mcp_session_id` 上一次绑定的活跃线程，再兜底归入该账号最近活跃线程；点击控制台「+ 新对话」可手动归档旧线程并新开空白线程。
+- `mirrorTurns[]`（随 `GET /api/workspaces/:id/activities` 返回，停机工作区同样可读）：`{ id, threadId, webChatId, turnIndex, userText, thoughtsText, assistantText, streaming, startedAt, updatedAt }`，所有文本落库前均经 `redactSecrets` 脱敏。
 - `sessions`：仍处于打开状态的 MCP 连接数；`activeSessions`：正在执行工具或近 45 秒内调用过工具的 MCP 会话数；`runningJobs`：运行中的后台任务数（与 `activeSessions` 分开统计，不再取 `max` 混算）
 - `writeLease`（兼容字段）：`null` 或 `{ holderClientId, holderAlias, acquiredAt, expiresAt }`，取当前最高优先级（workspace 优先、其次 inFlight、再按到期时间）的一条租约
 - `writeLeases[]`：`{ scope('file'|'workspace'), path?, holderClientId, holderAlias, acquiredAt, expiresAt, inFlight }`；文件租约按 `path.resolve` 规范化（Windows key 统一小写）；`inFlight=true` 表示正在执行写入工具，结束后自动转为短保护窗口（默认 25 秒，工作区 `writeLeaseTtlMs` 可覆盖），窗口内仍阻止其他账号写入相同路径；同一账号可重入并刷新
@@ -65,7 +68,8 @@ v1.0.0 控制台 API 契约：
 - `accountSummaries[]`：按 `clientId` 合并已注册 OAuth 客户端、在线 MCP 会话、`sessionActivity` 实时调用、历史活动统计与 `writeLeases`；字段：`{ clientId, label, labelSource('manual'|'auto'), clientName?, status('running'|'recent'|'connected'|'offline'), openSessions, activeSessions, calls, errors, lastAt, currentTools[], lastTool, lastText, heldLeases[{ scope, path?, expiresAt }], sessions[] }`
   - 状态定义：`running` = 有工具执行中；`recent` = 45 秒内有工具调用但当前空闲；`connected` = 有打开的 MCP 会话但近 45 秒无调用；`offline` = 无打开会话且无近期调用（含已授权未连接账号与历史账号）。仅建立空会话不算 `recent`
   - 标签来源：`config.clientAliases[clientId]`（手动/OAuth 授权填写）> `shortClientId(clientId)`；短 ID 会剥离 `gemini-workspace-` 等固定前缀并取 UUID 前 6 位（如 `#a3f2c1`），不再截断成相同前缀
-  - `readStoppedSnapshot` 同步基于 `oauth_clients` 与历史活动聚合 `accountSummaries`，所有账号状态为 `offline`，`writeLeases=[]`
+  - 空壳客户端过滤：仅完成 DCR `/register` 但未获得有效 Token（`hasValidToken=false`）、无调用记录、无活跃会话、无租约且无自定义别名的空壳注册记录不会进入 `accountSummaries`；对同一 `user_bound_` 回调地址（如 Google 沙盒用户绑定回调）产生的新授权，早先被替代的 0 调用旧客户端亦自动隐藏
+  - `readStoppedSnapshot` 同步基于 `oauth_clients`（含 Token 有效性检测）与历史活动聚合 `accountSummaries`，所有账号状态为 `offline`，`writeLeases=[]`
 - `skills[]`：`{ name, description, path, source?, enabled? }`
 - `activities[]`：`{ id, callId?, parentCallId?, threadId?, userPrompt?, intent?, time, createdAt, tool, icon, session, clientId?, clientAlias?, text, state('ok'|'warn'|'run'), meta, detail, argsPreview?, outputPreview?, durationMs, isError, phase? }`
   - `meta` 为脱敏且限长的结构化对象，按 `kind` 区分：`read`（`path`/`paths`、`startLine`、`endLine`、`totalLines`、`lineCount`）、`edit`（`files[{ path, mode('edit'|'create'|'overwrite'|'append'), added, removed, diffLines[{type:'ctx'|'add'|'del', text}], diffTruncated? }]`，单文件最多 60 行 Diff、行宽 260 字，整包 JSON 上限约 20KB）、`search`（`cwd`、`queries[{type, pattern}]`、`matchCount?`、`fileCount?`）、`shell`（`summary`、`cleanCommand`、`rawCommand`、`exitCode?`、`isBackground?`）、`script`（`executionId?`、`childCount`、`logsPreview?`）、`handoff`（`title?`、`todosCount?`、`doneCount?`）或 `generic`
@@ -73,11 +77,11 @@ v1.0.0 控制台 API 契约：
   - 实时 SSE `type:"activity"` 负载：`phase:"start"` 携带 `id:"live:<callId>"`、`callId`、`parentCallId?`、`threadId?`、`userPrompt?`、`state:"run"`、`meta`；完成时 `phase:"finish"` 携带最终 `id`、`durationMs`、`state`、`meta`、`detail`；前端按 `callId` 原地合并，不产生重复行
 - `jobs[]`：`id, command, toolSummary, running, status, startedAt, elapsed, exitCode, logPath, outputTail?`
 - `todos[]`：`text, status('done'|'doing'|'todo')`
-- 持久化：`data/workspaces.json`（工作区清单、全局选项、`clientAliases`、`sessionAliases`）；`data/workspaces/<id>/auth.json`、`data/workspaces/<id>/gemini-workspace.sqlite`、`logs/`、`data/.lite.lock`；SQLite 新增 `lite_threads` 表，并在 `mcp_activity_calls` 通过幂等 `ALTER TABLE` 增量增加 `call_id`、`parent_call_id`、`intent`、`meta_json`、`thread_id`、`user_prompt` 列，兼容旧库存量行；**Owner Password 与 `consoleAuthToken` 只留在本地敏感文件或当前启动终端横幅，不写入本契约、诊断包或续接指令**。
+- 持久化：`data/workspaces.json`（工作区清单、全局选项、`clientAliases`、`sessionAliases`）；`data/mirror-token.json`（本机浏览器镜像专属 32 字节随机令牌，`0o600` 原子写入，支持通过 `POST /api/mirror/token/rotate` 轮换）；`data/workspaces/<id>/auth.json`、`data/workspaces/<id>/gemini-workspace.sqlite`、`logs/`、`data/.lite.lock`；SQLite 新增 `lite_threads`（含 `topic_key`、`web_chat_id`）与 `lite_mirror_turns` 表，并在 `mcp_activity_calls` 通过幂等 `ALTER TABLE` 增量增加 `call_id`、`parent_call_id`、`intent`、`meta_json`、`thread_id`、`user_prompt` 列，兼容旧库存量行；**Owner Password、`mirrorToken` 与 `consoleAuthToken` 只留在本地敏感文件或当前启动终端横幅，不写入 `/api/state`、诊断包或续接指令**。
 
 **全局 UI 状态（仅前端）**
 
-`theme='daylight'`（锁定 B）、`activeId`、`tab('workspace'|'activity'|'skills'|'tunnel')`、`overlay(null|'prompt'|'history'|'add'|'edit-ws'|'edit-alias'|'edit-session-alias'|'ws-actions'|'confirm-delete'|'confirm-exit'|'confirm-archive'|'confirm-release-lease'|'confirm-release-path-lease')`、`editingClientId`、`editingLease`、`showDoneTodos(false)`、`actFilterStatus('all'|'ok'|'err')`、`actFilterTool('')`、`actFilterQuery('')`、`actClientFilter('')`、`actSessionFilter('')`、`focusCallId('')`、`liveActivities(Map)`、`collapsedChildren(Set)`、`activityLog`、`archivedTasks[]`、`expandedActs(Set)`、`revealedOwners(Map)`、`tunnel`、`workspaces[]`。
+`theme='daylight'`（锁定 B）、`activeId`、`tab('workspace'|'activity'|'skills'|'tunnel')`、`overlay(null|'prompt'|'history'|'mirror-setup'|'add'|'edit-ws'|'edit-alias'|'edit-session-alias'|'edit-thread-title'|'ws-actions'|'confirm-delete'|'confirm-exit'|'confirm-archive'|'confirm-release-lease'|'confirm-release-path-lease')`、`editingClientId`、`editingLease`、`streamShowOutputs(true)`、`showDoneTodos(false)`、`actFilterStatus('all'|'ok'|'err')`、`actFilterTool('')`、`actFilterQuery('')`、`actClientFilter('')`、`actSessionFilter('')`、`focusCallId('')`、`liveActivities(Map)`、`collapsedChildren(Set)`、`activityLog`、`mirrorCache(Map)`、`mirrorSetup`、`archivedTasks[]`、`expandedActs(Set)`、`revealedOwners(Map)`、`tunnel`、`workspaces[]`。
 
 ### 0.3 必须保留的业务入口（DOM `data-action` / 操作契约）
 
@@ -108,6 +112,7 @@ v1.0.0 控制台 API 契约：
 | 新增工作区 | `open-add` → `add-workspace` | 表单无端口字段；必填名称、Windows 绝对路径、主公网子域；校验 `host` 与 `aliasHosts` 格式、跨工作区重复与路径重复 |
 | 编辑工作区 | `save-edit` | 同新增校验；路径 / 主域 / 别名子域不得与其他工作区冲突 |
 | 删除工作区 | `confirm-delete` | 二次确认；移除配置与路由；不删除业务仓库文件 |
+| 浏览器镜像与 Codex 混合舞台 | `open-mirror-setup` → `toggle-mirror-token` / `copy-mirror-token` / `copy-mirror-url` / `copy-mirror-ext-dir` / `rotate-mirror-token`、`toggle-stream-outputs` | 活动页右上角及首页连接卡提供「浏览器镜像」抽屉入口，按需读取本机 `GET /api/mirror/token`（支持显隐、复制、轮换及复制 `extension` 目录路径）；右侧流式舞台支持将 `mirrorTurns` 与 MCP `activities` 按轮融合渲染（原话气泡 → 折叠思考过程 → MCP 工具步骤与可切换的内联 Diff/终端输出 → 安全 Markdown 最终回答 + 代码块复制 + 流式光标） |
 | 状态演示 | `cycle-phase` | 正式版由服务端事件驱动文案，不伪造进度 |
 
 **版本约束（v1.0.0 定稿）**
@@ -116,7 +121,7 @@ v1.0.0 控制台 API 契约：
 - 不出现 Google 额度判断或“账号 A 已暂停 / 账号 B 待接力”之类的服务端不可知状态；改由「上次活跃：client-a8f2（可自定义别名）→ 另一账号：随时粘贴续接指令」表达手动接力。
 - 不出现按工作区分端口 / 输入端口 / 端口冲突校验；统一动态显示 `:${mcpPort}`。
 - 续接指令模板必须完整点名 `resume_work`、`update_plan`、`save_handoff` 三个真实交接工具。
-- 诊断包与任何 API（除本地回环按需读取的 `/api/workspaces/:id/owner-password` 外）不得包含 `ownerToken`、`consoleAuthToken` 或任何凭据。
+- 诊断包与任何 API（除本地回环按需读取的 `/api/workspaces/:id/owner-password` 与 `/api/mirror/token` 外）不得包含 `ownerToken`、`mirrorToken`、`consoleAuthToken` 或任何凭据。
 - THINKING ORBIT 圆环必须由 `progress` 驱动，环心显示活跃会话数，环底显示服务端自动兜底摘要；运行中的后台任务单独显示「后台任务 N 个运行中」，不与活跃会话混算。
 
 ### 0.4 回归验证命令与当前证据（v1.0.0 · 2026-12-30）

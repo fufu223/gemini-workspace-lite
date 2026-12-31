@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Gemini Workspace Lite 镜像助手",
+  "version": "1.0.0",
+  "description": "纯本地被动只读镜像：将当前 Gemini 网页已渲染的对话过程与结果单向同步至本机 Gemini Workspace Lite 控制台。",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "Gemini Workspace Lite 镜像助手",
+    "default_popup": "popup.html"
+  }
+}

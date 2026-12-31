@@ -546,6 +546,81 @@ describe("Gemini Workspace Lite v1.0.0 security & isolation", () => {
       });
       assert.equal(relAll.status, 200);
       assert.deepEqual((JSON.parse(relAll.body) as { writeLeases: unknown[] }).writeLeases, []);
+
+      // --- Passive Browser Mirror Security Boundaries ---
+      // 1. /api/mirror/token requires console auth when LITE_CONSOLE_AUTH is enabled
+      const unauthMirrorTok = await httpReq(consolePort, { path: "/api/mirror/token" });
+      assert.equal(unauthMirrorTok.status, 401);
+      const tokRes = await httpReq(consolePort, { path: "/api/mirror/token", headers: { cookie } });
+      assert.equal(tokRes.status, 200, tokRes.body);
+      const { mirrorToken } = JSON.parse(tokRes.body) as { mirrorToken: string };
+      assert.ok(mirrorToken.length >= 24);
+
+      // 2. mirrorToken must NEVER leak in /api/state or /api/diagnostics
+      const stateCheck = await httpReq(consolePort, { path: "/api/state", headers: { cookie } });
+      assert.equal(stateCheck.status, 200);
+      assert.ok(!stateCheck.body.includes(mirrorToken), "mirrorToken must not appear in /api/state");
+      const diagCheck = await httpReq(consolePort, { path: "/api/diagnostics", headers: { cookie } });
+      assert.equal(diagCheck.status, 200);
+      assert.ok(!diagCheck.body.includes(mirrorToken), "mirrorToken must not appear in /api/diagnostics");
+
+      // 3. Cross-site web Origin must be rejected (403) even with valid mirrorToken; no wildcard CORS
+      const evilMirrorPing = await httpReq(consolePort, {
+        path: "/api/mirror/ping",
+        headers: {
+          origin: "https://evil.example.com",
+          "x-lite-mirror-token": mirrorToken,
+        },
+      });
+      assert.equal(evilMirrorPing.status, 403, "Arbitrary website Origin must be blocked on /api/mirror/ping");
+      assert.notEqual(evilMirrorPing.headers["access-control-allow-origin"], "*");
+
+      // 4. Missing or wrong X-Lite-Mirror-Token must be rejected (401) even from chrome-extension Origin
+      const extOrigin = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
+      const missingTokPing = await httpReq(consolePort, {
+        path: "/api/mirror/ping",
+        headers: { origin: extOrigin },
+      });
+      assert.equal(missingTokPing.status, 401);
+      const badTokSync = await httpReq(consolePort, {
+        method: "POST",
+        path: "/api/mirror/sync",
+        headers: {
+          origin: extOrigin,
+          "content-type": "application/json",
+          "x-lite-mirror-token": "wrong-token-value",
+        },
+        body: JSON.stringify({ workspaceId: rwCfg.id, webChatId: "chat-bad", turns: [] }),
+      });
+      assert.equal(badTokSync.status, 401);
+
+      // 5. Valid chrome-extension Origin + valid X-Lite-Mirror-Token succeeds even when LITE_CONSOLE_AUTH is on
+      const goodPing = await httpReq(consolePort, {
+        path: "/api/mirror/ping",
+        headers: { origin: extOrigin, "x-lite-mirror-token": mirrorToken },
+      });
+      assert.equal(goodPing.status, 200, goodPing.body);
+      assert.equal(goodPing.headers["access-control-allow-origin"], extOrigin);
+
+      // 6. Rotating mirrorToken immediately invalidates the previous token
+      const rotRes = await httpReq(consolePort, {
+        method: "POST",
+        path: "/api/mirror/token/rotate",
+        headers: { cookie },
+      });
+      assert.equal(rotRes.status, 200, rotRes.body);
+      const { mirrorToken: nextToken } = JSON.parse(rotRes.body) as { mirrorToken: string };
+      assert.ok(nextToken.length >= 24 && nextToken !== mirrorToken);
+      const stalePing = await httpReq(consolePort, {
+        path: "/api/mirror/ping",
+        headers: { origin: extOrigin, "x-lite-mirror-token": mirrorToken },
+      });
+      assert.equal(stalePing.status, 401, "Old mirrorToken must be rejected after rotation");
+      const freshPing = await httpReq(consolePort, {
+        path: "/api/mirror/ping",
+        headers: { origin: extOrigin, "x-lite-mirror-token": nextToken },
+      });
+      assert.equal(freshPing.status, 200, "New mirrorToken must work immediately after rotation");
     } finally {
       consoleHandle.closeSseClients();
       await new Promise<void>((r) => consoleServer.close(() => r()));

@@ -28,6 +28,7 @@ import {
 } from "../engine/activity-store.js";
 import {
   buildActivityMeta,
+  extractChatTitle,
   extractExplicitThreadId,
   extractIntent,
   extractUserPrompt,
@@ -74,6 +75,9 @@ import {
   type ConsoleSseEvent,
   type InFlightToolInfo,
   type JobRecord,
+  type MirrorSyncResult,
+  type MirrorTurn,
+  type MirrorTurnInput,
   type SessionRosterStatus,
   type SessionSummary,
   type SkillSummary,
@@ -358,19 +362,49 @@ function activitySelectColumns(sqlite: DatabaseSync, withClientId: boolean): str
 function readRegisteredClientsReadOnly(sqlite: DatabaseSync): RegisteredClientInfo[] {
   if (!tableExists(sqlite, "oauth_clients")) return [];
   try {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const hasAccessTable = tableExists(sqlite, "oauth_access_tokens");
+    const hasRefreshTable = tableExists(sqlite, "oauth_refresh_tokens");
+    const accessExpr = hasAccessTable
+      ? "EXISTS(SELECT 1 FROM oauth_access_tokens a WHERE a.client_id = c.client_id AND a.expires_at >= ?)"
+      : "0";
+    const refreshExpr = hasRefreshTable
+      ? "EXISTS(SELECT 1 FROM oauth_refresh_tokens r WHERE r.client_id = c.client_id AND r.expires_at >= ?)"
+      : "0";
+    const bindParams: number[] = [];
+    if (hasAccessTable) bindParams.push(nowSec);
+    if (hasRefreshTable) bindParams.push(nowSec);
     const rows = sqlite
       .prepare(
-        `SELECT client_id, client_json, issued_at
-         FROM oauth_clients
-         ORDER BY issued_at DESC, client_id ASC`,
+        `SELECT c.client_id, c.client_json, c.issued_at,
+                ${accessExpr} AS has_access,
+                ${refreshExpr} AS has_refresh
+         FROM oauth_clients c
+         ORDER BY c.issued_at DESC, c.client_id ASC`,
       )
-      .all() as Array<{ client_id?: string; client_json?: string; issued_at?: number }>;
+      .all(...bindParams) as Array<{
+        client_id?: string;
+        client_json?: string;
+        issued_at?: number;
+        has_access?: number;
+        has_refresh?: number;
+      }>;
     return rows.map((row) => {
       let clientName: string | undefined;
+      let redirectUris: string[] | undefined;
       try {
-        const parsed = JSON.parse(String(row.client_json ?? "{}")) as { client_name?: unknown };
+        const parsed = JSON.parse(String(row.client_json ?? "{}")) as {
+          client_name?: unknown;
+          redirect_uris?: unknown;
+        };
         if (typeof parsed?.client_name === "string" && parsed.client_name.trim()) {
           clientName = parsed.client_name.trim();
+        }
+        if (Array.isArray(parsed?.redirect_uris)) {
+          const uris = parsed.redirect_uris
+            .filter((u): u is string => typeof u === "string" && u.trim().length > 0)
+            .map((u) => u.trim());
+          if (uris.length > 0) redirectUris = uris;
         }
       } catch {
         // Ignore malformed legacy metadata.
@@ -379,9 +413,11 @@ function readRegisteredClientsReadOnly(sqlite: DatabaseSync): RegisteredClientIn
       return {
         clientId: String(row.client_id ?? ""),
         ...(clientName ? { clientName } : {}),
+        ...(redirectUris ? { redirectUris } : {}),
         issuedAt: Number.isFinite(issuedSec) && issuedSec > 0
           ? new Date(issuedSec * 1000).toISOString()
           : "",
+        hasValidToken: Number(row.has_access ?? 0) !== 0 || Number(row.has_refresh ?? 0) !== 0,
       };
     }).filter((item) => Boolean(item.clientId));
   } catch {
@@ -842,9 +878,12 @@ export class WorkspaceRuntime {
       ).slice(0, 120);
       const intent = extractIntent(args);
       const userPrompt = extractUserPrompt(args);
+      const chatTitle = extractChatTitle(args);
       const explicitThreadId = extractExplicitThreadId(args);
       const threadId = this.activityStore.resolveOrCreateThread(clientId, {
         ...(explicitThreadId ? { explicitThreadId } : {}),
+        ...(chatTitle ? { chatTitle } : {}),
+        mcpSessionId: sessionId,
         ...(userPrompt ? { defaultTitle: userPrompt } : {}),
         at: startedAt,
       });
@@ -949,6 +988,7 @@ export class WorkspaceRuntime {
         isError: Boolean(result.isError),
         callId,
         threadId,
+        ...(chatTitle ? { chatTitle } : {}),
         ...(userPrompt ? { userPrompt } : {}),
         ...(intent ? { intent } : {}),
       });
@@ -1398,6 +1438,28 @@ export class WorkspaceRuntime {
     if (!thread) return null;
     const snapshot = this.emitWorkspaceSnapshotNow();
     return { thread, snapshot };
+  }
+
+  syncMirrorChat(input: {
+    clientId?: string;
+    webChatId: string;
+    title?: string;
+    turns: MirrorTurnInput[];
+  }): MirrorSyncResult {
+    const running = new Set(this.inFlightThreads.keys());
+    const result = this.activityStore.upsertMirrorChat(input, running);
+    if (result.changed) {
+      this.emitEvent("mirror", {
+        thread: result.thread,
+        turns: result.turns,
+      });
+      this.emitWorkspaceSnapshot();
+    }
+    return result;
+  }
+
+  getMirrorTurns(limit = 200): MirrorTurn[] {
+    return this.activityStore.listMirrorTurns({ limit });
   }
 
   getDiagnostics(): WorkspaceDiagnostics {
@@ -1870,9 +1932,10 @@ export class WorkspaceRuntime {
           }
         }
         if (tableExists(sqlite, "lite_threads")) {
+          const withWebChatId = hasColumn(sqlite, "lite_threads", "web_chat_id");
           const threadRows = sqlite
             .prepare(
-              `SELECT id, client_id, title, status, created_at, updated_at
+              `SELECT id, client_id, title, ${withWebChatId ? "web_chat_id," : ""} status, created_at, updated_at
                FROM lite_threads
                ORDER BY CASE WHEN status = 'active' THEN 0 ELSE 1 END, updated_at DESC
                LIMIT 60`,
@@ -1882,6 +1945,7 @@ export class WorkspaceRuntime {
             id: String(row.id ?? ""),
             clientId: String(row.client_id ?? "") === "__unassigned__" ? "" : String(row.client_id ?? ""),
             title: String(row.title ?? ""),
+            ...(row.web_chat_id ? { webChatId: String(row.web_chat_id) } : {}),
             status: row.status === "archived" ? "archived" : "active",
             createdAt: String(row.created_at ?? ""),
             updatedAt: String(row.updated_at ?? ""),
@@ -1976,6 +2040,46 @@ export class WorkspaceRuntime {
         )
         .all(safeLimit) as Array<Record<string, unknown>>;
       return rows.map((r) => activityItemFromRow(r, cfg.clientAliases));
+    } catch {
+      return [];
+    } finally {
+      try {
+        sqlite?.close();
+      } catch {
+        // Ignore close failure.
+      }
+    }
+  }
+
+  /** Read mirrored browser turns for a stopped workspace. */
+  static readStoppedMirrorTurns(stateDir: string, limit = 200): MirrorTurn[] {
+    const dbFile = databasePath(stateDir);
+    if (!existsSync(dbFile)) return [];
+    const safeLimit = Math.max(1, Math.min(limit, 400));
+    let sqlite: DatabaseSync | undefined;
+    try {
+      sqlite = new DatabaseSync(dbFile, { readOnly: true });
+      if (!tableExists(sqlite, "lite_mirror_turns")) return [];
+      const rows = sqlite
+        .prepare(
+          `SELECT id, thread_id, web_chat_id, turn_index, user_text, thoughts_text, assistant_text, streaming, started_at, updated_at
+           FROM lite_mirror_turns
+           ORDER BY updated_at DESC, turn_index DESC
+           LIMIT ?`,
+        )
+        .all(safeLimit) as Array<Record<string, unknown>>;
+      return rows.map((row) => ({
+        id: Number(row.id ?? 0),
+        threadId: String(row.thread_id ?? ""),
+        webChatId: String(row.web_chat_id ?? ""),
+        turnIndex: Number(row.turn_index ?? 0),
+        userText: String(row.user_text ?? ""),
+        thoughtsText: String(row.thoughts_text ?? ""),
+        assistantText: String(row.assistant_text ?? ""),
+        streaming: false,
+        startedAt: String(row.started_at ?? ""),
+        updatedAt: String(row.updated_at ?? ""),
+      }));
     } catch {
       return [];
     } finally {

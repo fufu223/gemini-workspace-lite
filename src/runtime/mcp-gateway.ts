@@ -7,6 +7,9 @@ import type {
   ActivityItem,
   ArchivedTaskItem,
   ConsoleSseEvent,
+  MirrorSyncResult,
+  MirrorTurn,
+  MirrorTurnInput,
   ThreadSummary,
   WorkspaceConfig,
   WorkspaceSnapshot,
@@ -387,6 +390,32 @@ export class McpGateway {
     const runtime = this.runtimes.get(id);
     if (!runtime) return undefined;
     return runtime.renameThread(threadId, title);
+  }
+
+  syncMirrorChat(
+    id: string,
+    input: {
+      clientId?: string;
+      webChatId: string;
+      title?: string;
+      turns: MirrorTurnInput[];
+    },
+  ): MirrorSyncResult | undefined {
+    const runtime = this.runtimes.get(id);
+    if (!runtime) return undefined;
+    return runtime.syncMirrorChat(input);
+  }
+
+  getMirrorTurns(id: string, limit = 200): MirrorTurn[] | undefined {
+    const runtime = this.runtimes.get(id);
+    if (runtime) {
+      this.knownConfigs.set(runtime.config.id, runtime.config);
+      return runtime.getMirrorTurns(limit);
+    }
+    const cfg = this.findConfigById(id);
+    if (!cfg) return undefined;
+    const stateDir = this.options.getWorkspaceDataDir(id);
+    return WorkspaceRuntime.readStoppedMirrorTurns(stateDir, limit);
   }
 
   getDiagnostics(): GatewayDiagnostics {

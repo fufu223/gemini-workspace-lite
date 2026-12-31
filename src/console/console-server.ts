@@ -13,13 +13,15 @@ import {
 const SSE_HEARTBEAT_MS = 25_000;
 const CONSOLE_SESSION_COOKIE = "lite_console_session";
 const ALLOWED_LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
-const SENSITIVE_KEY_RE = /^(ownerToken|password|secret|token|authorization|cookie|consoleAuthToken|apiKey)$/i;
+const SENSITIVE_KEY_RE = /^(ownerToken|mirrorToken|mirror_token|x-lite-mirror-token|password|secret|token|authorization|cookie|consoleAuthToken|apiKey)$/i;
+const MIRROR_EXTENSION_PATHS = new Set(["/api/mirror/ping", "/api/mirror/sync"]);
 
 export interface ConsoleServerOptions {
   configStore: ConfigStore;
   gateway: McpGateway;
   tunnel: TunnelManager;
   publicDir: string;
+  extensionDir?: string;
   consoleAuthToken?: string;
   onExitAll: () => void;
 }
@@ -124,6 +126,25 @@ function isAuthorizedRequest(req: Request, expectedToken: string): boolean {
     if (timingSafeMatch(bearer, expectedToken)) return true;
   }
   return false;
+}
+
+function isAllowedMirrorOrigin(origin: string): boolean {
+  const trimmed = origin.trim();
+  if (!trimmed) return true;
+  if (/^chrome-extension:\/\/[a-z0-9]{16,64}$/i.test(trimmed)) return true;
+  try {
+    const url = new URL(trimmed);
+    return (url.protocol === "http:" || url.protocol === "https:") && ALLOWED_LOOPBACK_HOSTS.has(url.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+function isAuthorizedMirrorRequest(req: Request, expectedMirrorToken: string): boolean {
+  if (!isLoopbackAddress(req.socket.remoteAddress)) return false;
+  const raw = req.headers["x-lite-mirror-token"];
+  if (typeof raw !== "string") return false;
+  return timingSafeMatch(raw.trim(), expectedMirrorToken);
 }
 
 function redactSecrets(value: unknown, seen = new WeakSet<object>()): unknown {
@@ -274,7 +295,27 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
 
     if (req.path === "/api" || req.path.startsWith("/api/")) {
       const origin = req.headers.origin;
-      if (typeof origin === "string" && origin.trim()) {
+      const isMirrorExtRoute = MIRROR_EXTENSION_PATHS.has(req.path);
+      if (isMirrorExtRoute) {
+        if (!isLoopbackAddress(req.socket.remoteAddress)) {
+          sendError(res, 403, "仅允许本机回环地址访问镜像同步接口。");
+          return;
+        }
+        if (typeof origin === "string" && origin.trim()) {
+          if (!isAllowedMirrorOrigin(origin)) {
+            sendError(res, 403, "拒绝跨站请求。");
+            return;
+          }
+          res.setHeader("Access-Control-Allow-Origin", origin.trim());
+          res.setHeader("Vary", "Origin");
+          res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+          res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Lite-Mirror-Token");
+        }
+        if (req.method === "OPTIONS") {
+          res.status(204).end();
+          return;
+        }
+      } else if (typeof origin === "string" && origin.trim()) {
         let originHostname = "";
         try {
           originHostname = new URL(origin.trim()).hostname.toLowerCase();
@@ -296,6 +337,11 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
   if (options.consoleAuthToken) {
     const expectedToken = options.consoleAuthToken;
     app.use((req: Request, res: Response, next: NextFunction) => {
+      if (MIRROR_EXTENSION_PATHS.has(req.path) && isAuthorizedMirrorRequest(req, configStore.getMirrorToken())) {
+        next();
+        return;
+      }
+
       if (req.method === "GET" && req.path === "/" && typeof req.query.token === "string") {
         if (timingSafeMatch(req.query.token, expectedToken)) {
           res.setHeader(
@@ -330,7 +376,7 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
     });
   }
 
-  app.use(express.json({ limit: "1mb" }));
+  app.use(express.json({ limit: "2mb" }));
 
   app.get("/api/state", (_req: Request, res: Response) => {
     res.setHeader("Cache-Control", "no-store");
@@ -594,10 +640,130 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
           ? Math.min(rawLimit, 500)
           : 300;
       const activities = gateway.getActivities(id, limit) ?? [];
+      const mirrorTurns = gateway.getMirrorTurns(id, 200) ?? [];
       res.setHeader("Cache-Control", "no-store");
-      res.json({ activities });
+      res.json({ activities, mirrorTurns });
     } catch (err) {
       sendError(res, isNotFoundError(err) ? 404 : 500, getErrorMessage(err, "读取活动记录失败。"));
+    }
+  });
+
+  // Local console-only endpoints for viewing/rotating the browser mirror token.
+  app.get("/api/mirror/token", (req: Request, res: Response) => {
+    if (!isLoopbackAddress(req.socket.remoteAddress)) {
+      sendError(res, 403, "仅允许本机回环地址读取镜像令牌。");
+      return;
+    }
+    try {
+      const mirrorToken = configStore.getMirrorToken();
+      const ports = configStore.getPorts();
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Pragma", "no-cache");
+      res.json({
+        mirrorToken,
+        consoleUrl: `http://127.0.0.1:${ports.consolePort}`,
+        extensionDir: options.extensionDir ?? "",
+      });
+    } catch (err) {
+      sendError(res, 500, getErrorMessage(err, "读取镜像令牌失败。"));
+    }
+  });
+
+  app.post("/api/mirror/token/rotate", (req: Request, res: Response) => {
+    if (!isLoopbackAddress(req.socket.remoteAddress)) {
+      sendError(res, 403, "仅允许本机回环地址轮换镜像令牌。");
+      return;
+    }
+    try {
+      const mirrorToken = configStore.rotateMirrorToken();
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ mirrorToken });
+    } catch (err) {
+      sendError(res, 500, getErrorMessage(err, "轮换镜像令牌失败。"));
+    }
+  });
+
+  // Authenticated passive browser extension endpoints (require X-Lite-Mirror-Token + loopback).
+  app.get("/api/mirror/ping", (req: Request, res: Response) => {
+    if (!isAuthorizedMirrorRequest(req, configStore.getMirrorToken())) {
+      sendError(res, 401, "镜像令牌无效或缺失。");
+      return;
+    }
+    const snapshots = gateway.getAllSnapshots(configStore.listWorkspaces());
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      ok: true,
+      version: LITE_VERSION,
+      workspaces: snapshots.map((w) => ({
+        id: w.id,
+        name: w.name,
+        status: w.status,
+        accounts: w.accountSummaries.map((a) => ({
+          clientId: a.clientId,
+          label: a.label,
+          status: a.status,
+        })),
+      })),
+    });
+  });
+
+  app.post("/api/mirror/sync", (req: Request, res: Response) => {
+    if (!isAuthorizedMirrorRequest(req, configStore.getMirrorToken())) {
+      sendError(res, 401, "镜像令牌无效或缺失。");
+      return;
+    }
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? (req.body as Record<string, unknown>)
+      : null;
+    if (!body) {
+      sendError(res, 400, "请求体必须是 JSON 对象。");
+      return;
+    }
+    const workspaceId = typeof body.workspaceId === "string" ? body.workspaceId.trim() : "";
+    const webChatId = typeof body.webChatId === "string" ? body.webChatId.trim() : "";
+    const clientId = typeof body.clientId === "string" ? body.clientId.trim() : undefined;
+    const title = typeof body.title === "string" ? body.title : undefined;
+    const rawTurns = Array.isArray(body.turns) ? body.turns : [];
+
+    if (!workspaceId || !configStore.getWorkspace(workspaceId)) {
+      sendError(res, 404, `未找到工作区：“${workspaceId}”。`);
+      return;
+    }
+    if (!webChatId || webChatId.length > 120) {
+      sendError(res, 400, "请提供有效的 webChatId。");
+      return;
+    }
+    const turns = rawTurns
+      .filter((t): t is Record<string, unknown> => Boolean(t && typeof t === "object" && !Array.isArray(t)))
+      .slice(-80)
+      .map((t, idx) => ({
+        turnIndex: typeof t.turnIndex === "number" && Number.isInteger(t.turnIndex) && t.turnIndex >= 0 ? t.turnIndex : idx,
+        userText: typeof t.userText === "string" ? t.userText : "",
+        ...(typeof t.thoughtsText === "string" ? { thoughtsText: t.thoughtsText } : {}),
+        ...(typeof t.assistantText === "string" ? { assistantText: t.assistantText } : {}),
+        streaming: Boolean(t.streaming),
+      }));
+
+    try {
+      const result = gateway.syncMirrorChat(workspaceId, {
+        ...(clientId ? { clientId } : {}),
+        webChatId,
+        ...(title !== undefined ? { title } : {}),
+        turns,
+      });
+      if (!result) {
+        sendError(res, 409, "请先启动工作区后再同步浏览器镜像。");
+        return;
+      }
+      res.setHeader("Cache-Control", "no-store");
+      res.json({
+        ok: true,
+        threadId: result.thread.id,
+        changed: result.changed,
+        turnCount: result.turns.length,
+      });
+    } catch (err) {
+      sendError(res, isClientValidationError(err) ? 400 : 500, getErrorMessage(err, "同步浏览器镜像失败。"));
     }
   });
 

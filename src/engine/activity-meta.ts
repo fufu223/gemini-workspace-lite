@@ -53,6 +53,22 @@ export function extractUserPrompt(args: Record<string, unknown> | undefined): st
   return cleaned ? redactSecrets(cleaned).slice(0, 240) : undefined;
 }
 
+export function extractChatTitle(args: Record<string, unknown> | undefined): string | undefined {
+  const raw = typeof args?.chat_title === "string" ? args.chat_title : "";
+  const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  return cleaned ? redactSecrets(cleaned).slice(0, 80) : undefined;
+}
+
+export function normalizeThreadTopicKey(title: string): string {
+  const cleaned = title
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/^[\s"'`“”‘’《》【】[\]()（）:：\-—·]+|[\s"'`“”‘’《》【】[\]()（）:：\-—·]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+  return cleaned.slice(0, 80);
+}
+
 export function extractExplicitThreadId(args: Record<string, unknown> | undefined): string | undefined {
   const raw = typeof args?.thread_id === "string" ? args.thread_id : "";
   const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, "").trim();

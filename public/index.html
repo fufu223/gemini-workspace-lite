@@ -491,9 +491,9 @@
     transition:gap .28s var(--ease);
   }
   .act-stage.split{
-    gap:16px;
-    height:calc(100vh - 216px);
-    min-height:460px;
+    gap:14px;
+    height:calc(100vh - 172px);
+    min-height:500px;
     overflow:hidden;
   }
   .conv-pane{
@@ -603,6 +603,14 @@
   .conv-time{
     font-family:var(--mono);font-size:11.5px;color:var(--text-muted);white-space:nowrap;
   }
+  .conv-foot-left{display:inline-flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap}
+  .conv-mirror-tag{
+    display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 7px;
+    border-radius:var(--radius-pill);
+    background:rgba(31,107,84,.08);color:var(--accent-primary);
+    font-size:11.5px;font-weight:500;white-space:nowrap;
+  }
+  .conv-mirror-tag svg{width:11px;height:11px}
 
   /* Right Slide-Out Codex Stream Stage */
   .stream-pane{
@@ -714,9 +722,160 @@
     font-size:12.5px;color:var(--text-muted);padding:2px 2px 0;
   }
   .turn-summary-line .turn-dur{font-family:var(--mono);font-size:11.5px;color:var(--text-muted)}
-  .turn-steps{
-    display:flex;flex-direction:column;gap:2px;min-width:0;
+  .stream-opt-btn{
+    height:28px;padding:0 10px;border-radius:var(--radius-pill);
+    display:inline-flex;align-items:center;gap:5px;
+    background:var(--bg-subtle);border:1px solid var(--border-default);
+    font-size:12px;font-weight:500;color:var(--text-secondary);white-space:nowrap;
+    transition:background .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease);
   }
+  .stream-opt-btn:hover{background:#eae2d6;color:var(--text-heading)}
+  .stream-opt-btn.on{background:var(--status-success-bg);color:var(--status-success);border-color:rgba(40,122,94,.26)}
+  .stream-opt-btn svg{width:13px;height:13px}
+  .turn-steps{
+    display:flex;flex-direction:column;gap:3px;min-width:0;
+  }
+
+  /* Codex Thought Process & Assistant Markdown Reply */
+  .thought-box{
+    border:1px solid rgba(28,42,37,.08);
+    border-radius:12px;
+    background:rgba(243,238,229,.52);
+    padding:7px 12px;
+    min-width:0;
+  }
+  .thought-box summary{
+    display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;
+    font-size:12px;font-weight:500;color:var(--text-secondary);list-style:none;
+  }
+  .thought-box summary::-webkit-details-marker{display:none}
+  .thought-box summary svg{width:13px;height:13px;color:var(--accent-primary);flex:none}
+  .thought-box summary .thought-chev{margin-left:auto;color:var(--text-muted);transition:transform .16s var(--ease)}
+  .thought-box[open] summary .thought-chev{transform:rotate(90deg)}
+  .thought-body{
+    margin-top:8px;padding-top:8px;border-top:1px dashed rgba(28,42,37,.1);
+    font-size:12.5px;line-height:1.68;color:var(--text-secondary);
+    overflow-wrap:anywhere;
+  }
+  .assistant-reply{
+    display:flex;flex-direction:column;gap:6px;min-width:0;
+    padding:12px 15px 11px;border-radius:14px;
+    background:rgba(255,253,248,.96);
+    border:1px solid rgba(28,42,37,.085);
+    box-shadow:0 2px 10px rgba(92,72,44,.035);
+  }
+  .assistant-reply.streaming{border-color:rgba(31,107,84,.28)}
+  .assistant-head{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    font-size:11.5px;color:var(--text-muted);
+  }
+  .assistant-badge{
+    display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--text-heading);font-size:12px;
+  }
+  .assistant-badge svg{width:13px;height:13px;color:var(--accent-primary)}
+  .assistant-streaming-pill{
+    display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--accent-coral-text);font-weight:500;
+  }
+  .assistant-streaming-pill i{width:6px;height:6px;border-radius:50%;background:var(--accent-coral);animation:blink 1.2s ease-in-out infinite}
+  .md-body{
+    font-size:13.5px;line-height:1.72;color:var(--text-primary);
+    overflow-wrap:anywhere;min-width:0;
+  }
+  .md-body > *:first-child{margin-top:0}
+  .md-body > *:last-child{margin-bottom:0}
+  .md-body p{margin:0 0 9px}
+  .md-body h1,.md-body h2,.md-body h3,.md-body h4{
+    margin:14px 0 7px;font-weight:600;color:var(--text-heading);line-height:1.38;
+  }
+  .md-body h1{font-size:16.5px}.md-body h2{font-size:15px}.md-body h3{font-size:14px}.md-body h4{font-size:13.5px}
+  .md-body ul,.md-body ol{margin:4px 0 10px;padding-left:20px}
+  .md-body li{margin:3px 0}
+  .md-body blockquote{
+    margin:8px 0 10px;padding:6px 12px;border-left:3px solid rgba(31,107,84,.36);
+    background:rgba(243,238,229,.55);border-radius:0 8px 8px 0;color:var(--text-secondary);
+  }
+  .md-body hr{border:0;border-top:1px solid rgba(28,42,37,.1);margin:12px 0}
+  .md-body code.md-inline{
+    padding:1px 5px;border-radius:5px;background:#efe8dc;color:#274439;
+    font-family:var(--mono);font-size:12px;
+  }
+  .md-body a{color:var(--accent-primary);text-decoration:underline;text-underline-offset:2px}
+  .md-pre-wrap{
+    margin:8px 0 10px;border-radius:10px;overflow:hidden;
+    border:1px solid rgba(28,42,37,.12);background:#1b2622;
+  }
+  .md-pre-head{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:5px 10px;background:#23312c;color:#c9c2b6;
+    font-family:var(--mono);font-size:11.5px;
+  }
+  .md-copy-btn{
+    display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:6px;
+    background:rgba(255,253,248,.08);color:#ebe5da;font-family:var(--sans);font-size:11.5px;
+    transition:background .15s var(--ease);
+  }
+  .md-copy-btn:hover{background:rgba(255,253,248,.16)}
+  .md-copy-btn svg{width:12px;height:12px}
+  .md-pre-wrap pre{
+    margin:0;padding:10px 12px;overflow:auto;max-height:360px;
+    font-family:var(--mono);font-size:12px;line-height:1.6;color:#f3eee5;white-space:pre;
+  }
+  .md-table-wrap{margin:8px 0 10px;overflow-x:auto;border:1px solid var(--border-default);border-radius:10px}
+  .md-table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .md-table th,.md-table td{padding:7px 10px;text-align:left;border-bottom:1px solid rgba(28,42,37,.08);vertical-align:top}
+  .md-table th{background:#f3ede2;font-weight:600;color:var(--text-heading)}
+  .md-table tr:last-child td{border-bottom:0}
+  .stream-cursor{
+    display:inline-block;width:7px;height:14px;margin-left:3px;vertical-align:-2px;
+    background:var(--accent-primary);border-radius:2px;animation:blink 1s ease-in-out infinite;
+  }
+  .act-inline-out{
+    margin:2px 8px 6px 26px;padding:7px 10px;border-radius:9px;
+    background:#1d2824;color:#ece7de;border:1px solid rgba(255,253,248,.07);
+    font-family:var(--mono);font-size:11.5px;line-height:1.55;
+    white-space:pre-wrap;word-break:break-word;max-height:132px;overflow:hidden;
+    cursor:pointer;position:relative;
+  }
+  .act-inline-out.err{background:#2d1f1b;border-color:rgba(182,77,44,.38);color:#ffd9cb}
+  .act-inline-diff{
+    margin:2px 8px 6px 26px;border-radius:9px;overflow:hidden;
+    background:var(--bg-surface);border:1px solid var(--border-default);
+    font-family:var(--mono);font-size:11.5px;line-height:1.5;cursor:pointer;
+  }
+  .act-inline-diff .diff-line{padding:0 8px 0 0}
+  .mirror-hint-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    padding:9px 12px;border-radius:12px;margin-top:4px;
+    background:rgba(31,107,84,.055);border:1px dashed rgba(31,107,84,.24);
+    font-size:12px;color:var(--text-secondary);
+  }
+  .mirror-hint-bar strong{color:var(--text-heading);font-weight:600}
+  .mirror-step{
+    padding:11px 13px;border-radius:12px;background:#f6f1e8;border:1px solid var(--border-default);
+    display:flex;flex-direction:column;gap:7px;margin-bottom:10px;
+  }
+  .mirror-step-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text-heading)}
+  .mirror-step-num{
+    width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;
+    background:var(--accent-primary);color:var(--accent-foreground);font-size:11.5px;font-weight:600;flex:none;
+  }
+  .mirror-step p{margin:0;font-size:12.5px;line-height:1.6;color:var(--text-secondary)}
+  .mirror-code-row{
+    display:flex;align-items:center;gap:6px;padding:6px 8px 6px 10px;border-radius:10px;
+    background:var(--bg-surface);border:1px solid var(--border-default);min-width:0;
+  }
+  .mirror-code-row code{
+    flex:1;min-width:0;font-family:var(--mono);font-size:12px;color:#274439;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .btn-compact.mirror-on{
+    background:var(--status-success-bg);color:var(--status-success);border-color:rgba(40,122,94,.28);
+  }
+  .btn-compact.mirror-on .m-dot{width:6px;height:6px;border-radius:50%;background:#2f946f}
+  .subview.act-view{gap:10px}
+  .subview.act-view .subhead h1{font-size:18px}
+  .subview.act-view .act-sticky-bar{gap:6px}
+  .subview.act-view .act-filter-bar{padding:6px 10px}
 
   /* Pure Semantic Single-Line Codex Trace Rows */
   .act-card{
@@ -1421,6 +1580,8 @@
     .stream-head{padding:10px 12px;flex-wrap:wrap;gap:8px}
     .stream-body{padding:14px 14px 24px;max-height:70vh}
     .prompt-bubble{max-width:90%}
+    .assistant-reply{padding:10px 12px}
+    .act-inline-out,.act-inline-diff{margin-left:10px;margin-right:2px}
     .home-conv-steps{margin-left:2px;padding-left:10px}
     .act-card-head{padding:4px 4px;gap:6px}
     .act-side{padding-left:4px;gap:4px}
@@ -1493,6 +1654,7 @@ const ICONS = {
   arrowDown:'<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
   arrowLeft:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
   clock:'<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M2.5 12h19"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/>',
   dot:'<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>'
 };
 const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.dot}</svg>`;
@@ -1518,6 +1680,7 @@ const state = {
   editingThreadId: null,
   selectedThreadId: '',
   streamStickBottom: true,
+  streamShowOutputs: true,
   busy: false,
   showDoneTodos: false,
   sessionRosterExpanded: false,
@@ -1529,7 +1692,9 @@ const state = {
   focusCallId: '',
   liveActivities: new Map(),
   collapsedChildren: new Set(),
-  activityLog: { wsId: '', items: [], loaded: false, loading: false, error: '' },
+  activityLog: { wsId: '', items: [], mirrorTurns: [], loaded: false, loading: false, error: '' },
+  mirrorCache: new Map(),
+  mirrorSetup: { loading: false, error: '', mirrorToken: '', consoleUrl: '', extensionDir: '', revealed: false },
   archivedTasks: [],
   archivedLoading: false,
   archivedError: '',
@@ -1703,6 +1868,8 @@ const normalizeWorkspace = (w) => {
       id: String(t.id),
       clientId: t.clientId ? String(t.clientId) : '',
       title: String(t.title || ''),
+      webChatId: t.webChatId ? String(t.webChatId) : '',
+      mirrorStreaming: Boolean(t.mirrorStreaming),
       status: t.status === 'archived' ? 'archived' : 'active',
       createdAt: String(t.createdAt || ''),
       updatedAt: String(t.updatedAt || ''),
@@ -1919,6 +2086,31 @@ const mergeDisplayActivities = (ws, baseList) => {
   });
   return merged;
 };
+const normalizeMirrorTurn = (t) => {
+  if (!t || typeof t !== 'object') return null;
+  const threadId = String(t.threadId || '');
+  const webChatId = String(t.webChatId || '');
+  if (!threadId || !webChatId) return null;
+  return {
+    id: Number(t.id) || 0,
+    threadId,
+    webChatId,
+    turnIndex: Math.max(0, Number(t.turnIndex) || 0),
+    userText: String(t.userText || ''),
+    thoughtsText: String(t.thoughtsText || ''),
+    assistantText: String(t.assistantText || ''),
+    streaming: Boolean(t.streaming),
+    startedAt: String(t.startedAt || ''),
+    updatedAt: String(t.updatedAt || '')
+  };
+};
+const currentMirrorTurns = (w) => {
+  if (!w) return [];
+  if (state.activityLog.wsId === w.id && state.activityLog.loaded) {
+    return Array.isArray(state.activityLog.mirrorTurns) ? state.activityLog.mirrorTurns : [];
+  }
+  return state.mirrorCache.get(w.id) || [];
+};
 const allDisplayActivities = (ws) => mergeDisplayActivities(ws, ws.activities || []);
 const currentActivityList = (w) => mergeDisplayActivities(w, activityLogReady(w) ? state.activityLog.items : []);
 
@@ -2037,12 +2229,14 @@ const buildThreadModel = (list, ws, opts = {}) => {
         accountLabel: group.label,
         clientId: group.clientId,
         rawTitle: srv ? String(srv.title || '') : '',
+        webChatId: srv && srv.webChatId ? String(srv.webChatId) : '',
+        mirrorStreaming: Boolean(srv && srv.mirrorStreaming),
         status: srv ? (srv.status === 'archived' ? 'archived' : 'active') : 'active',
         running: Boolean(srv && srv.running),
         createdAt: srv ? srv.createdAt : '',
         updatedAt: srv ? srv.updatedAt : '',
         newestAt: updatedTs || createdTs,
-        hasLive: Boolean(srv && srv.running),
+        hasLive: Boolean(srv && (srv.running || srv.mirrorStreaming)),
         hasFocus: false,
         items: [],
         firstPrompt: ''
@@ -2603,6 +2797,7 @@ function activityCardHtml(ws, item, ctx = {}) {
       </button>
       ${ctx.compact ? `<button type="button" class="act-jump" data-action="locate-activity" data-call="${esc(item.callId || item.id)}" data-thread="${esc(threadIdOfItem(item, ws))}" title="在对话流中定位" aria-label="在对话流中定位">${icon('arrowRight')}</button>` : ''}
     </div>`;
+  const inlineOutHtml = ctx.allowInlineOutput ? inlineStepPreviewHtml(ws, item, key, open) : '';
   const detailHtml = open ? activityCardDetailHtml(ws, item, key) : '';
   const childHtml = children.length ? `
     <div class="child-bar">
@@ -2622,27 +2817,271 @@ function activityCardHtml(ws, item, ctx = {}) {
   return `
     <article class="${cls}" data-call-id="${esc(item.callId || item.id)}" data-kind="${kind}">
       ${headHtml}
+      ${inlineOutHtml}
       ${detailHtml}
       ${childHtml}
     </article>`;
 }
 
+const inlineStepPreviewHtml = (ws, item, key, open) => {
+  if (open || isLiveActivity(item)) return '';
+  const kind = activityKindOf(item);
+  const exit = kind === 'shell' ? exitCodeOf(item, item.meta || {}) : null;
+  const failed = Boolean(item.isError) || safeState(item.state) === 'warn' || (exit !== null && exit !== 0);
+  if (!state.streamShowOutputs && !failed) return '';
+
+  if (kind === 'edit') {
+    const files = (item.meta && Array.isArray(item.meta.files)) ? item.meta.files : [];
+    const lines = [];
+    for (const f of files) {
+      for (const l of (Array.isArray(f.diffLines) ? f.diffLines : [])) {
+        if (l.type === 'add' || l.type === 'del') lines.push(l);
+        if (lines.length >= 6) break;
+      }
+      if (lines.length >= 6) break;
+    }
+    if (!lines.length) return '';
+    return `<div class="act-inline-diff" data-action="toggle-act" data-key="${esc(key)}" title="点击展开完整 Diff">${lines.map(l => {
+      const sign = l.type === 'add' ? '+' : '-';
+      return `<div class="diff-line ${l.type}"><span class="sign">${sign}</span><span class="txt">${esc(String(l.text || '').slice(0, 140))}</span></div>`;
+    }).join('')}</div>`;
+  }
+
+  if (kind === 'shell' || kind === 'script') {
+    const rawOut = String(item.outputPreview || item.detail || '').replace(/\r\n/g, '\n');
+    const cleanLines = rawOut.split('\n')
+      .map(l => l.trimEnd())
+      .filter(l => l.trim() && !/^Command exited with code 0\.?$/i.test(l.trim()) && !/^Command output:$/i.test(l.trim()));
+    if (!cleanLines.length) return '';
+    const snippet = (failed ? cleanLines.slice(-6) : cleanLines.slice(0, 4)).join('\n').slice(0, 480);
+    return `<div class="act-inline-out${failed ? ' err' : ''}" data-action="toggle-act" data-key="${esc(key)}" title="点击展开完整输出">${esc(snippet)}</div>`;
+  }
+  return '';
+};
+
+const renderInlineMd = (raw) => {
+  const codeSpans = [];
+  let text = String(raw || '').replace(/`([^`\n]+)`/g, (_m, code) => {
+    const idx = codeSpans.length;
+    codeSpans.push(`<code class="md-inline">${esc(code)}</code>`);
+    return `\u0000CODE${idx}\u0000`;
+  });
+  text = esc(text);
+  text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, label, url) =>
+    `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`
+  );
+  text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  text = text.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+  text = text.replace(/\u0000CODE(\d+)\u0000/g, (_m, idx) => codeSpans[Number(idx)] || '');
+  return text;
+};
+
+const renderMarkdown = (rawMd, streaming = false) => {
+  const src = String(rawMd || '').replace(/\r\n/g, '\n').trim();
+  if (!src) return streaming ? '<span class="stream-cursor"></span>' : '';
+  const codeBlocks = [];
+  const withPlaceholders = src.replace(/```([A-Za-z0-9_+#.-]*)\n([\s\S]*?)```/g, (_m, lang, code) => {
+    const idx = codeBlocks.length;
+    const cleanCode = String(code || '').replace(/\n$/, '');
+    codeBlocks.push({ lang: String(lang || '').trim(), code: cleanCode });
+    return `\n\n\u0000BLOCK${idx}\u0000\n\n`;
+  });
+
+  const lines = withPlaceholders.split('\n');
+  const out = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (!trimmed) { i += 1; continue; }
+
+    const blockMatch = trimmed.match(/^\u0000BLOCK(\d+)\u0000$/);
+    if (blockMatch) {
+      const blk = codeBlocks[Number(blockMatch[1])];
+      if (blk) {
+        out.push(`
+          <div class="md-pre-wrap">
+            <div class="md-pre-head">
+              <span>${esc(blk.lang || 'code')}</span>
+              <button type="button" class="md-copy-btn" data-action="copy-prompt-text" data-text="${esc(blk.code)}">${icon('copy')}复制</button>
+            </div>
+            <pre><code>${esc(blk.code)}</code></pre>
+          </div>`);
+      }
+      i += 1;
+      continue;
+    }
+
+    if (/^(?:---|\*\*\*|___)\s*$/.test(trimmed)) {
+      out.push('<hr>');
+      i += 1;
+      continue;
+    }
+
+    const headMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (headMatch) {
+      const lvl = headMatch[1].length;
+      out.push(`<h${lvl}>${renderInlineMd(headMatch[2])}</h${lvl}>`);
+      i += 1;
+      continue;
+    }
+
+    if (trimmed.startsWith('>')) {
+      const qLines = [];
+      while (i < lines.length && lines[i].trim().startsWith('>')) {
+        qLines.push(lines[i].trim().replace(/^>\s?/, ''));
+        i += 1;
+      }
+      out.push(`<blockquote>${qLines.map(renderInlineMd).join('<br>')}</blockquote>`);
+      continue;
+    }
+
+    if (
+      trimmed.includes('|')
+      && i + 1 < lines.length
+      && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1].trim())
+    ) {
+      const parseCells = (row) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+      const headers = parseCells(trimmed);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim().includes('|') && !/^\u0000BLOCK/.test(lines[i].trim())) {
+        rows.push(parseCells(lines[i]));
+        i += 1;
+      }
+      out.push(`
+        <div class="md-table-wrap"><table class="md-table">
+          <thead><tr>${headers.map(h => `<th>${renderInlineMd(h)}</th>`).join('')}</tr></thead>
+          <tbody>${rows.map(r => `<tr>${headers.map((_h, idx) => `<td>${renderInlineMd(r[idx] || '')}</td>`).join('')}</tr>`).join('')}</tbody>
+        </table></div>`);
+      continue;
+    }
+
+    if (/^[-*+]\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*[-*+]\s+/, ''));
+        i += 1;
+      }
+      out.push(`<ul>${items.map(it => `<li>${renderInlineMd(it)}</li>`).join('')}</ul>`);
+      continue;
+    }
+
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*\d+\.\s+/, ''));
+        i += 1;
+      }
+      out.push(`<ol>${items.map(it => `<li>${renderInlineMd(it)}</li>`).join('')}</ol>`);
+      continue;
+    }
+
+    const para = [];
+    while (
+      i < lines.length
+      && lines[i].trim()
+      && !/^\u0000BLOCK/.test(lines[i].trim())
+      && !/^#{1,4}\s+/.test(lines[i].trim())
+      && !/^[-*+]\s+/.test(lines[i].trim())
+      && !/^\d+\.\s+/.test(lines[i].trim())
+      && !lines[i].trim().startsWith('>')
+      && !/^(?:---|\*\*\*|___)\s*$/.test(lines[i].trim())
+    ) {
+      para.push(lines[i].trim());
+      i += 1;
+    }
+    out.push(`<p>${para.map(renderInlineMd).join('<br>')}</p>`);
+  }
+
+  let html = out.join('');
+  if (streaming) html += '<span class="stream-cursor"></span>';
+  return html;
+};
+
+const normalizePromptForMatch = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+
 const buildCodexTurns = (items) => {
   const turns = [];
   let cur = null;
+  let lastTs = 0;
+  const LEGACY_GAP_MS = 5 * 60 * 1000;
   for (const item of items) {
     const p = (item.userPrompt || '').trim();
+    const ts = Date.parse(item.createdAt) || 0;
     if (p && (!cur || cur.prompt !== p)) {
-      cur = { prompt: p, promptAt: item.createdAt || '', items: [item] };
+      cur = { prompt: p, promptAt: item.createdAt || '', items: [item], thoughtsText: '', assistantText: '', streaming: false };
       turns.push(cur);
-    } else if (!cur) {
-      cur = { prompt: '', promptAt: item.createdAt || '', items: [item] };
+    } else if (!cur || (!cur.prompt && !p && ts > 0 && lastTs > 0 && ts - lastTs > LEGACY_GAP_MS)) {
+      cur = { prompt: '', promptAt: item.createdAt || '', items: [item], thoughtsText: '', assistantText: '', streaming: false };
       turns.push(cur);
     } else {
       cur.items.push(item);
     }
+    if (ts > 0) lastTs = ts;
   }
   return turns;
+};
+
+const buildHybridTurns = (thr, mirrorTurns) => {
+  const items = Array.isArray(thr && thr.items) ? thr.items : [];
+  const mTurns = (Array.isArray(mirrorTurns) ? mirrorTurns : [])
+    .filter(t => t.threadId === thr.id)
+    .sort((a, b) => a.turnIndex - b.turnIndex);
+
+  if (!mTurns.length) return buildCodexTurns(items);
+
+  const buckets = mTurns.map(mt => ({
+    prompt: mt.userText || '',
+    promptAt: mt.startedAt || mt.updatedAt || '',
+    thoughtsText: mt.thoughtsText || '',
+    assistantText: mt.assistantText || '',
+    streaming: Boolean(mt.streaming),
+    startedMs: Date.parse(mt.startedAt || mt.updatedAt) || 0,
+    updatedMs: Date.parse(mt.updatedAt || mt.startedAt) || 0,
+    items: []
+  }));
+  const preItems = [];
+
+  for (const item of items) {
+    const pNorm = normalizePromptForMatch(item.userPrompt);
+    let targetIdx = -1;
+    if (pNorm) {
+      for (let i = buckets.length - 1; i >= 0; i--) {
+        const bNorm = normalizePromptForMatch(buckets[i].prompt);
+        if (!bNorm) continue;
+        if (bNorm === pNorm || bNorm.includes(pNorm.slice(0, 32)) || pNorm.includes(bNorm.slice(0, 32))) {
+          targetIdx = i;
+          break;
+        }
+      }
+    }
+    if (targetIdx < 0) {
+      const ts = Date.parse(item.createdAt) || 0;
+      if (ts > 0 && buckets[0].startedMs > 0 && ts < buckets[0].startedMs - 60_000) {
+        preItems.push(item);
+        continue;
+      }
+      targetIdx = buckets.length - 1;
+      for (let i = 0; i < buckets.length; i++) {
+        const curStart = buckets[i].startedMs;
+        const nextStart = i + 1 < buckets.length ? buckets[i + 1].startedMs : Infinity;
+        if (ts >= curStart - 5000 && ts < nextStart - 5000) {
+          targetIdx = i;
+          break;
+        }
+      }
+    }
+    buckets[targetIdx].items.push(item);
+  }
+
+  const result = [];
+  if (preItems.length) {
+    result.push(...buildCodexTurns(preItems));
+  }
+  result.push(...buckets);
+  return result;
 };
 
 const summarizeTurnVerbs = (items, childrenMap) => {
@@ -2669,7 +3108,10 @@ const summarizeTurnVerbs = (items, childrenMap) => {
   return { text: parts.join('，') || '已执行操作', totalMs, live };
 };
 
-const threadBadgeLabel = (status) => status === 'running' ? '进行中' : status === 'archived' ? '已归档' : '对话中';
+const threadBadgeLabel = (status, thr) => {
+  if (thr && thr.mirrorStreaming) return '生成中';
+  return status === 'running' ? '进行中' : status === 'archived' ? '已归档' : '对话中';
+};
 
 const renderThreadCardHtml = (ws, thr, selected) => {
   const isReal = !String(thr.id).startsWith('legacy:');
@@ -2682,7 +3124,10 @@ const renderThreadCardHtml = (ws, thr, selected) => {
         ${isReal ? `<button type="button" class="conv-rename" data-action="open-thread-rename" data-thread="${esc(thr.id)}" title="重命名对话" aria-label="重命名对话">${icon('pencil')}</button>` : ''}
       </div>
       <div class="conv-card-foot">
-        <span class="conv-badge ${thr.displayStatus}">${esc(threadBadgeLabel(thr.displayStatus))}</span>
+        <span class="conv-foot-left">
+          <span class="conv-badge ${thr.displayStatus}">${esc(threadBadgeLabel(thr.displayStatus, thr))}</span>
+          ${thr.webChatId ? `<span class="conv-mirror-tag" title="已接入浏览器完整对话镜像">${icon('globe')}镜像</span>` : ''}
+        </span>
         <span class="conv-time">${esc(timeStr)}</span>
       </div>
     </div>`;
@@ -2691,11 +3136,14 @@ const renderThreadCardHtml = (ws, thr, selected) => {
 const renderStreamPaneHtml = (ws, thr, childrenMap, hasActiveFilter) => {
   if (!thr) return `<aside class="stream-pane" id="streamPane" aria-hidden="true"></aside>`;
   const isReal = !String(thr.id).startsWith('legacy:');
-  const turns = buildCodexTurns(thr.items || []);
-  const statusTxt = thr.isRunning ? '执行中…' : (thr.status === 'archived' ? '已归档' : '进行中对话');
+  const mirrorTurns = currentMirrorTurns(ws);
+  const turns = buildHybridTurns(thr, mirrorTurns);
+  const hasMirror = Boolean(thr.webChatId || mirrorTurns.some(t => t.threadId === thr.id));
+  const statusTxt = thr.mirrorStreaming ? '回复生成中…' : (thr.isRunning ? '执行中…' : (thr.status === 'archived' ? '已归档' : '进行中对话'));
   const turnsHtml = turns.length
     ? turns.map(turn => {
-        const meta = summarizeTurnVerbs(turn.items, childrenMap);
+        const hasSteps = Array.isArray(turn.items) && turn.items.length > 0;
+        const meta = hasSteps ? summarizeTurnVerbs(turn.items, childrenMap) : null;
         const promptHtml = turn.prompt ? `
           <div class="prompt-row">
             <div class="prompt-bubble">${esc(turn.prompt)}</div>
@@ -2704,19 +3152,44 @@ const renderStreamPaneHtml = (ws, thr, childrenMap, hasActiveFilter) => {
               <button type="button" class="prompt-copy" data-action="copy-prompt-text" data-text="${esc(turn.prompt)}" title="复制原话" aria-label="复制原话">${icon('copy')}</button>
             </div>
           </div>` : '';
+        const thoughtHtml = turn.thoughtsText ? `
+          <details class="thought-box"${turn.streaming && !turn.assistantText ? ' open' : ''}>
+            <summary>${icon('sparkle')}<span>${turn.streaming && !turn.assistantText ? '正在思考…' : '思考过程'}</span><span class="thought-chev">${icon('chevronRight')}</span></summary>
+            <div class="thought-body md-body">${renderMarkdown(turn.thoughtsText, Boolean(turn.streaming && !turn.assistantText))}</div>
+          </details>` : '';
+        const stepsHtml = hasSteps ? `
+          <div class="turn-summary-line">
+            <span>${meta.live ? '正在执行' : `${esc(meta.text)}`}</span>
+            ${!meta.live && meta.totalMs > 0 ? `<span class="turn-dur">用时 ${esc(fmtDuration(meta.totalMs))}</span>` : ''}
+          </div>
+          <div class="turn-steps">
+            ${turn.items.map(item => activityCardHtml(ws, item, { childrenMap, depth: 0, focus: state.focusCallId === (item.callId || item.id), allowInlineOutput: true })).join('')}
+          </div>` : '';
+        const replyHtml = (turn.assistantText || turn.streaming) ? `
+          <div class="assistant-reply${turn.streaming ? ' streaming' : ''}">
+            <div class="assistant-head">
+              <span class="assistant-badge">${icon('sparkle')}<span>Gemini 回复</span></span>
+              <span style="display:inline-flex;align-items:center;gap:6px">
+                ${turn.streaming ? '<span class="assistant-streaming-pill"><i></i>生成中</span>' : ''}
+                ${turn.assistantText ? `<button type="button" class="prompt-copy" data-action="copy-prompt-text" data-text="${esc(turn.assistantText)}" title="复制回复 Markdown" aria-label="复制回复">${icon('copy')}</button>` : ''}
+              </span>
+            </div>
+            <div class="md-body">${renderMarkdown(turn.assistantText, Boolean(turn.streaming))}</div>
+          </div>` : '';
         return `
           <div class="turn-block">
             ${promptHtml}
-            <div class="turn-summary-line">
-              <span>${meta.live ? '正在执行' : `${esc(meta.text)}`}</span>
-              ${!meta.live && meta.totalMs > 0 ? `<span class="turn-dur">用时 ${esc(fmtDuration(meta.totalMs))}</span>` : ''}
-            </div>
-            <div class="turn-steps">
-              ${turn.items.map(item => activityCardHtml(ws, item, { childrenMap, depth: 0, focus: state.focusCallId === (item.callId || item.id) })).join('')}
-            </div>
+            ${thoughtHtml}
+            ${stepsHtml}
+            ${replyHtml}
           </div>`;
       }).join('')
-    : `<div class="empty-line">${hasActiveFilter ? '当前筛选条件下该对话无匹配记录' : '新对话已就绪，发起工具调用后将在此实时流式展示'}</div>`;
+    : `<div class="empty-line">${hasActiveFilter ? '当前筛选条件下该对话无匹配记录' : '新对话已就绪，发起工具调用或开启浏览器镜像后将在此实时流式展示'}</div>`;
+  const mirrorHintHtml = !hasMirror ? `
+    <div class="mirror-hint-bar">
+      <span><strong>想看到完整思考过程与最终回答？</strong> 加载本机只读浏览器镜像扩展即可像 Codex 一样完整呈现。</span>
+      <button type="button" class="btn-compact" data-action="open-mirror-setup">${icon('globe')}配置浏览器镜像</button>
+    </div>` : '';
   return `
     <aside class="stream-pane" id="streamPane" aria-label="实时对话链路">
       <header class="stream-head">
@@ -2726,12 +3199,13 @@ const renderStreamPaneHtml = (ws, thr, childrenMap, hasActiveFilter) => {
           ${isReal ? `<button type="button" class="conv-rename" style="opacity:1" data-action="open-thread-rename" data-thread="${esc(thr.id)}" title="重命名对话" aria-label="重命名对话">${icon('pencil')}</button>` : ''}
         </div>
         <div class="stream-head-right">
+          <button type="button" class="stream-opt-btn${state.streamShowOutputs ? ' on' : ''}" data-action="toggle-stream-outputs" title="切换是否直接在步骤下方内联预览命令输出与 Diff">${icon('terminalBox')}<span>${state.streamShowOutputs ? '内联输出：开' : '内联输出：关'}</span></button>
           <span class="stream-status-text ${thr.isRunning ? 'running' : ''}">${esc(statusTxt)}</span>
           <button type="button" class="stream-close" data-action="close-thread" title="返回全部会话 (Esc)">${icon('x')}<span>返回全部会话</span></button>
         </div>
       </header>
       <div class="stream-body-wrap">
-        <div class="stream-body" id="streamBody">${turnsHtml}</div>
+        <div class="stream-body" id="streamBody">${turnsHtml}${mirrorHintHtml}</div>
         <button type="button" class="stream-scroll-btn" id="streamScrollBtn" data-action="scroll-stream-bottom" title="回到底部" aria-label="回到底部">${icon('arrowDown')}</button>
       </div>
     </aside>`;
@@ -3335,6 +3809,11 @@ function render() {
                   ${icon('copy')}
                 </button>
               </div>
+              <button class="conn-row clickable" data-action="open-mirror-setup" title="配置本地浏览器只读镜像扩展，同步完整思考过程与最终回复">
+                <span class="conn-label">浏览器镜像</span>
+                <span class="conn-val">${(ws.threads || []).some(t => t.webChatId) ? `已接入 ${(ws.threads || []).filter(t => t.webChatId).length} 个网页对话` : '配置本机扩展同步完整回复'}</span>
+                <span class="mini-icon-btn" aria-hidden="true">${icon('globe')}</span>
+              </button>
             </div>
           </section>
         </aside>
@@ -3366,15 +3845,16 @@ function render() {
         if (state.tab === 'activity' && activeWs()?.id === wsId) void ensureActivityLog(wsId);
       });
     }
+    const mirroredCount = (ws.threads || []).filter(t => Boolean(t.webChatId)).length;
     bodyHtml = `
-      <div class="subview">
+      <div class="subview act-view">
         <div class="subhead">
           <div>
             <h1>${esc(ws.name)} · 对话活动</h1>
-            <p>同一账户的网页对话自动归并展示；点击任意会话卡片展开右侧实时流式链路。</p>
           </div>
           <div class="subhead-actions">
             <span class="pill-count" id="actCountPill">${esc(countText)}</span>
+            <button class="btn-compact${mirroredCount > 0 ? ' mirror-on' : ''}" data-action="open-mirror-setup" title="配置本地只读浏览器扩展，同步思考过程与最终 Markdown 回复">${mirroredCount > 0 ? '<i class="m-dot"></i>' : icon('globe')}<span>${mirroredCount > 0 ? `浏览器镜像 · ${mirroredCount}` : '浏览器镜像'}</span></button>
             <button class="btn-compact" data-action="export-diagnostics">${icon('download')}导出诊断</button>
           </div>
         </div>
@@ -3643,6 +4123,59 @@ function renderOverlay() {
       '',
       `<button class="btn-ghost" data-action="close-overlay">取消</button><button class="btn-primary" data-action="confirm-archive">${icon('bookmark')}归档</button>`
     );
+  } else if (state.overlay === 'mirror-setup') {
+    const ms = state.mirrorSetup;
+    const maskedToken = ms.mirrorToken
+      ? (ms.revealed ? ms.mirrorToken : '••••••••••••••••••••••••••••••••')
+      : '读取中…';
+    const mirroredThreads = ws ? (ws.threads || []).filter(t => Boolean(t.webChatId)).length : 0;
+    const contentHtml = ms.loading
+      ? `<div class="empty-line">正在读取本地镜像令牌与扩展路径…</div>`
+      : ms.error
+        ? `<div class="ov-error" style="margin-top:0">${esc(ms.error)}</div>`
+        : `
+          <div class="ov-chips">
+            <span class="ov-chip">纯本地回环</span>
+            <span class="ov-chip">被动只读 DOM</span>
+            <span class="ov-chip">不碰 Cookie</span>
+            ${ws ? `<span class="ov-chip">当前已镜像 ${mirroredThreads} 个对话</span>` : ''}
+          </div>
+          <div class="mirror-step">
+            <div class="mirror-step-head"><span class="mirror-step-num">1</span><span>在 Chrome 加载本机扩展目录</span></div>
+            <p>打开 <code>chrome://extensions</code>，开启右上角「开发者模式」，点击「加载已解压的扩展程序」并选择下方目录：</p>
+            <div class="mirror-code-row">
+              <code title="${esc(ms.extensionDir)}">${esc(ms.extensionDir || '请定位项目根目录下的 extension 文件夹')}</code>
+              ${ms.extensionDir ? `<button type="button" class="mini-icon-btn" data-action="copy-mirror-ext-dir" title="复制目录路径" aria-label="复制目录路径">${icon('copy')}</button>` : ''}
+            </div>
+          </div>
+          <div class="mirror-step">
+            <div class="mirror-step-head"><span class="mirror-step-num">2</span><span>复制控制台地址与专属镜像令牌</span></div>
+            <p>仅限本机回环 + 令牌校验，绝不开放跨站 CORS。泄露时可随时轮换：</p>
+            <div class="mirror-code-row">
+              <code title="${esc(ms.consoleUrl)}">${esc(ms.consoleUrl)}</code>
+              <button type="button" class="mini-icon-btn" data-action="copy-mirror-url" title="复制控制台地址" aria-label="复制控制台地址">${icon('copy')}</button>
+            </div>
+            <div class="mirror-code-row">
+              <code title="${ms.revealed ? esc(ms.mirrorToken) : '点击眼睛图标显示'}">${esc(maskedToken)}</code>
+              <button type="button" class="mini-icon-btn" data-action="toggle-mirror-token" title="${ms.revealed ? '隐藏令牌' : '显示令牌'}" aria-label="${ms.revealed ? '隐藏令牌' : '显示令牌'}">${icon(ms.revealed ? 'eyeOff' : 'eye')}</button>
+              <button type="button" class="mini-icon-btn" data-action="copy-mirror-token" title="复制镜像令牌" aria-label="复制镜像令牌">${icon('copy')}</button>
+            </div>
+          </div>
+          <div class="mirror-step">
+            <div class="mirror-step-head"><span class="mirror-step-num">3</span><span>在扩展弹窗绑定工作区与账号</span></div>
+            <p>点击浏览器右上角「Lite 镜像助手」图标，填入地址与令牌并点击「连接」，选择目标工作区和当前浏览器对应的 Lite 账号后保存。随后打开任意 Gemini 对话，思考过程、MCP 工具调用与最终回复会自动融合呈现。</p>
+          </div>`;
+    html = `
+      <div class="ov-backdrop" data-action="close-overlay"></div>
+      <aside class="ov-drawer" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+        <div class="ov-head"><h2 class="ov-title" id="ovTitle">浏览器镜像同步（方案 B）</h2><button class="ov-close" data-action="close-overlay" aria-label="关闭">${icon('x')}</button></div>
+        <p class="ov-desc">通过自托管最小权限 MV3 扩展，被动读取 Gemini 网页已渲染的提问、思考过程与完整 Markdown 回复并单向回传本机控制台，与 MCP 工具链路按轮次融合。</p>
+        <div style="flex:1;min-height:0;overflow:auto">${contentHtml}</div>
+        <div class="ov-foot">
+          <button class="btn-ghost" data-action="rotate-mirror-token" ${state.busy || ms.loading ? 'disabled' : ''}>${icon('rotateCcw')}轮换令牌</button>
+          <button class="btn-primary" data-action="close-overlay">完成</button>
+        </div>
+      </aside>`;
   } else if (state.overlay === 'confirm-exit') {
     html = modalShell(
       '全部停止并退出？',
@@ -3760,6 +4293,48 @@ function handleSseEvent(raw) {
         const logExists = (log.items || []).some(a => String(a.id) === String(item.id)
           || (a.callId && item.callId && String(a.callId) === String(item.callId)));
         if (!logExists) log.items = [item, ...(log.items || [])].slice(0, MAX_ACTIVITIES);
+      }
+    }
+    const cur = activeWs();
+    if (cur && cur.id === workspaceId) refreshActivitySurfaces({ stickBottom: true });
+  } else if (type === 'mirror' && workspaceId && payload) {
+    const ws = state.workspaces.find(w => w.id === workspaceId);
+    if (!ws) return;
+    if (payload.thread && payload.thread.id) {
+      const thr = payload.thread;
+      const list = Array.isArray(ws.threads) ? ws.threads.slice() : [];
+      const idx = list.findIndex(t => t.id === thr.id);
+      const norm = {
+        id: String(thr.id),
+        clientId: thr.clientId ? String(thr.clientId) : '',
+        title: String(thr.title || ''),
+        webChatId: thr.webChatId ? String(thr.webChatId) : '',
+        mirrorStreaming: Boolean(thr.mirrorStreaming),
+        status: thr.status === 'archived' ? 'archived' : 'active',
+        createdAt: String(thr.createdAt || ''),
+        updatedAt: String(thr.updatedAt || ''),
+        running: Boolean(thr.running)
+      };
+      if (idx >= 0) list[idx] = norm;
+      else list.unshift(norm);
+      ws.threads = list;
+    }
+    if (Array.isArray(payload.turns)) {
+      const incoming = payload.turns.map(normalizeMirrorTurn).filter(Boolean);
+      const mergeTurns = (prevList) => {
+        const map = new Map();
+        for (const t of (Array.isArray(prevList) ? prevList : [])) {
+          map.set(`${t.webChatId}:${t.turnIndex}`, t);
+        }
+        for (const t of incoming) {
+          map.set(`${t.webChatId}:${t.turnIndex}`, t);
+        }
+        return [...map.values()].sort((a, b) => a.turnIndex - b.turnIndex || Date.parse(a.updatedAt) - Date.parse(b.updatedAt));
+      };
+      const merged = mergeTurns(state.mirrorCache.get(workspaceId));
+      state.mirrorCache.set(workspaceId, merged);
+      if (state.activityLog.wsId === workspaceId && state.activityLog.loaded) {
+        state.activityLog.mirrorTurns = mergeTurns(state.activityLog.mirrorTurns);
       }
     }
     const cur = activeWs();
@@ -4023,7 +4598,7 @@ async function ensureActivityLog(wsId, options = {}) {
   if (keep) {
     state.activityLog = { ...cur, loading: true, error: '' };
   } else {
-    state.activityLog = { wsId, items: [], loaded: false, loading: true, error: '' };
+    state.activityLog = { wsId, items: [], mirrorTurns: state.mirrorCache.get(wsId) || [], loaded: false, loading: true, error: '' };
     if (state.tab === 'activity' && activeWs()?.id === wsId) render();
   }
   try {
@@ -4031,6 +4606,9 @@ async function ensureActivityLog(wsId, options = {}) {
     if (state.activityLog.wsId !== wsId) return;
     let items = (Array.isArray(data?.activities) ? data.activities : [])
       .map(normalizeActivityItem).filter(Boolean).slice(0, MAX_ACTIVITIES);
+    const mirrorTurns = (Array.isArray(data?.mirrorTurns) ? data.mirrorTurns : [])
+      .map(normalizeMirrorTurn).filter(Boolean);
+    state.mirrorCache.set(wsId, mirrorTurns);
     // Merge entries that arrived via SSE (or are still in the snapshot) after the request was built.
     const w = state.workspaces.find(x => x.id === wsId);
     const seen = new Set(items.map(a => String(a.callId || a.id)));
@@ -4038,18 +4616,50 @@ async function ensureActivityLog(wsId, options = {}) {
       .map(normalizeActivityItem).filter(Boolean)
       .filter(a => !seen.has(String(a.callId || a.id)));
     if (extra.length) items = [...extra, ...items].slice(0, MAX_ACTIVITIES);
-    state.activityLog = { wsId, items, loaded: true, loading: false, error: '' };
+    state.activityLog = { wsId, items, mirrorTurns, loaded: true, loading: false, error: '' };
   } catch (err) {
     if (state.activityLog.wsId !== wsId) return;
     if (keep) {
       state.activityLog = { ...state.activityLog, loading: false };
       return;
     }
-    state.activityLog = { wsId, items: [], loaded: false, loading: false, error: err instanceof Error ? err.message : '读取活动记录失败' };
+    state.activityLog = { wsId, items: [], mirrorTurns: [], loaded: false, loading: false, error: err instanceof Error ? err.message : '读取活动记录失败' };
   }
   if (state.tab === 'activity' && activeWs()?.id === wsId) {
     render();
     scrollToFocusedActivity();
+  }
+}
+
+async function openMirrorSetupDrawer() {
+  state.overlay = 'mirror-setup';
+  state.mirrorSetup = {
+    ...state.mirrorSetup,
+    loading: true,
+    error: '',
+    revealed: false
+  };
+  renderOverlay();
+  try {
+    const data = await apiFetch('/api/mirror/token', { cache: 'no-store' });
+    if (state.overlay !== 'mirror-setup') return;
+    state.mirrorSetup = {
+      loading: false,
+      error: '',
+      mirrorToken: String(data?.mirrorToken || ''),
+      consoleUrl: String(data?.consoleUrl || `${location.protocol}//${location.host}`),
+      extensionDir: String(data?.extensionDir || ''),
+      revealed: false
+    };
+    renderOverlay();
+  } catch (err) {
+    if (state.overlay !== 'mirror-setup') return;
+    state.mirrorSetup = {
+      ...state.mirrorSetup,
+      loading: false,
+      error: err instanceof Error ? err.message : '读取镜像配置失败'
+    };
+    renderOverlay();
   }
 }
 
@@ -4260,8 +4870,14 @@ document.getElementById('app').addEventListener('click', async (e) => {
     return;
   }
   if (action === 'reload-activity') {
-    state.activityLog = { wsId: '', items: [], loaded: false, loading: false, error: '' };
+    state.activityLog = { wsId: '', items: [], mirrorTurns: [], loaded: false, loading: false, error: '' };
     render();
+    return;
+  }
+  if (action === 'open-mirror-setup') { await openMirrorSetupDrawer(); return; }
+  if (action === 'toggle-stream-outputs') {
+    state.streamShowOutputs = !state.streamShowOutputs;
+    updateFilteredActivityDom();
     return;
   }
   if (action === 'export-diagnostics') { triggerDiagnosticsDownload(); return; }
@@ -4381,7 +4997,7 @@ document.getElementById('app').addEventListener('click', async (e) => {
   }
   if (action === 'copy-prompt-text' && text) {
     const ok = await copyText(text);
-    showToast(ok ? '已复制原话' : '复制失败', !ok);
+    showToast(ok ? '已复制内容' : '复制失败', !ok);
     return;
   }
   if (action === 'toggle-children') {
@@ -4565,6 +5181,42 @@ document.getElementById('overlay').addEventListener('click', async (e) => {
   if (action === 'copy-prompt' && ws) {
     const ok = await copyText(buildPrompt(ws));
     showToast(ok ? '已复制' : '复制失败', !ok);
+    return;
+  }
+  if (action === 'toggle-mirror-token') {
+    state.mirrorSetup.revealed = !state.mirrorSetup.revealed;
+    renderOverlay();
+    return;
+  }
+  if (action === 'copy-mirror-token') {
+    const ok = await copyText(state.mirrorSetup.mirrorToken || '');
+    showToast(ok ? '已复制镜像令牌' : '复制失败', !ok);
+    return;
+  }
+  if (action === 'copy-mirror-url') {
+    const ok = await copyText(state.mirrorSetup.consoleUrl || '');
+    showToast(ok ? '已复制控制台地址' : '复制失败', !ok);
+    return;
+  }
+  if (action === 'copy-mirror-ext-dir') {
+    const ok = await copyText(state.mirrorSetup.extensionDir || '');
+    showToast(ok ? '已复制扩展目录路径' : '复制失败', !ok);
+    return;
+  }
+  if (action === 'rotate-mirror-token' && !state.busy) {
+    state.busy = true;
+    renderOverlay();
+    try {
+      const data = await apiFetch('/api/mirror/token/rotate', { method: 'POST' });
+      state.mirrorSetup.mirrorToken = String(data?.mirrorToken || '');
+      state.mirrorSetup.revealed = true;
+      showToast('已生成新镜像令牌，请在扩展弹窗更新');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '轮换令牌失败', true);
+    } finally {
+      state.busy = false;
+      renderOverlay();
+    }
     return;
   }
   if (action === 'add-workspace') { await saveWorkspace(false); return; }

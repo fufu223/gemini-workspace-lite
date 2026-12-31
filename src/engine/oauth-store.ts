@@ -29,6 +29,7 @@ export interface PersistedTokenPair {
 export interface RegisteredOAuthClientRecord {
   clientId: string;
   clientName?: string;
+  redirectUris?: string[];
   issuedAt: string;
   hasValidToken: boolean;
 }
@@ -105,10 +106,20 @@ export class SqliteOAuthStore {
     }>;
     return rows.map((row) => {
       let clientName: string | undefined;
+      let redirectUris: string[] | undefined;
       try {
-        const parsed = JSON.parse(row.client_json) as { client_name?: unknown };
+        const parsed = JSON.parse(row.client_json) as {
+          client_name?: unknown;
+          redirect_uris?: unknown;
+        };
         if (typeof parsed?.client_name === "string" && parsed.client_name.trim()) {
           clientName = parsed.client_name.trim();
+        }
+        if (Array.isArray(parsed?.redirect_uris)) {
+          const uris = parsed.redirect_uris
+            .filter((u): u is string => typeof u === "string" && u.trim().length > 0)
+            .map((u) => u.trim());
+          if (uris.length > 0) redirectUris = uris;
         }
       } catch {
         // Ignore malformed legacy client metadata; keep the client listed by id.
@@ -120,6 +131,7 @@ export class SqliteOAuthStore {
       return {
         clientId: String(row.client_id ?? ""),
         ...(clientName ? { clientName } : {}),
+        ...(redirectUris ? { redirectUris } : {}),
         issuedAt,
         hasValidToken: Number(row.has_access) !== 0 || Number(row.has_refresh) !== 0,
       };

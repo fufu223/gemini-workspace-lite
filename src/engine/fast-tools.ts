@@ -36,6 +36,10 @@ const USER_PROMPT = {
   type: "string",
   description: "Optional: on the first tool call of a new user turn, copy the user's brief original request (<=120 chars) so the console splits turns by prompt.",
 };
+const CHAT_TITLE = {
+  type: "string",
+  description: "Optional short stable topic title (6-18 chars) for this chat; reuse the exact same title across turns in this chat so parallel chats group separately in the console.",
+};
 
 const DEFINITIONS: FastToolDefinition[] = [
   {
@@ -71,6 +75,7 @@ const DEFINITIONS: FastToolDefinition[] = [
         maxChars: { type: "integer", minimum: 500, maximum: 32768 },
         intent: INTENT,
         user_prompt: USER_PROMPT,
+        chat_title: CHAT_TITLE,
       },
       required: ["cwd", "queries"],
     },
@@ -117,6 +122,7 @@ const DEFINITIONS: FastToolDefinition[] = [
         maxVerifyChars: { type: "integer", minimum: 300, maximum: 24000 },
         intent: INTENT,
         user_prompt: USER_PROMPT,
+        chat_title: CHAT_TITLE,
       },
       required: ["cwd", "edits"],
     },
@@ -150,6 +156,7 @@ const DEFINITIONS: FastToolDefinition[] = [
         maxChars: { type: "integer", minimum: 1000, maximum: 32768 },
         intent: INTENT,
         user_prompt: USER_PROMPT,
+        chat_title: CHAT_TITLE,
       },
       required: ["cwd"],
     },
@@ -166,6 +173,7 @@ const DEFINITIONS: FastToolDefinition[] = [
         maxChars: { type: "integer", minimum: 1000, maximum: 32768 },
         intent: INTENT,
         user_prompt: USER_PROMPT,
+        chat_title: CHAT_TITLE,
       },
       required: ["cwd", "paths"],
     },
@@ -196,6 +204,8 @@ const DEFINITIONS: FastToolDefinition[] = [
         timeoutSec: { type: "integer", minimum: 1, maximum: MCP_CALL_BUDGET_SEC },
         outputMode: { type: "string", enum: ["compact", "full"] },
         maxChars: { type: "integer", minimum: 500, maximum: 32768 },
+        user_prompt: USER_PROMPT,
+        chat_title: CHAT_TITLE,
       },
       required: ["cwd", "commands"],
     },

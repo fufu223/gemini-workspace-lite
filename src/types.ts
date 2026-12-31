@@ -155,10 +155,48 @@ export interface ThreadSummary {
   id: string;
   clientId: string;
   title: string;
+  webChatId?: string;
+  mirrorStreaming?: boolean;
   status: "active" | "archived";
   createdAt: string;
   updatedAt: string;
   running: boolean;
+}
+
+export interface MirrorTurn {
+  id: number;
+  threadId: string;
+  webChatId: string;
+  turnIndex: number;
+  userText: string;
+  thoughtsText: string;
+  assistantText: string;
+  streaming: boolean;
+  startedAt: string;
+  updatedAt: string;
+}
+
+export interface MirrorTurnInput {
+  turnIndex: number;
+  userText: string;
+  thoughtsText?: string;
+  assistantText?: string;
+  streaming?: boolean;
+}
+
+export interface MirrorSyncPayload {
+  workspaceId: string;
+  clientId?: string;
+  webChatId: string;
+  title?: string;
+  url?: string;
+  turns: MirrorTurnInput[];
+}
+
+export interface MirrorSyncResult {
+  thread: ThreadSummary;
+  turns: MirrorTurn[];
+  changed: boolean;
 }
 
 export interface HandoffRecord {
@@ -318,7 +356,7 @@ export interface ConsoleStateResponse {
   tunnel: TunnelSnapshot;
 }
 
-export type ConsoleSseEventType = "state" | "workspace" | "activity" | "job" | "tunnel";
+export type ConsoleSseEventType = "state" | "workspace" | "activity" | "mirror" | "job" | "tunnel";
 
 export interface ConsoleSseEvent {
   type: ConsoleSseEventType;

@@ -1,7 +1,22 @@
 import { randomUUID } from "node:crypto";
 import type { StatementSync } from "node:sqlite";
-import type { ActivityItem, ActivityMeta, SessionSummary, ThreadSummary } from "../types.js";
-import { buildActivityMeta, extractIntent, extractUserPrompt, parseActivityMeta } from "./activity-meta.js";
+import type {
+  ActivityItem,
+  ActivityMeta,
+  MirrorSyncResult,
+  MirrorTurn,
+  MirrorTurnInput,
+  SessionSummary,
+  ThreadSummary,
+} from "../types.js";
+import {
+  buildActivityMeta,
+  extractChatTitle,
+  extractIntent,
+  extractUserPrompt,
+  normalizeThreadTopicKey,
+  parseActivityMeta,
+} from "./activity-meta.js";
 import { singleLine, stripCommandBoilerplate } from "./command-text.js";
 import { openDatabase, type DatabaseHandle } from "./db/client.js";
 import { redactObject, redactSecrets } from "./sanitize.js";
@@ -11,6 +26,11 @@ export { stripCommandBoilerplate };
 /** Upper bound of activity history exposed to the console (matches the UI's DOM cap). */
 export const ACTIVITY_HISTORY_LIMIT = 300;
 const UNASSIGNED_CLIENT_KEY = "__unassigned__";
+const MAX_MIRROR_USER_CHARS = 4_000;
+const MAX_MIRROR_THOUGHTS_CHARS = 16_000;
+const MAX_MIRROR_ASSISTANT_CHARS = 32_000;
+const MAX_MIRROR_TURNS_PER_SYNC = 80;
+const MIRROR_STREAMING_STALE_MS = 90_000;
 
 export interface ActivityCallRecord {
   id: number;
@@ -66,6 +86,7 @@ const PRIORITY_ARG_KEYS = new Set([
   "Append",
   "intent",
   "user_prompt",
+  "chat_title",
   "thread_id",
 ]);
 
@@ -515,13 +536,26 @@ export class ActivityStore {
   private readonly countStmt: StatementSync;
   private readonly listClientStatsStmt: StatementSync;
   private readonly getActiveThreadByClientStmt: StatementSync;
+  private readonly listActiveThreadsByClientStmt: StatementSync;
   private readonly getThreadByIdStmt: StatementSync;
+  private readonly getThreadByWebChatIdStmt: StatementSync;
   private readonly insertThreadStmt: StatementSync;
   private readonly touchThreadStmt: StatementSync;
   private readonly touchThreadWithTitleStmt: StatementSync;
+  private readonly claimEmptyThreadStmt: StatementSync;
+  private readonly bindWebChatToThreadStmt: StatementSync;
+  private readonly updateMirroredThreadStmt: StatementSync;
+  private readonly latestSessionThreadStmt: StatementSync;
   private readonly archiveActiveThreadsStmt: StatementSync;
   private readonly renameThreadStmt: StatementSync;
   private readonly listThreadsStmt: StatementSync;
+  private readonly getMirrorTurnStmt: StatementSync;
+  private readonly upsertMirrorTurnStmt: StatementSync;
+  private readonly listMirrorTurnsByThreadStmt: StatementSync;
+  private readonly listMirrorTurnsAllStmt: StatementSync;
+  private readonly listStreamingMirrorThreadsStmt: StatementSync;
+  private readonly findRecentStreamingMirrorThreadStmt: StatementSync;
+  private readonly sessionThreadMap = new Map<string, string>();
   private insertCount = 0;
 
   constructor(
@@ -631,20 +665,34 @@ export class ActivityStore {
        order by g.last_at desc`,
     );
     this.getActiveThreadByClientStmt = this.database.sqlite.prepare(
-      `select id, client_id, title, status, created_at, updated_at
+      `select id, client_id, title, topic_key, web_chat_id, status, created_at, updated_at
        from lite_threads
        where client_id = ? and status = 'active'
        order by updated_at desc
        limit 1`,
     );
+    this.listActiveThreadsByClientStmt = this.database.sqlite.prepare(
+      `select id, client_id, title, topic_key, web_chat_id, status, created_at, updated_at
+       from lite_threads
+       where client_id = ? and status = 'active'
+       order by updated_at desc
+       limit 60`,
+    );
     this.getThreadByIdStmt = this.database.sqlite.prepare(
-      `select id, client_id, title, status, created_at, updated_at
+      `select id, client_id, title, topic_key, web_chat_id, status, created_at, updated_at
        from lite_threads
        where id = ?`,
     );
+    this.getThreadByWebChatIdStmt = this.database.sqlite.prepare(
+      `select id, client_id, title, topic_key, web_chat_id, status, created_at, updated_at
+       from lite_threads
+       where web_chat_id = ?
+       order by updated_at desc
+       limit 1`,
+    );
     this.insertThreadStmt = this.database.sqlite.prepare(
-      `insert into lite_threads (id, client_id, title, status, created_at, updated_at)
-       values (?, ?, ?, ?, ?, ?)`,
+      `insert into lite_threads (id, client_id, title, topic_key, web_chat_id, status, created_at, updated_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     this.touchThreadStmt = this.database.sqlite.prepare(
       `update lite_threads set updated_at = ? where id = ?`,
@@ -655,6 +703,38 @@ export class ActivityStore {
            title = case when trim(title) = '' then ? else title end
        where id = ?`,
     );
+    this.claimEmptyThreadStmt = this.database.sqlite.prepare(
+      `update lite_threads
+       set title = ?, topic_key = ?, updated_at = ?
+       where id = ?`,
+    );
+    this.bindWebChatToThreadStmt = this.database.sqlite.prepare(
+      `update lite_threads
+       set web_chat_id = ?,
+           title = case when ? != '' then ? else title end,
+           topic_key = case when (topic_key is null or trim(topic_key) = '') and ? != '' then ? else topic_key end,
+           status = 'active',
+           updated_at = ?
+       where id = ?`,
+    );
+    this.updateMirroredThreadStmt = this.database.sqlite.prepare(
+      `update lite_threads
+       set client_id = case when ? != ? then ? else client_id end,
+           title = case when ? != '' and (trim(title) = '' or title = ? or (topic_key is not null and topic_key = ?)) then ? else title end,
+           status = 'active',
+           updated_at = ?
+       where id = ?`,
+    );
+    this.latestSessionThreadStmt = this.database.sqlite.prepare(
+      `select thread_id
+       from mcp_activity_calls
+       where mcp_session_id = ?
+         and coalesce(nullif(trim(client_id), ''), ?) = ?
+         and thread_id is not null
+         and thread_id != ''
+       order by id desc
+       limit 1`,
+    );
     this.archiveActiveThreadsStmt = this.database.sqlite.prepare(
       `update lite_threads set status = 'archived' where client_id = ? and status = 'active'`,
     );
@@ -662,10 +742,56 @@ export class ActivityStore {
       `update lite_threads set title = ? where id = ?`,
     );
     this.listThreadsStmt = this.database.sqlite.prepare(
-      `select id, client_id, title, status, created_at, updated_at
+      `select id, client_id, title, web_chat_id, status, created_at, updated_at
        from lite_threads
        order by case when status = 'active' then 0 else 1 end, updated_at desc
        limit 60`,
+    );
+    this.getMirrorTurnStmt = this.database.sqlite.prepare(
+      `select id, thread_id, web_chat_id, turn_index, user_text, thoughts_text, assistant_text, streaming, started_at, updated_at
+       from lite_mirror_turns
+       where web_chat_id = ? and turn_index = ?`,
+    );
+    this.upsertMirrorTurnStmt = this.database.sqlite.prepare(
+      `insert into lite_mirror_turns
+         (thread_id, web_chat_id, turn_index, user_text, thoughts_text, assistant_text, streaming, started_at, updated_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       on conflict(web_chat_id, turn_index) do update set
+         thread_id = excluded.thread_id,
+         user_text = case when excluded.user_text != '' then excluded.user_text else lite_mirror_turns.user_text end,
+         thoughts_text = excluded.thoughts_text,
+         assistant_text = excluded.assistant_text,
+         streaming = excluded.streaming,
+         updated_at = excluded.updated_at`,
+    );
+    this.listMirrorTurnsByThreadStmt = this.database.sqlite.prepare(
+      `select id, thread_id, web_chat_id, turn_index, user_text, thoughts_text, assistant_text, streaming, started_at, updated_at
+       from lite_mirror_turns
+       where thread_id = ?
+       order by turn_index asc
+       limit ?`,
+    );
+    this.listMirrorTurnsAllStmt = this.database.sqlite.prepare(
+      `select id, thread_id, web_chat_id, turn_index, user_text, thoughts_text, assistant_text, streaming, started_at, updated_at
+       from lite_mirror_turns
+       order by updated_at desc, turn_index desc
+       limit ?`,
+    );
+    this.listStreamingMirrorThreadsStmt = this.database.sqlite.prepare(
+      `select distinct thread_id
+       from lite_mirror_turns
+       where streaming = 1 and updated_at >= ?`,
+    );
+    this.findRecentStreamingMirrorThreadStmt = this.database.sqlite.prepare(
+      `select t.id
+       from lite_threads t
+       join lite_mirror_turns m on m.thread_id = t.id
+       where t.status = 'active'
+         and (t.client_id = ? or t.client_id = ?)
+         and m.streaming = 1
+         and m.updated_at >= ?
+       order by m.updated_at desc
+       limit 1`,
     );
     this.backfillLegacyThreads();
   }
@@ -709,6 +835,8 @@ export class ActivityStore {
           threadId,
           group.ck,
           "",
+          null,
+          null,
           "active",
           group.first_at || nowIso,
           group.last_at || nowIso,
@@ -719,68 +847,392 @@ export class ActivityStore {
   }
 
   private toThreadSummary(
-    row: { id: string; client_id: string; title: string; status: string; created_at: string; updated_at: string },
+    row: {
+      id: string;
+      client_id: string;
+      title: string;
+      web_chat_id?: string | null;
+      status: string;
+      created_at: string;
+      updated_at: string;
+    },
     runningThreadIds?: ReadonlySet<string>,
+    streamingThreadIds?: ReadonlySet<string>,
   ): ThreadSummary {
     const id = String(row.id);
     const clientId = row.client_id === UNASSIGNED_CLIENT_KEY ? "" : String(row.client_id ?? "");
+    const webChatId = row.web_chat_id ? String(row.web_chat_id) : "";
+    const mirrorStreaming = Boolean(streamingThreadIds?.has(id));
     return {
       id,
       clientId,
       title: String(row.title ?? ""),
+      ...(webChatId ? { webChatId } : {}),
+      ...(mirrorStreaming ? { mirrorStreaming: true } : {}),
       status: row.status === "archived" ? "archived" : "active",
       createdAt: String(row.created_at ?? ""),
       updatedAt: String(row.updated_at ?? ""),
-      running: Boolean(runningThreadIds?.has(id)),
+      running: Boolean(runningThreadIds?.has(id)) || mirrorStreaming,
     };
+  }
+
+  private toMirrorTurn(row: Record<string, unknown>, staleCutoffIso: string): MirrorTurn {
+    const updatedAt = String(row.updated_at ?? "");
+    const rawStreaming = Number(row.streaming ?? 0) !== 0;
+    const streaming = rawStreaming && updatedAt >= staleCutoffIso;
+    return {
+      id: Number(row.id ?? 0),
+      threadId: String(row.thread_id ?? ""),
+      webChatId: String(row.web_chat_id ?? ""),
+      turnIndex: Number(row.turn_index ?? 0),
+      userText: String(row.user_text ?? ""),
+      thoughtsText: String(row.thoughts_text ?? ""),
+      assistantText: String(row.assistant_text ?? ""),
+      streaming,
+      startedAt: String(row.started_at ?? ""),
+      updatedAt,
+    };
+  }
+
+  private getStreamingMirrorThreadIds(): Set<string> {
+    const cutoff = new Date(Date.now() - MIRROR_STREAMING_STALE_MS).toISOString();
+    const rows = this.listStreamingMirrorThreadsStmt.all(cutoff) as Array<{ thread_id?: string }>;
+    return new Set(rows.map((r) => String(r.thread_id ?? "")).filter(Boolean));
   }
 
   /**
    * Resolve the persistent logical conversation thread for an account.
-   * Unlike MCP transport sessions (which rotate across cloud connection pools),
-   * an account stays on its active logical thread indefinitely until the user
-   * explicitly starts a new thread or passes an explicit `threadId`.
+   * - When `chatTitle` is provided, routes by `(clientId, normalizedTopicKey)` so parallel web chats
+   *   under the same account automatically split into separate active cards, while calls in the same
+   *   chat keep merging across rotating cloud MCP sessions (even after a manual UI rename).
+   * - When `chatTitle` is omitted, prefers the active thread last used by this `mcpSessionId`,
+   *   then falls back to the account's most recently updated active thread.
    */
   resolveOrCreateThread(
     clientId?: string,
-    options: { explicitThreadId?: string; defaultTitle?: string; at?: string } = {},
+    options: {
+      explicitThreadId?: string;
+      chatTitle?: string;
+      mcpSessionId?: string;
+      defaultTitle?: string;
+      at?: string;
+    } = {},
   ): string {
     const clientKey = this.normalizeClientKey(clientId);
     const nowIso = options.at || new Date().toISOString();
-    const cleanTitle = (options.defaultTitle ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+    const cleanChatTitle = (options.chatTitle ?? "")
+      .replace(/[\u0000-\u001f\u007f]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 80);
+    const topicKey = cleanChatTitle ? normalizeThreadTopicKey(cleanChatTitle) : "";
+    const cleanDefaultTitle = (options.defaultTitle ?? "")
+      .replace(/[\u0000-\u001f\u007f]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 80);
+    const sessionRaw = (options.mcpSessionId ?? "").trim();
+    const sessionKey = sessionRaw && sessionRaw !== "stateless" ? sessionRaw : "";
+    const sessionMapKey = sessionKey ? `${clientKey}::${sessionKey}` : "";
+    const rememberSession = (threadId: string) => {
+      if (sessionMapKey) this.sessionThreadMap.set(sessionMapKey, threadId);
+    };
 
     const explicit = (options.explicitThreadId ?? "").trim();
     if (explicit) {
       const hit = this.getThreadByIdStmt.get(explicit) as { id?: string } | undefined;
       if (hit?.id) {
-        if (cleanTitle) this.touchThreadWithTitleStmt.run(nowIso, cleanTitle, hit.id);
+        const fallbackTitle = cleanChatTitle || cleanDefaultTitle;
+        if (fallbackTitle) this.touchThreadWithTitleStmt.run(nowIso, fallbackTitle, hit.id);
         else this.touchThreadStmt.run(nowIso, hit.id);
+        rememberSession(hit.id);
         return hit.id;
       }
-      this.insertThreadStmt.run(explicit, clientKey, cleanTitle, "active", nowIso, nowIso);
+      this.insertThreadStmt.run(
+        explicit,
+        clientKey,
+        cleanChatTitle || cleanDefaultTitle,
+        topicKey || null,
+        null,
+        "active",
+        nowIso,
+        nowIso,
+      );
+      rememberSession(explicit);
       return explicit;
+    }
+
+    if (topicKey) {
+      const activeRows = this.listActiveThreadsByClientStmt.all(clientKey) as Array<{
+        id: string;
+        client_id: string;
+        title: string;
+        topic_key: string | null;
+        web_chat_id: string | null;
+        status: string;
+      }>;
+      const matched = activeRows.find((row) => {
+        if (row.topic_key && row.topic_key === topicKey) return true;
+        return Boolean(row.title && normalizeThreadTopicKey(row.title) === topicKey);
+      });
+      if (matched) {
+        this.touchThreadStmt.run(nowIso, matched.id);
+        rememberSession(matched.id);
+        return matched.id;
+      }
+      const blank = activeRows.find((row) => !row.title.trim() && !row.topic_key);
+      if (blank) {
+        this.claimEmptyThreadStmt.run(cleanChatTitle, topicKey, nowIso, blank.id);
+        rememberSession(blank.id);
+        return blank.id;
+      }
+      const newId = `thr_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+      this.insertThreadStmt.run(newId, clientKey, cleanChatTitle, topicKey, null, "active", nowIso, nowIso);
+      rememberSession(newId);
+      return newId;
+    }
+
+    // If a browser-mirrored web chat for this account is currently streaming, bind MCP calls directly to it!
+    const streamingCutoff = new Date(Date.now() - MIRROR_STREAMING_STALE_MS).toISOString();
+    const streamingMirror = this.findRecentStreamingMirrorThreadStmt.get(
+      clientKey,
+      UNASSIGNED_CLIENT_KEY,
+      streamingCutoff,
+    ) as { id?: string } | undefined;
+    if (streamingMirror?.id) {
+      this.touchThreadStmt.run(nowIso, streamingMirror.id);
+      rememberSession(streamingMirror.id);
+      return streamingMirror.id;
+    }
+
+    if (sessionMapKey) {
+      let candidateId = this.sessionThreadMap.get(sessionMapKey);
+      if (!candidateId) {
+        const prev = this.latestSessionThreadStmt.get(sessionKey, UNASSIGNED_CLIENT_KEY, clientKey) as
+          | { thread_id?: string }
+          | undefined;
+        candidateId = prev?.thread_id;
+      }
+      if (candidateId) {
+        const hit = this.getThreadByIdStmt.get(candidateId) as
+          | { id?: string; client_id?: string; status?: string }
+          | undefined;
+        if (hit?.id && hit.status === "active" && hit.client_id === clientKey) {
+          if (cleanDefaultTitle) this.touchThreadWithTitleStmt.run(nowIso, cleanDefaultTitle, hit.id);
+          else this.touchThreadStmt.run(nowIso, hit.id);
+          rememberSession(hit.id);
+          return hit.id;
+        }
+      }
     }
 
     const active = this.getActiveThreadByClientStmt.get(clientKey) as { id?: string } | undefined;
     if (active?.id) {
-      if (cleanTitle) this.touchThreadWithTitleStmt.run(nowIso, cleanTitle, active.id);
+      if (cleanDefaultTitle) this.touchThreadWithTitleStmt.run(nowIso, cleanDefaultTitle, active.id);
       else this.touchThreadStmt.run(nowIso, active.id);
+      rememberSession(active.id);
       return active.id;
     }
 
     const newId = `thr_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
-    this.insertThreadStmt.run(newId, clientKey, cleanTitle, "active", nowIso, nowIso);
+    this.insertThreadStmt.run(newId, clientKey, cleanDefaultTitle, null, null, "active", nowIso, nowIso);
+    rememberSession(newId);
     return newId;
+  }
+
+  /**
+   * Upsert a passively mirrored Gemini Web conversation snapshot (from the local MV3 extension).
+   * Pairs by exact `webChatId`, falling back to matching title or blank active thread, and persists
+   * secret-redacted user prompts, thinking summaries, and Markdown assistant replies.
+   */
+  upsertMirrorChat(
+    input: {
+      clientId?: string;
+      webChatId: string;
+      title?: string;
+      turns: MirrorTurnInput[];
+    },
+    runningThreadIds?: ReadonlySet<string>,
+  ): MirrorSyncResult {
+    const cleanWebChatId = input.webChatId
+      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .trim()
+      .slice(0, 120);
+    if (!cleanWebChatId) {
+      throw new Error("webChatId 不能为空。");
+    }
+    const clientKey = this.normalizeClientKey(input.clientId);
+    const nowIso = new Date().toISOString();
+    const rawTitle = (input.title ?? "")
+      .replace(/[\u0000-\u001f\u007f]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    const cleanTitle = rawTitle ? redactSecrets(rawTitle).slice(0, 80) : "";
+    const topicKey = cleanTitle ? normalizeThreadTopicKey(cleanTitle) : "";
+
+    const sanitizeText = (raw: string | undefined, max: number): string => {
+      if (typeof raw !== "string") return "";
+      const cleaned = raw.replace(/\r\n/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim();
+      return cleaned ? redactSecrets(cleaned).slice(0, max) : "";
+    };
+
+    const incomingTurns = (Array.isArray(input.turns) ? input.turns : [])
+      .slice(-MAX_MIRROR_TURNS_PER_SYNC)
+      .map((t, idx) => ({
+        turnIndex: Number.isInteger(t.turnIndex) && t.turnIndex >= 0 ? t.turnIndex : idx,
+        userText: sanitizeText(t.userText, MAX_MIRROR_USER_CHARS),
+        thoughtsText: sanitizeText(t.thoughtsText, MAX_MIRROR_THOUGHTS_CHARS),
+        assistantText: sanitizeText(t.assistantText, MAX_MIRROR_ASSISTANT_CHARS),
+        streaming: Boolean(t.streaming),
+      }))
+      .filter((t) => Boolean(t.userText || t.thoughtsText || t.assistantText || t.streaming));
+
+    const fallbackTitle = cleanTitle || (incomingTurns[0]?.userText ? incomingTurns[0].userText.slice(0, 60) : "");
+    let changed = false;
+
+    type ThreadRow = {
+      id: string;
+      client_id: string;
+      title: string;
+      topic_key: string | null;
+      web_chat_id: string | null;
+      status: string;
+      created_at: string;
+      updated_at: string;
+    };
+
+    let threadRow = this.getThreadByWebChatIdStmt.get(cleanWebChatId) as ThreadRow | undefined;
+    if (!threadRow) {
+      const activeRows = this.listActiveThreadsByClientStmt.all(clientKey) as ThreadRow[];
+      const titleMatch = topicKey
+        ? activeRows.find(
+            (r) => !r.web_chat_id && (r.topic_key === topicKey || (r.title && normalizeThreadTopicKey(r.title) === topicKey)),
+          )
+        : undefined;
+      const blankMatch = !titleMatch
+        ? activeRows.find((r) => !r.web_chat_id && !r.title.trim() && !r.topic_key)
+        : undefined;
+      const candidate = titleMatch ?? blankMatch;
+      if (candidate) {
+        this.bindWebChatToThreadStmt.run(
+          cleanWebChatId,
+          fallbackTitle,
+          fallbackTitle,
+          topicKey,
+          topicKey,
+          nowIso,
+          candidate.id,
+        );
+        threadRow = this.getThreadByIdStmt.get(candidate.id) as ThreadRow;
+        changed = true;
+      } else {
+        const newId = `thr_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+        this.insertThreadStmt.run(
+          newId,
+          clientKey,
+          fallbackTitle,
+          topicKey || null,
+          cleanWebChatId,
+          "active",
+          nowIso,
+          nowIso,
+        );
+        threadRow = this.getThreadByIdStmt.get(newId) as ThreadRow;
+        changed = true;
+      }
+    } else {
+      const needsClientUpdate = clientKey !== UNASSIGNED_CLIENT_KEY && threadRow.client_id !== clientKey;
+      const needsTitleUpdate = Boolean(fallbackTitle && !threadRow.title.trim());
+      if (needsClientUpdate || needsTitleUpdate) {
+        this.updateMirroredThreadStmt.run(
+          clientKey,
+          UNASSIGNED_CLIENT_KEY,
+          clientKey,
+          fallbackTitle,
+          threadRow.title,
+          topicKey,
+          fallbackTitle,
+          nowIso,
+          threadRow.id,
+        );
+        threadRow = this.getThreadByIdStmt.get(threadRow.id) as ThreadRow;
+        changed = true;
+      }
+    }
+
+    for (const turn of incomingTurns) {
+      const existing = this.getMirrorTurnStmt.get(cleanWebChatId, turn.turnIndex) as
+        | {
+            thread_id: string;
+            user_text: string;
+            thoughts_text: string;
+            assistant_text: string;
+            streaming: number;
+          }
+        | undefined;
+      const nextUser = turn.userText || existing?.user_text || "";
+      const isDifferent =
+        !existing
+        || existing.thread_id !== threadRow.id
+        || existing.user_text !== nextUser
+        || existing.thoughts_text !== turn.thoughtsText
+        || existing.assistant_text !== turn.assistantText
+        || (existing.streaming !== 0) !== turn.streaming;
+      if (isDifferent) {
+        this.upsertMirrorTurnStmt.run(
+          threadRow.id,
+          cleanWebChatId,
+          turn.turnIndex,
+          turn.userText,
+          turn.thoughtsText,
+          turn.assistantText,
+          turn.streaming ? 1 : 0,
+          nowIso,
+          nowIso,
+        );
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      this.touchThreadStmt.run(nowIso, threadRow.id);
+      threadRow = this.getThreadByIdStmt.get(threadRow.id) as ThreadRow;
+    }
+
+    const streamingSet = this.getStreamingMirrorThreadIds();
+    const staleCutoff = new Date(Date.now() - MIRROR_STREAMING_STALE_MS).toISOString();
+    const turnRows = this.listMirrorTurnsByThreadStmt.all(threadRow.id, MAX_MIRROR_TURNS_PER_SYNC) as Array<
+      Record<string, unknown>
+    >;
+    return {
+      thread: this.toThreadSummary(threadRow, runningThreadIds, streamingSet),
+      turns: turnRows.map((r) => this.toMirrorTurn(r, staleCutoff)),
+      changed,
+    };
+  }
+
+  listMirrorTurns(options: { threadId?: string; limit?: number } = {}): MirrorTurn[] {
+    const limit = Math.max(1, Math.min(options.limit ?? 200, 400));
+    const staleCutoff = new Date(Date.now() - MIRROR_STREAMING_STALE_MS).toISOString();
+    const rows = options.threadId
+      ? (this.listMirrorTurnsByThreadStmt.all(options.threadId, limit) as Array<Record<string, unknown>>)
+      : (this.listMirrorTurnsAllStmt.all(limit) as Array<Record<string, unknown>>);
+    return rows.map((r) => this.toMirrorTurn(r, staleCutoff));
   }
 
   /** Start a fresh logical conversation thread for an account, archiving its previous active thread. */
   createNewThread(clientId: string, title = ""): ThreadSummary {
     const clientKey = this.normalizeClientKey(clientId);
     const cleanTitle = title.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+    const topicKey = cleanTitle ? normalizeThreadTopicKey(cleanTitle) : null;
     const nowIso = new Date().toISOString();
     const newId = `thr_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
     this.archiveActiveThreadsStmt.run(clientKey);
-    this.insertThreadStmt.run(newId, clientKey, cleanTitle, "active", nowIso, nowIso);
+    const prefix = `${clientKey}::`;
+    for (const key of [...this.sessionThreadMap.keys()]) {
+      if (key.startsWith(prefix)) this.sessionThreadMap.delete(key);
+    }
+    this.insertThreadStmt.run(newId, clientKey, cleanTitle, topicKey, null, "active", nowIso, nowIso);
     return {
       id: newId,
       clientId: clientKey === UNASSIGNED_CLIENT_KEY ? "" : clientKey,
@@ -796,12 +1248,12 @@ export class ActivityStore {
     const id = threadId.trim();
     if (!id) return null;
     const existing = this.getThreadByIdStmt.get(id) as
-      | { id: string; client_id: string; title: string; status: string; created_at: string; updated_at: string }
+      | { id: string; client_id: string; title: string; web_chat_id?: string | null; status: string; created_at: string; updated_at: string }
       | undefined;
     if (!existing) return null;
     const cleanTitle = title.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
     this.renameThreadStmt.run(cleanTitle, id);
-    return this.toThreadSummary({ ...existing, title: cleanTitle }, runningThreadIds);
+    return this.toThreadSummary({ ...existing, title: cleanTitle }, runningThreadIds, this.getStreamingMirrorThreadIds());
   }
 
   listThreads(runningThreadIds?: ReadonlySet<string>): ThreadSummary[] {
@@ -809,11 +1261,13 @@ export class ActivityStore {
       id: string;
       client_id: string;
       title: string;
+      web_chat_id?: string | null;
       status: string;
       created_at: string;
       updated_at: string;
     }>;
-    return rows.map((row) => this.toThreadSummary(row, runningThreadIds));
+    const streamingIds = this.getStreamingMirrorThreadIds();
+    return rows.map((row) => this.toThreadSummary(row, runningThreadIds, streamingIds));
   }
 
   recordCall(entry: {
@@ -828,6 +1282,7 @@ export class ActivityStore {
     callId?: string;
     parentCallId?: string;
     threadId?: string;
+    chatTitle?: string;
     userPrompt?: string;
     intent?: string;
   }): ActivityItem {
@@ -841,8 +1296,11 @@ export class ActivityStore {
     const parentCallId = entry.parentCallId?.trim() || null;
     const intent = (entry.intent ?? "").trim() || extractIntent(entry.args) || null;
     const userPrompt = (entry.userPrompt ?? "").trim() || extractUserPrompt(entry.args) || null;
+    const chatTitle = (entry.chatTitle ?? "").trim() || extractChatTitle(entry.args) || undefined;
     const threadId = this.resolveOrCreateThread(clientId ?? undefined, {
       ...(entry.threadId?.trim() ? { explicitThreadId: entry.threadId.trim() } : {}),
+      ...(chatTitle ? { chatTitle } : {}),
+      mcpSessionId: sessionId,
       ...(userPrompt ? { defaultTitle: userPrompt } : {}),
       at: createdAt,
     });

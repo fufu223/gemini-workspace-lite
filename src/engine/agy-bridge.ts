@@ -148,7 +148,7 @@ export function buildServerInstructions(
     `If run_command exceeds ${holdSeconds} seconds and returns a background task id, call manage_task with Action "status" and that TaskId: the server holds each status check up to ${holdSeconds} seconds until the task finishes. Repeat until completion when your task depends on the output.`,
     "Completion notices for background tasks in your session are also appended to subsequent tool results.",
     "Batch tools (always pass an absolute `cwd`): `batch_search` packs up to 20 text/regex/glob/fuzzy/read-only git queries into one call; `quick_outline` / `read_slices` map symbol line ranges in large files before ranged read_file; `apply_edits` applies atomic multi-hunk edits across files with an optional verify command; `run_checks` runs several independent commands (typecheck, lint, tests) concurrently with compact output.",
-    "When calling key read/edit/search tools (including `execute`), you may pass a short `intent` (<=30 chars, e.g. \"locate lease manager\") explaining why; on the first tool call of each new user message, pass `user_prompt` (the user's brief original request, <=120 chars) so the local console groups your actions cleanly by user prompt.",
+    "For local console grouping: choose one short stable `chat_title` (6-18 chars) for this conversation and reuse the exact same `chat_title` whenever calling tools in this chat so parallel chats group separately; on the first tool call of each new user message, also pass `user_prompt` (the user's brief original request, <=120 chars). You may also pass a short `intent` (<=30 chars, e.g. \"locate lease manager\") on key read/edit/search/execute calls.",
   );
 
   if (options.codeModeEnabled) {

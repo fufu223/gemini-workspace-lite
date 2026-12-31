@@ -60,6 +60,10 @@ export const AGY_BUILTIN_DECLARATIONS: readonly AgyFunctionDeclaration[] = [
           type: "STRING",
           description: "Optional: on the first tool call of a new user turn, copy the user's brief original request (<=120 chars) so the console splits turns by prompt.",
         },
+        chat_title: {
+          type: "STRING",
+          description: "Optional short stable topic title (6-18 chars) for this chat; reuse the exact same title across turns in this chat so parallel chats group separately in the console.",
+        },
       },
       required: ["Path"],
     },
@@ -103,6 +107,10 @@ export const AGY_BUILTIN_DECLARATIONS: readonly AgyFunctionDeclaration[] = [
         user_prompt: {
           type: "STRING",
           description: "Optional: on the first tool call of a new user turn, copy the user's brief original request (<=120 chars) so the console splits turns by prompt.",
+        },
+        chat_title: {
+          type: "STRING",
+          description: "Optional short stable topic title (6-18 chars) for this chat; reuse the exact same title across turns in this chat so parallel chats group separately in the console.",
         },
       },
       required: ["Path", "Content"],
@@ -166,6 +174,10 @@ export const AGY_BUILTIN_DECLARATIONS: readonly AgyFunctionDeclaration[] = [
           type: "STRING",
           description: "Optional: on the first tool call of a new user turn, copy the user's brief original request (<=120 chars) so the console splits turns by prompt.",
         },
+        chat_title: {
+          type: "STRING",
+          description: "Optional short stable topic title (6-18 chars) for this chat; reuse the exact same title across turns in this chat so parallel chats group separately in the console.",
+        },
       },
       required: ["Path"],
     },
@@ -204,6 +216,10 @@ export const AGY_BUILTIN_DECLARATIONS: readonly AgyFunctionDeclaration[] = [
         user_prompt: {
           type: "STRING",
           description: "Optional: on the first tool call of a new user turn, copy the user's brief original request (<=120 chars) so the console splits turns by prompt.",
+        },
+        chat_title: {
+          type: "STRING",
+          description: "Optional short stable topic title (6-18 chars) for this chat; reuse the exact same title across turns in this chat so parallel chats group separately in the console.",
         },
       },
       required: ["CommandLine", "toolSummary", "WaitMsBeforeAsync"],

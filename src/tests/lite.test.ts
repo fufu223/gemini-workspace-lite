@@ -19,6 +19,7 @@ import {
   summarizeActionDetail,
   summarizeActivityText,
 } from "../engine/activity-store.js";
+import { buildAccountSummaries } from "../state/account-summary.js";
 import { classifyCommand } from "../state/command-intent.js";
 import { planToolLease } from "../state/tool-lease.js";
 import { WriteLeaseManager } from "../state/write-lease.js";
@@ -824,6 +825,20 @@ describe("Gemini Workspace Lite stopped workspace snapshots", () => {
           1_780_000_001,
         );
         handle.sqlite.prepare(
+          "insert into oauth_refresh_tokens (token_hash, client_id, scopes_json, expires_at, resource) values (?, ?, ?, ?, ?)",
+        ).run(
+          "hash-auto-cli",
+          "gemini-workspace-a3f2c1d4-1111-4222-8333-444455556666",
+          JSON.stringify(["gemini-workspace"]),
+          Math.floor(Date.now() / 1000) + 86_400,
+          "https://stopped.example.com/mcp",
+        );
+        handle.sqlite.prepare("insert into oauth_clients (client_id, client_json, issued_at) values (?, ?, ?)").run(
+          "gemini-workspace-deadbeef-0000-4000-8000-000000000000",
+          JSON.stringify({ client_id: "gemini-workspace-deadbeef-0000-4000-8000-000000000000", client_name: "Abandoned Shell" }),
+          1_780_000_002,
+        );
+        handle.sqlite.prepare(
           `insert into mcp_activity_calls
             (created_at, mcp_session_id, client_id, tool, args_json, output_preview, duration_ms, is_error, call_id, parent_call_id, intent, meta_json)
            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -872,10 +887,15 @@ describe("Gemini Workspace Lite stopped workspace snapshots", () => {
       assert.equal(offlineManual!.sessions.length, 1);
       assert.deepEqual(offlineManual!.heldLeases, []);
       const offlineAuto = snap.accountSummaries.find((a) => a.clientId === "gemini-workspace-a3f2c1d4-1111-4222-8333-444455556666");
-      assert.ok(offlineAuto, "Registered client without alias must also appear offline");
+      assert.ok(offlineAuto, "Authorized client without alias must also appear offline");
       assert.equal(offlineAuto!.label, "#a3f2c1");
       assert.equal(offlineAuto!.labelSource, "auto");
       assert.equal(offlineAuto!.status, "offline");
+      assert.equal(
+        snap.accountSummaries.find((a) => a.clientId === "gemini-workspace-deadbeef-0000-4000-8000-000000000000"),
+        undefined,
+        "Unauthorized zero-call DCR shell client must be filtered out of accountSummaries",
+      );
       assert.equal(snap.activities[0]?.callId, "historical-call-1");
       assert.equal(snap.activities[0]?.meta.kind, "read");
     } finally {
@@ -1613,6 +1633,273 @@ describe("Gemini Workspace Lite P0/P1/P2 leases, accounts and traces", () => {
     const latest = actsAfter.activities[0]!;
     assert.equal(latest.threadId, newThreadId, "New call must bind to newly opened active thread");
     assert.equal(latest.userPrompt, "开始第二阶段重构");
+  });
+
+  it("hides incomplete DCR shell registrations and superseded zero-call user-bound retries from accountSummaries", async () => {
+    // 1. Register a DCR client without ever completing /authorize + /token -> must stay hidden
+    const shellReg = await httpReq(mcpPort, {
+      method: "POST",
+      path: "/register",
+      host,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        client_name: "Abandoned DCR",
+        redirect_uris: ["https://gemini.google.com/oauth/callback"],
+        grant_types: ["authorization_code", "refresh_token"],
+        response_types: ["code"],
+        token_endpoint_auth_method: "none",
+      }),
+    });
+    assert.equal(shellReg.status, 201, shellReg.body);
+    const shellClientId = (JSON.parse(shellReg.body) as { client_id: string }).client_id;
+    const snapAfterShell = await getSnap();
+    assert.equal(
+      snapAfterShell.accountSummaries.find((a) => a.clientId === shellClientId),
+      undefined,
+      "DCR client without token or activity must not pollute accountSummaries",
+    );
+
+    // 2. Unit: superseded zero-call client sharing the same user_bound redirect URI is hidden
+    const boundUri = "https://oauth-redirect-sandbox.googleusercontent.com/r/user_bound_custom-mcp-abc123";
+    const built = buildAccountSummaries({
+      registered: [
+        { clientId: "gemini-workspace-old-111111", clientName: "Google", redirectUris: [boundUri], issuedAt: "2026-12-25T09:00:00.000Z", hasValidToken: true },
+        { clientId: "gemini-workspace-new-222222", clientName: "Google", redirectUris: [boundUri], issuedAt: "2026-12-25T13:00:00.000Z", hasValidToken: true },
+        { clientId: "gemini-workspace-unauth-333333", clientName: "Google", redirectUris: [boundUri], issuedAt: "2026-12-25T14:00:00.000Z", hasValidToken: false },
+      ],
+      activityStats: [
+        { clientId: "gemini-workspace-new-222222", calls: 5, errors: 0, lastAt: "2026-12-30T10:00:00.000Z", lastTool: "read_file", lastText: "a.ts" },
+      ],
+      sessions: [],
+      leases: [],
+      openSessionIds: [],
+      clientAliases: {},
+      now: Date.now(),
+    });
+    assert.deepEqual(
+      built.map((a) => a.clientId),
+      ["gemini-workspace-new-222222"],
+      "Only the active/newer authorized client for a user_bound redirect URI should remain visible",
+    );
+  });
+
+  it("auto-splits parallel web chats by chat_title, preserves routing across manual rename, and inherits session thread when chat_title is omitted", async () => {
+    await releaseAll();
+    const initP1 = await mcpRpc(mcpPort, host, accountA.accessToken, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "pool-1", version: "1" } },
+    });
+    const initP2 = await mcpRpc(mcpPort, host, accountA.accessToken, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "pool-2", version: "1" } },
+    });
+    const p1 = initP1.sessionId!;
+    const p2 = initP2.sessionId!;
+    assert.ok(p1 && p2 && p1 !== p2);
+
+    // Parallel Chat 1 ("Yukino 商业化优化") and Chat 2 ("Lite 控制台分卡") under the SAME accountA
+    const c1a = await callTool(accountA, p1, "read_file", {
+      Path: join(wsDir, "seed.txt"),
+      chat_title: "Yukino 商业化优化",
+      user_prompt: "先分析 Yukino 布局",
+    });
+    assert.equal(c1a.isError, false, c1a.text);
+
+    const c2a = await callTool(accountA, p2, "read_file", {
+      Path: join(wsDir, "notes.txt"),
+      chat_title: "Lite 控制台分卡",
+      user_prompt: "拆分多对话卡片",
+    });
+    assert.equal(c2a.isError, false, c2a.text);
+
+    // Chat 1 switches to pool session p2 with the exact same chat_title (case/whitespace normalized)
+    const c1b = await callTool(accountA, p2, "read_file", {
+      Path: join(wsDir, "seed.txt"),
+      chat_title: "  yukino 商业化优化 ",
+    });
+    assert.equal(c1b.isError, false, c1b.text);
+
+    let snap = await getSnap();
+    const thrYukino = snap.threads.find((t) => t.clientId === accountA.clientId && t.status === "active" && t.title === "Yukino 商业化优化");
+    const thrLite = snap.threads.find((t) => t.clientId === accountA.clientId && t.status === "active" && t.title === "Lite 控制台分卡");
+    assert.ok(thrYukino && thrLite, `Both parallel chat_title threads must stay active concurrently: ${JSON.stringify(snap.threads)}`);
+    assert.notEqual(thrYukino!.id, thrLite!.id);
+
+    // Follow-up on p2 WITHOUT chat_title must inherit p2's last thread (thrYukino)
+    const c1Follow = await callTool(accountA, p2, "read_file", {
+      Path: join(wsDir, "seed.txt"),
+    });
+    assert.equal(c1Follow.isError, false, c1Follow.text);
+    const acts1 = (JSON.parse((await httpReq(consolePort, { path: `/api/workspaces/${wsId}/activities?limit=10` })).body) as { activities: ActivityItem[] }).activities;
+    assert.equal(acts1[0]!.threadId, thrYukino!.id, "Follow-up call omitting chat_title should inherit session's last active thread");
+
+    // Rename thrYukino in UI; subsequent call with original chat_title must still route to thrYukino via topic_key
+    const ren = await httpReq(consolePort, {
+      method: "POST",
+      path: `/api/workspaces/${wsId}/threads/${encodeURIComponent(thrYukino!.id)}/rename`,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "Yukino 首页重构" }),
+    });
+    assert.equal(ren.status, 200, ren.body);
+    const c1AfterRename = await callTool(accountA, p1, "read_file", {
+      Path: join(wsDir, "seed.txt"),
+      chat_title: "Yukino 商业化优化",
+    });
+    assert.equal(c1AfterRename.isError, false, c1AfterRename.text);
+    const acts2 = (JSON.parse((await httpReq(consolePort, { path: `/api/workspaces/${wsId}/activities?limit=10` })).body) as { activities: ActivityItem[] }).activities;
+    assert.equal(acts2[0]!.threadId, thrYukino!.id, "Original chat_title must keep routing to renamed thread via topic_key");
+
+    // Manual +新对话 (empty title) is claimed by the next unseen chat_title instead of duplicating cards, and redacts secrets
+    const blankRes = await httpReq(consolePort, {
+      method: "POST",
+      path: `/api/workspaces/${wsId}/threads/new`,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ clientId: accountA.clientId }),
+    });
+    assert.equal(blankRes.status, 200, blankRes.body);
+    const blankThreadId = (JSON.parse(blankRes.body) as { thread: { id: string } }).thread.id;
+
+    const c3 = await callTool(accountA, p1, "read_file", {
+      Path: join(wsDir, "seed.txt"),
+      chat_title: "新功能联调 Bearer secret-chat-title-tok-999",
+    });
+    assert.equal(c3.isError, false, c3.text);
+    snap = await getSnap();
+    const claimed = snap.threads.find((t) => t.id === blankThreadId);
+    assert.ok(claimed, "Blank thread created via +新对话 should be claimed by first unseen chat_title");
+    assert.ok(claimed!.title.includes("新功能联调"));
+    assert.ok(!claimed!.title.includes("secret-chat-title-tok-999"), "chat_title must redact secrets");
+    assert.ok(claimed!.title.includes("[REDACTED]"));
+  });
+
+  it("syncs passive browser mirror turns with secret redaction, pairs live MCP tool calls with streaming mirror threads, broadcasts mirror SSE, and serves stopped mirrorTurns", async () => {
+    await releaseAll();
+    const tokenRes = await httpReq(consolePort, { path: "/api/mirror/token" });
+    assert.equal(tokenRes.status, 200, tokenRes.body);
+    const { mirrorToken } = JSON.parse(tokenRes.body) as { mirrorToken: string; consoleUrl: string };
+    assert.ok(mirrorToken.length >= 24, "mirrorToken must be generated");
+
+    // Ping succeeds with valid mirror token and lists workspace & accounts
+    const pingRes = await httpReq(consolePort, {
+      path: "/api/mirror/ping",
+      headers: {
+        origin: "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
+        "x-lite-mirror-token": mirrorToken,
+      },
+    });
+    assert.equal(pingRes.status, 200, pingRes.body);
+    const pingData = JSON.parse(pingRes.body) as { ok: boolean; workspaces: Array<{ id: string; accounts: Array<{ clientId: string }> }> };
+    assert.equal(pingData.ok, true);
+    assert.ok(pingData.workspaces.some((w) => w.id === wsId));
+
+    // Sync a streaming mirrored web chat with embedded secret to verify redaction + SSE + live MCP auto-pairing
+    const webChatId = "webchat_codex_98765";
+    const beforeMirrorEvents = sseEvents.filter((e) => e.type === "mirror" && e.workspaceId === wsId).length;
+    const sync1 = await httpReq(consolePort, {
+      method: "POST",
+      path: "/api/mirror/sync",
+      headers: {
+        origin: "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
+        "content-type": "application/json",
+        "x-lite-mirror-token": mirrorToken,
+      },
+      body: JSON.stringify({
+        workspaceId: wsId,
+        clientId: accountA.clientId,
+        webChatId,
+        title: "Codex 混合流联调 Bearer secret-title-tok-111",
+        turns: [
+          {
+            turnIndex: 0,
+            userText: "检查 seed.txt 并给出结论 ownerToken=secret-user-tok-222",
+            thoughtsText: "先读取 seed.txt，再整理 Markdown 总结 Bearer secret-thought-tok-333",
+            assistantText: "",
+            streaming: true,
+          },
+        ],
+      }),
+    });
+    assert.equal(sync1.status, 200, sync1.body);
+    const sync1Data = JSON.parse(sync1.body) as { ok: boolean; threadId: string; changed: boolean; turnCount: number };
+    assert.equal(sync1Data.ok, true);
+    assert.equal(sync1Data.changed, true);
+    assert.equal(sync1Data.turnCount, 1);
+
+    // Subsequent MCP tool call WITHOUT chat_title must automatically pair with this streaming mirrored thread
+    const toolRes = await callTool(accountA, sidA, "read_file", {
+      Path: join(wsDir, "seed.txt"),
+      StartLine: 1,
+      EndLine: 2,
+    });
+    assert.equal(toolRes.isError, false, toolRes.text);
+
+    // Complete the mirrored turn with final Markdown reply
+    const sync2 = await httpReq(consolePort, {
+      method: "POST",
+      path: "/api/mirror/sync",
+      headers: {
+        origin: "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
+        "content-type": "application/json",
+        "x-lite-mirror-token": mirrorToken,
+      },
+      body: JSON.stringify({
+        workspaceId: wsId,
+        clientId: accountA.clientId,
+        webChatId,
+        title: "Codex 混合流联调",
+        turns: [
+          {
+            turnIndex: 0,
+            userText: "检查 seed.txt 并给出结论",
+            thoughtsText: "已读取 seed.txt，确认包含 alpha/beta/gamma。",
+            assistantText: "## 检查结论\n\n- 文件内容正常\n- 凭据测试 Bearer secret-reply-tok-444\n\n```ts\nconst ok = true;\n```",
+            streaming: false,
+          },
+        ],
+      }),
+    });
+    assert.equal(sync2.status, 200, sync2.body);
+    const sync2Data = JSON.parse(sync2.body) as { ok: boolean; threadId: string };
+    assert.equal(sync2Data.threadId, sync1Data.threadId, "Same webChatId must reuse the exact same thread");
+
+    // Verify SSE mirror event broadcast
+    const afterMirrorEvents = sseEvents.filter((e) => e.type === "mirror" && e.workspaceId === wsId);
+    assert.ok(afterMirrorEvents.length >= beforeMirrorEvents + 2, "Mirror sync changes must broadcast SSE mirror events");
+
+    // Verify /activities returns both paired activity and redacted mirrorTurns
+    const actsRes = await httpReq(consolePort, { path: `/api/workspaces/${wsId}/activities?limit=50` });
+    assert.equal(actsRes.status, 200, actsRes.body);
+    const parsedActs = JSON.parse(actsRes.body) as {
+      activities: ActivityItem[];
+      mirrorTurns: Array<{
+        threadId: string;
+        webChatId: string;
+        turnIndex: number;
+        userText: string;
+        thoughtsText: string;
+        assistantText: string;
+        streaming: boolean;
+      }>;
+    };
+    const pairedAct = parsedActs.activities[0]!;
+    assert.equal(pairedAct.threadId, sync1Data.threadId, "MCP tool call during streaming mirror must auto-pair to mirror thread");
+    const mTurn = parsedActs.mirrorTurns.find((t) => t.webChatId === webChatId && t.turnIndex === 0);
+    assert.ok(mTurn, "mirrorTurns must include the synced turn");
+    assert.equal(mTurn!.threadId, sync1Data.threadId);
+    assert.equal(mTurn!.streaming, false);
+    assert.ok(mTurn!.assistantText.includes("## 检查结论"));
+    const serializedAll = JSON.stringify(parsedActs);
+    for (const secret of ["secret-title-tok-111", "secret-user-tok-222", "secret-thought-tok-333", "secret-reply-tok-444", mirrorToken]) {
+      assert.ok(!serializedAll.includes(secret), `Secret ${secret} must never leak in activities/mirrorTurns`);
+    }
+
+    // Verify stopped workspace snapshot & activities still expose webChatId and mirrorTurns
+    const stoppedMirror = WorkspaceRuntime.readStoppedMirrorTurns(join(dataDir, "workspaces", wsId), 50);
+    assert.ok(stoppedMirror.some((t) => t.webChatId === webChatId && t.threadId === sync1Data.threadId));
   });
 });
 

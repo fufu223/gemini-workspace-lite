@@ -477,6 +477,39 @@ export class ConfigStore {
     return token;
   }
 
+  /**
+   * Reads `<dataDir>/mirror-token.json` and returns the dedicated local browser mirror token.
+   * Auto-generates and persists atomically (mode 0600) if missing or invalid.
+   * Never logged or exposed in `/api/state` or `/api/diagnostics`.
+   */
+  getMirrorToken(): string {
+    const tokenPath = join(this.dataDir, "mirror-token.json");
+    if (existsSync(tokenPath)) {
+      try {
+        const parsed = JSON.parse(readFileSync(tokenPath, "utf8")) as Record<string, unknown>;
+        const candidate = typeof parsed.mirrorToken === "string" ? parsed.mirrorToken.trim() : "";
+        if (candidate.length >= 24) {
+          return candidate;
+        }
+      } catch {
+        // Fall through to regenerate.
+      }
+    }
+    return this.rotateMirrorToken();
+  }
+
+  rotateMirrorToken(): string {
+    mkdirSync(this.dataDir, { recursive: true });
+    const tokenPath = join(this.dataDir, "mirror-token.json");
+    const token = randomBytes(32).toString("base64url");
+    atomicWriteFile(
+      tokenPath,
+      `${JSON.stringify({ mirrorToken: token, updatedAt: new Date().toISOString() }, null, 2)}\n`,
+      0o600,
+    );
+    return token;
+  }
+
   addWorkspace(input: AddWorkspaceInput): WorkspaceConfig {
     const name = typeof input.name === "string" ? input.name.trim() : "";
     if (!name) {

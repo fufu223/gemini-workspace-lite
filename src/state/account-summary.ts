@@ -14,6 +14,7 @@ export const ACCOUNT_RECENT_WINDOW_MS = 45_000;
 export interface RegisteredClientInfo {
   clientId: string;
   clientName?: string;
+  redirectUris?: string[];
   issuedAt: string;
   hasValidToken?: boolean;
 }
@@ -149,12 +150,50 @@ export function buildAccountSummaries(input: AccountSummaryBuildInput): AccountS
     leasesBy.set(lease.holderClientId, list);
   }
 
+  const knownSet = new Set<string>();
+  for (const id of input.knownClientIds ?? []) if (id) knownSet.add(id);
+
   const ids = new Set<string>();
   for (const id of registeredBy.keys()) ids.add(id);
   for (const id of statsBy.keys()) ids.add(id);
   for (const id of sessionsBy.keys()) ids.add(id);
   for (const id of leasesBy.keys()) ids.add(id);
-  for (const id of input.knownClientIds ?? []) if (id) ids.add(id);
+  for (const id of knownSet) ids.add(id);
+
+  const hasUsageFor = (clientId: string): boolean => {
+    const stat = statsBy.get(clientId);
+    const sess = sessionsBy.get(clientId);
+    const leases = leasesBy.get(clientId);
+    return Boolean(
+      (stat && stat.calls > 0)
+      || (sess && sess.length > 0)
+      || (leases && leases.length > 0)
+      || knownSet.has(clientId),
+    );
+  };
+
+  // Track the winning client per user-bound redirect URI (e.g. Google's `/r/user_bound_...`)
+  // so older zero-call re-registration retries for the same user-bound connector stay hidden.
+  const boundRedirectWinner = new Map<string, { clientId: string; issuedMs: number; hasUsage: boolean }>();
+  const extractUserBoundUris = (uris?: readonly string[]): string[] =>
+    (uris ?? [])
+      .map((u) => u.trim())
+      .filter((u) => /\/user_bound_/i.test(u));
+
+  for (const reg of registeredBy.values()) {
+    const used = hasUsageFor(reg.clientId);
+    if (!used && reg.hasValidToken === false) continue;
+    const issuedMs = timeMs(reg.issuedAt);
+    for (const uri of extractUserBoundUris(reg.redirectUris)) {
+      const prev = boundRedirectWinner.get(uri);
+      const better = !prev
+        || (used && !prev.hasUsage)
+        || (used === prev.hasUsage && issuedMs > prev.issuedMs);
+      if (better) {
+        boundRedirectWinner.set(uri, { clientId: reg.clientId, issuedMs, hasUsage: used });
+      }
+    }
+  }
 
   const accounts: AccountSummary[] = [];
   for (const clientId of ids) {
@@ -163,6 +202,19 @@ export function buildAccountSummaries(input: AccountSummaryBuildInput): AccountS
     const sessions = [...(sessionsBy.get(clientId) ?? [])].sort(
       (a, b) => SESSION_RANK[a.status] - SESSION_RANK[b.status] || timeMs(b.lastAt) - timeMs(a.lastAt),
     );
+    const manualAlias = (clientAliases[clientId] ?? "").trim();
+    const hasUsage = hasUsageFor(clientId);
+
+    // Filter out incomplete/abandoned OAuth DCR shell clients (no valid token, no activity, no alias).
+    if (!hasUsage && !manualAlias && registered) {
+      if (registered.hasValidToken === false) continue;
+      const myIssuedMs = timeMs(registered.issuedAt);
+      const superseded = extractUserBoundUris(registered.redirectUris).some((uri) => {
+        const winner = boundRedirectWinner.get(uri);
+        return Boolean(winner && winner.clientId !== clientId && (winner.hasUsage || winner.issuedMs > myIssuedMs));
+      });
+      if (superseded) continue;
+    }
 
     const running = !stopped && sessions.some(
       (s) => s.status === "running" || s.inFlight > 0 || s.currentTools.length > 0,
@@ -212,7 +264,6 @@ export function buildAccountSummaries(input: AccountSummaryBuildInput): AccountS
       ? { lastTool: stat?.lastTool || sessions.find((s) => s.lastTool)?.lastTool || "", lastText: stat?.lastText || sessions.find((s) => s.lastText)?.lastText || "" }
       : pickLatestTool(sessions, stat, runningTools);
 
-    const manualAlias = (clientAliases[clientId] ?? "").trim();
     const heldLeases: AccountHeldLease[] = stopped
       ? []
       : (leasesBy.get(clientId) ?? []).map((lease) => ({

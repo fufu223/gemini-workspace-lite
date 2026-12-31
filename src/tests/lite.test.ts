@@ -1938,6 +1938,82 @@ describe("Gemini Workspace Lite P0/P1/P2 leases, accounts and traces", () => {
     assert.equal(claimedMirrorThr?.clientId, accountB.clientId, "Unassigned streaming mirror thread must be claimed by MCP account");
     const afterClaimActs = (JSON.parse((await httpReq(consolePort, { path: `/api/workspaces/${wsId}/activities?limit=10` })).body) as { activities: ActivityItem[] }).activities;
     assert.equal(afterClaimActs[0]!.threadId, unassignedData.threadId, "MCP tool call must land inside the claimed mirror thread");
+
+    // Placeholder title (first turn text when Gemini hasn't generated a sidebar title yet) is upgraded once the real title arrives,
+    // while a manually renamed title must stay preserved.
+    const placeholderChatId = "webchat_title_upgrade_01";
+    const firstSync = await httpReq(consolePort, {
+      method: "POST",
+      path: "/api/mirror/sync",
+      headers: {
+        origin: "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
+        "content-type": "application/json",
+        "x-lite-mirror-token": mirrorToken,
+      },
+      body: JSON.stringify({
+        workspaceId: wsId,
+        clientId: accountA.clientId,
+        webChatId: placeholderChatId,
+        title: "",
+        turns: [{ turnIndex: 0, userText: "帮我检查顶栏布局和活动筛选栏", streaming: true }],
+      }),
+    });
+    assert.equal(firstSync.status, 200, firstSync.body);
+    const firstSyncData = JSON.parse(firstSync.body) as { threadId: string };
+    assert.equal((await getSnap()).threads.find((t) => t.id === firstSyncData.threadId)?.title, "帮我检查顶栏布局和活动筛选栏");
+
+    const titledSync = await httpReq(consolePort, {
+      method: "POST",
+      path: "/api/mirror/sync",
+      headers: {
+        origin: "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
+        "content-type": "application/json",
+        "x-lite-mirror-token": mirrorToken,
+      },
+      body: JSON.stringify({
+        workspaceId: wsId,
+        clientId: accountA.clientId,
+        webChatId: placeholderChatId,
+        title: "优化顶栏与活动筛选栏",
+        turns: [{ turnIndex: 0, userText: "帮我检查顶栏布局和活动筛选栏", assistantText: "好的", streaming: false }],
+      }),
+    });
+    assert.equal(titledSync.status, 200, titledSync.body);
+    assert.equal(
+      (await getSnap()).threads.find((t) => t.id === firstSyncData.threadId)?.title,
+      "优化顶栏与活动筛选栏",
+      "Real Gemini sidebar title must replace temporary first-turn placeholder title",
+    );
+
+    const manualRename = await httpReq(consolePort, {
+      method: "POST",
+      path: `/api/workspaces/${wsId}/threads/${encodeURIComponent(firstSyncData.threadId)}/rename`,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "我手动改的标题" }),
+    });
+    assert.equal(manualRename.status, 200, manualRename.body);
+    const syncAfterRename = await httpReq(consolePort, {
+      method: "POST",
+      path: "/api/mirror/sync",
+      headers: {
+        origin: "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
+        "content-type": "application/json",
+        "x-lite-mirror-token": mirrorToken,
+      },
+      body: JSON.stringify({
+        workspaceId: wsId,
+        clientId: accountA.clientId,
+        webChatId: placeholderChatId,
+        title: "Gemini 新标题不应覆盖手动重命名",
+        turns: [{ turnIndex: 0, userText: "帮我检查顶栏布局和活动筛选栏", assistantText: "已更新", streaming: false }],
+      }),
+    });
+    assert.equal(syncAfterRename.status, 200, syncAfterRename.body);
+    assert.equal(
+      (await getSnap()).threads.find((t) => t.id === firstSyncData.threadId)?.title,
+      "我手动改的标题",
+      "Manual thread rename must not be overwritten by later mirror syncs",
+    );
   });
 });
 

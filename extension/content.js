@@ -28,6 +28,10 @@
     ".response-footer",
     ".action-buttons",
     "[aria-hidden='true']",
+    ".cdk-visually-hidden",
+    ".sr-only",
+    ".visually-hidden",
+    "[hidden]",
   ].join(",");
 
   function parseWebChatId(pathname) {
@@ -73,7 +77,11 @@
   function isHiddenOrChrome(el) {
     if (!el || el.nodeType !== Node.ELEMENT_NODE) return false;
     if (IGNORED_TAGS.has(el.tagName)) return true;
-    if (el.getAttribute("aria-hidden") === "true") return true;
+    if (el.hidden || el.getAttribute("aria-hidden") === "true") return true;
+    const cls = el.classList;
+    if (cls && (cls.contains("cdk-visually-hidden") || cls.contains("sr-only") || cls.contains("visually-hidden"))) {
+      return true;
+    }
     const role = el.getAttribute("role");
     if (role === "button" || role === "toolbar" || role === "menu") return true;
     return false;
@@ -223,6 +231,10 @@
     const clone = el.cloneNode(true);
     try {
       clone.querySelectorAll(UI_CHROME_SELECTORS).forEach((n) => n.remove());
+      clone.querySelectorAll("[style]").forEach((n) => {
+        const st = String(n.getAttribute("style") || "").replace(/\s+/g, "").toLowerCase();
+        if (st.includes("display:none") || st.includes("visibility:hidden")) n.remove();
+      });
     } catch {}
     return String(clone.textContent || "")
       .replace(/\u00a0/g, " ")
@@ -234,10 +246,27 @@
 
   function extractUserText(queryEl) {
     if (!queryEl) return "";
-    const inner =
-      queryEl.querySelector(".query-text, .user-query-bubble-with-background, [data-test-id='user-query-text'], p")
-      || queryEl;
-    return extractPlainText(inner);
+    // 1. Prefer explicit query-text lines so outer wrappers & visually-hidden screen-reader copies are excluded
+    const lines = Array.from(queryEl.querySelectorAll(".query-text-line"));
+    const topLines = lines.filter((el) => !lines.some((other) => other !== el && other.contains(el)));
+    if (topLines.length) {
+      const joined = topLines.map((el) => extractPlainText(el)).filter(Boolean).join("\n").trim();
+      if (joined) return joined;
+    }
+    // 2. Fallback strictly in priority order (most specific inner container first)
+    const orderedSelectors = [
+      ".query-text",
+      "[data-test-id='user-query-text']",
+      ".user-query-bubble-with-background",
+    ];
+    for (const sel of orderedSelectors) {
+      const node = queryEl.querySelector(sel);
+      if (node) {
+        const text = extractPlainText(node);
+        if (text) return text;
+      }
+    }
+    return extractPlainText(queryEl);
   }
 
   function extractModelParts(respEl) {

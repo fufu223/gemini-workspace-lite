@@ -38,25 +38,23 @@
     --shadow-hero:0 10px 28px rgba(92,72,44,.05);
     --shadow-card:0 4px 16px rgba(92,72,44,.03);
     --shadow-cta:0 6px 16px rgba(31,107,84,.16);
+    --shadow-sm:0 2px 8px rgba(42,34,24,.04);
+    --shadow-float:0 16px 40px rgba(24,36,31,.15),0 2px 6px rgba(24,36,31,.06);
     --ease:cubic-bezier(.2,.8,.2,1);
+    --head-h:52px;
+    --sidebar-w:264px;
+    --accent-soft:rgba(31,107,84,.09);
   }
 
   *{box-sizing:border-box}
-  html{margin:0;min-height:100%;overflow-y:scroll;scrollbar-gutter:stable}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden}
   body{
-    margin:0;
-    min-height:100vh;
     font-family:var(--sans);
     font-size:13px;
     line-height:1.6;
     color:var(--text-primary);
-    background:
-      radial-gradient(1000px 600px at 8% -10%,#ffe6d5 0%,rgba(255,230,213,0) 60%),
-      radial-gradient(900px 580px at 104% 6%,#dcefe5 0%,rgba(220,239,229,0) 56%),
-      var(--bg-canvas);
-    background-attachment:fixed;
+    background:var(--bg-canvas);
     -webkit-font-smoothing:antialiased;
-    overflow-x:clip;
   }
   button,input,select{font:inherit;color:inherit}
   button{border:0;background:none;padding:0;cursor:pointer}
@@ -67,134 +65,372 @@
   }
   code,pre{font-family:var(--mono)}
   svg.ic{
-    width:16px;height:16px;flex:none;display:inline-block;
+    width:15px;height:15px;flex:none;display:inline-block;
     vertical-align:middle;fill:none;stroke:currentColor;
     stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
   }
 
-  .app{
-    min-height:100vh;
-    display:flex;
-    flex-direction:column;
+  /* =========================================================================
+     UNIFIED APP SHELL (v4): Persistent Left Sidebar + Full-Height Right Stage
+     ========================================================================= */
+  .shell,.app{
+    display:flex;width:100vw;height:100vh;overflow:hidden;
+    background:
+      radial-gradient(960px 540px at 8% -8%,rgba(255,226,208,.65) 0%,rgba(255,226,208,0) 60%),
+      radial-gradient(880px 540px at 102% 0%,rgba(216,238,226,.65) 0%,rgba(216,238,226,0) 58%),
+      var(--bg-canvas);
   }
 
-  /* ---------- Top Bar (58px Sticky, Unified 1360px Alignment) ---------- */
-  .topbar{
-    position:sticky;top:0;z-index:40;
-    height:58px;flex:none;
-    display:flex;align-items:center;
-    background:rgba(245,241,234,.9);
-    backdrop-filter:blur(12px);
-    -webkit-backdrop-filter:blur(12px);
+  /* ---------- Left Sidebar (Persistent Across Every View) ---------- */
+  .sidebar{
+    width:var(--sidebar-w);flex:none;height:100%;
+    display:flex;flex-direction:column;min-height:0;
+    background:rgba(241,236,227,.88);
+    border-right:1px solid var(--border-default);
+    transition:width .22s var(--ease);
+    position:relative;z-index:30;
+  }
+  .sidebar.collapsed{width:62px}
+
+  .sb-top{
+    height:var(--head-h);flex:none;padding:0 11px;
+    display:flex;align-items:center;justify-content:space-between;gap:7px;
     border-bottom:1px solid rgba(28,42,37,.06);
   }
-  .topbar-inner{
-    width:100%;max-width:1360px;margin:0 auto;
-    padding:0 28px;
-    display:flex;align-items:center;gap:20px;
-  }
-  .brand{display:flex;align-items:center;gap:9px;flex:none}
+  .sidebar.collapsed .sb-top{justify-content:center;padding:0 8px}
+
+  .brand-ws{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
   .brand-mark{
-    width:34px;height:34px;border-radius:50%;
+    width:28px;height:28px;border-radius:50%;flex:none;
     display:grid;place-items:center;
     background:var(--bg-ink);color:var(--accent-foreground);
-    box-shadow:0 6px 16px rgba(28,42,37,.14);
+    box-shadow:0 4px 10px rgba(23,35,30,.15);
   }
-  .brand b{
-    font-size:17px;font-weight:600;letter-spacing:0;line-height:1;
-    color:var(--text-heading);
+  .ws-picker{position:relative;min-width:0;flex:1}
+  .ws-trigger{
+    width:100%;height:30px;padding:0 8px 0 9px;border-radius:9px;
+    display:flex;align-items:center;gap:6px;
+    background:rgba(255,253,248,.78);border:1px solid var(--border-default);
+    font-size:13px;font-weight:600;color:var(--text-heading);
+    transition:background .16s var(--ease),border-color .16s var(--ease),box-shadow .16s var(--ease);
   }
-  .topnav{display:flex;align-items:center;gap:2px}
-  .topnav button{
-    height:34px;padding:0 13px;border-radius:var(--radius-pill);
+  .ws-trigger:hover,.ws-picker.open .ws-trigger{
+    background:var(--bg-surface);border-color:rgba(31,107,84,.28);
+    box-shadow:0 3px 10px rgba(84,66,42,.06);
+  }
+  .ws-trigger-name{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ws-trigger-chev{display:inline-flex;color:var(--text-muted);transition:transform .16s var(--ease);flex:none}
+  .ws-trigger-chev svg{width:14px;height:14px}
+  .ws-picker.open .ws-trigger-chev{transform:rotate(180deg);color:var(--text-primary)}
+  .ws-dot{width:7px;height:7px;border-radius:50%;flex:none;background:#b4a89a}
+  .ws-dot.running{background:#3c9d7a;box-shadow:0 0 0 3px rgba(60,157,122,.15)}
+  .ws-dot.idle{background:#c28d45;box-shadow:0 0 0 3px rgba(194,141,69,.14)}
+  .ws-dot.stopped{background:#b4a89a}
+  .ws-menu{
+    position:absolute;top:calc(100% + 6px);left:0;z-index:92;
+    width:244px;max-width:calc(100vw - 24px);
+    background:var(--bg-surface);border:1px solid var(--border-strong);
+    border-radius:14px;padding:6px;
+    box-shadow:var(--shadow-float);
+    display:flex;flex-direction:column;gap:4px;
+  }
+  .ws-menu-list{display:flex;flex-direction:column;gap:2px;max-height:280px;overflow-y:auto}
+  .ws-menu-item{
+    width:100%;display:flex;align-items:center;gap:9px;
+    padding:8px 9px;border-radius:10px;text-align:left;
+    color:var(--text-primary);border:1px solid transparent;
+    transition:background .14s var(--ease),border-color .14s var(--ease);
+  }
+  .ws-menu-item:hover{background:var(--bg-subtle)}
+  .ws-menu-item.on{background:rgba(31,107,84,.08);border-color:rgba(31,107,84,.18)}
+  .ws-menu-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+  .ws-menu-main b{font-size:12.5px;font-weight:600;color:var(--text-heading);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ws-menu-main small{font-size:11.5px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ws-menu-check{color:var(--accent-primary);display:inline-flex;flex:none}
+  .ws-menu-check svg{width:14px;height:14px}
+  .ws-menu-foot{border-top:1px solid rgba(28,42,37,.08);padding-top:4px;margin-top:2px}
+  .ws-menu-add{
+    width:100%;display:flex;align-items:center;gap:7px;
+    padding:7px 9px;border-radius:9px;
+    font-size:12.5px;font-weight:500;color:var(--accent-primary);
+    transition:background .14s var(--ease);
+  }
+  .ws-menu-add:hover{background:rgba(31,107,84,.08)}
+  .ws-menu-add svg{width:14px;height:14px}
+
+  .sb-top-actions{display:flex;align-items:center;gap:2px;flex:none}
+  .sb-icon-btn{
+    width:28px;height:28px;border-radius:8px;flex:none;display:grid;place-items:center;
+    color:var(--text-secondary);transition:background .14s var(--ease),color .14s var(--ease);
+  }
+  .sb-icon-btn:hover:not(:disabled),.ws-more.open .sb-icon-btn,.kebab.open{
+    background:rgba(255,253,248,.88);color:var(--text-heading);
+  }
+  .sb-icon-btn:disabled{opacity:.42;cursor:not-allowed}
+
+  .ws-more{position:relative;flex:none}
+  .ws-more-menu{
+    position:fixed;top:0;left:0;z-index:110;width:268px;
+    max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow-y:auto;
+    background:var(--bg-surface);border:1px solid var(--border-strong);border-radius:15px;
+    padding:6px;box-shadow:var(--shadow-float);
+    display:flex;flex-direction:column;gap:4px;
+    opacity:0;transform:translateY(-4px) scale(.98);
+    transition:opacity .14s var(--ease),transform .14s var(--ease);
+    will-change:transform,opacity;
+  }
+  .ws-more-menu.show{opacity:1;transform:translateY(0) scale(1)}
+  .ws-dir-box{
+    padding:8px 10px;border-radius:10px;background:var(--bg-subtle);
+    border:1px solid rgba(28,42,37,.06);display:flex;flex-direction:column;gap:3px;
+  }
+  .ws-dir-label{
+    font-size:11.5px;font-weight:600;color:var(--text-muted);
+    display:flex;align-items:center;justify-content:space-between;gap:6px;
+  }
+  .ws-dir-label-left{display:inline-flex;align-items:center;gap:5px}
+  .ws-dir-label svg{width:13px;height:13px}
+  .ws-dir-path{
+    font-family:var(--mono);font-size:11.5px;color:var(--text-heading);
+    word-break:break-all;line-height:1.45;
+  }
+  .ws-more-sep{height:1px;background:rgba(28,42,37,.07);margin:2px 4px}
+  .ws-more-item{
+    width:100%;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;
+    font-size:12.5px;font-weight:500;color:var(--text-primary);text-align:left;
+    transition:background .14s var(--ease),color .14s var(--ease);
+  }
+  .ws-more-item svg{width:14px;height:14px;flex:none;color:var(--text-muted);transition:color .14s var(--ease)}
+  .ws-more-item:hover:not(:disabled){background:var(--bg-subtle);color:var(--accent-primary)}
+  .ws-more-item:hover:not(:disabled) svg{color:var(--accent-primary)}
+  .ws-more-item.danger:hover:not(:disabled){background:var(--status-error-bg);color:var(--status-error)}
+  .ws-more-item.danger:hover:not(:disabled) svg{color:var(--status-error)}
+  .ws-more-item:disabled{opacity:.42;cursor:not-allowed}
+
+  /* Quick Actions (Search + Account Filter Pills) */
+  .sb-actions{
+    padding:10px 11px 8px;display:flex;flex-direction:column;gap:8px;flex:none;
+  }
+  .search-box{position:relative;display:flex;align-items:center}
+  .search-box svg{position:absolute;left:9px;color:var(--text-muted);pointer-events:none;width:14px;height:14px}
+  .search-box input{
+    width:100%;height:30px;padding:0 9px 0 28px;border-radius:9px;
+    border:1px solid var(--border-default);background:rgba(255,253,248,.76);
+    font-size:12px;color:var(--text-primary);outline:none;
+    transition:background .15s var(--ease),border-color .15s var(--ease),box-shadow .15s var(--ease);
+  }
+  .search-box input:focus{background:var(--bg-surface);border-color:var(--accent-primary);box-shadow:0 0 0 3px rgba(31,107,84,.1)}
+  .acct-pills{display:flex;gap:4px;flex-wrap:wrap}
+  .acct-pill{
+    height:23px;padding:0 8px;border-radius:var(--radius-pill);max-width:116px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-size:11.5px;color:var(--text-secondary);
+    transition:background .14s var(--ease),color .14s var(--ease),box-shadow .14s var(--ease);
+  }
+  .acct-pill:hover{background:rgba(28,42,37,.055);color:var(--text-heading)}
+  .acct-pill.on{background:var(--bg-surface);color:var(--text-heading);font-weight:600;box-shadow:var(--shadow-sm)}
+
+  /* Scrollable Thread List (Sidebar Core) */
+  .sb-threads{
+    flex:1;min-height:0;overflow-y:auto;padding:2px 9px 10px;
+    scrollbar-width:thin;scrollbar-color:rgba(28,42,37,.14) transparent;
+  }
+  .sb-threads::-webkit-scrollbar{width:5px}
+  .sb-threads::-webkit-scrollbar-thumb{background:rgba(28,42,37,.14);border-radius:99px}
+  .sb-sec-label{
+    display:flex;align-items:center;justify-content:space-between;gap:6px;
+    padding:8px 7px 4px;font-size:11.5px;font-weight:600;color:var(--text-muted);
+  }
+  .sb-sec-acct{display:inline-flex;align-items:center;gap:6px;min-width:0}
+  .sb-sec-acct span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sb-sec-right{display:inline-flex;align-items:center;gap:4px;flex:none}
+  .sb-sec-add{
+    width:20px;height:20px;border-radius:6px;display:grid;place-items:center;
+    color:var(--text-muted);transition:background .14s var(--ease),color .14s var(--ease);
+  }
+  .sb-sec-add:hover:not(:disabled){background:rgba(31,107,84,.12);color:var(--accent-primary)}
+  .sb-sec-add:disabled{opacity:.38;cursor:not-allowed}
+  .sb-sec-add svg{width:13px;height:13px}
+  .dot-live{width:7px;height:7px;border-radius:50%;background:#3c9d7a;flex:none}
+  .dot-live.busy{background:var(--accent-coral);box-shadow:0 0 0 3px rgba(240,122,90,.18);animation:blink 1.5s infinite}
+  .dot-live.off{background:#b4a89a}
+
+  .thread-row-wrap{
+    position:relative;display:flex;align-items:center;gap:2px;margin-bottom:2px;border-radius:10px;
+    border:1px solid transparent;transition:background .14s var(--ease),border-color .14s var(--ease),box-shadow .14s var(--ease);
+  }
+  .thread-row-wrap:hover{background:rgba(255,253,248,.68)}
+  .thread-row-wrap.on{
+    background:var(--bg-surface);border-color:rgba(31,107,84,.22);
+    box-shadow:0 3px 10px rgba(64,52,36,.055);
+  }
+  .thread-row{
+    flex:1;min-width:0;text-align:left;padding:7px 8px 7px 9px;border-radius:10px;
+    display:flex;align-items:center;gap:7px;
+  }
+  .thread-row-dot{width:6px;height:6px;border-radius:50%;flex:none;background:#c5bbb0}
+  .thread-row-dot.running{background:var(--accent-coral);box-shadow:0 0 0 2.5px rgba(240,122,90,.18);animation:blink 1.4s infinite}
+  .thread-row-dot.active{background:#3c9d7a}
+  .thread-row-title{
+    flex:1;min-width:0;font-size:12.5px;font-weight:500;color:var(--text-primary);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .thread-row-wrap.on .thread-row-title{font-weight:600;color:var(--text-heading)}
+  .thread-row-time{font-family:var(--mono);font-size:11px;color:var(--text-muted);flex:none}
+  .thread-row-rename{
+    width:24px;height:24px;border-radius:7px;flex:none;margin-right:4px;
+    display:grid;place-items:center;color:var(--text-muted);
+    opacity:0;transition:opacity .14s var(--ease),background .14s var(--ease),color .14s var(--ease);
+  }
+  .thread-row-wrap:hover .thread-row-rename,.thread-row-wrap.on .thread-row-rename,.thread-row-rename:focus-visible{opacity:1}
+  .thread-row-rename:hover{background:var(--bg-subtle);color:var(--accent-primary)}
+  .thread-row-rename svg{width:12px;height:12px}
+  .sb-empty{padding:14px 8px;font-size:12px;color:var(--text-muted);line-height:1.55}
+
+  /* Bottom Fixed Workspace Management Nav */
+  .sb-mgmt{
+    flex:none;padding:8px 9px;
+    border-top:1px solid rgba(28,42,37,.08);
+    display:flex;flex-direction:column;gap:2px;
+  }
+  .sb-mgmt-title{padding:2px 8px 4px;font-size:11px;font-weight:600;color:var(--text-muted);letter-spacing:.02em}
+  .nav-item{
+    width:100%;height:34px;padding:0 10px;border-radius:10px;
+    display:flex;align-items:center;gap:9px;
     font-size:13px;font-weight:500;color:var(--text-secondary);
     border:1px solid transparent;
-    transition:background .18s var(--ease),color .18s var(--ease),box-shadow .18s var(--ease);
+    transition:background .14s var(--ease),color .14s var(--ease),border-color .14s var(--ease),box-shadow .14s var(--ease);
   }
-  .topnav button:hover{color:var(--text-primary);background:rgba(255,253,248,.5)}
-  .topnav button.on{
-    background:rgba(255,253,248,.88);color:var(--text-heading);
-    border-color:var(--border-default);
-    box-shadow:0 4px 12px rgba(84,66,42,.05);
+  .nav-item:hover{background:rgba(255,253,248,.68);color:var(--text-heading)}
+  .nav-item.on{
+    background:var(--bg-surface);color:var(--text-heading);font-weight:600;
+    border-color:rgba(31,107,84,.2);box-shadow:var(--shadow-sm);
   }
-  .top-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
-  .tunnel-pill{
-    height:34px;padding:0 13px;border-radius:var(--radius-pill);
-    background:rgba(255,253,248,.74);border:1px solid var(--border-default);
-    display:inline-flex;align-items:center;gap:7px;
-    font-size:12px;font-weight:500;color:var(--status-success);
-    white-space:nowrap;
-    transition:background .18s var(--ease),transform .16s var(--ease),border-color .18s var(--ease);
+  .nav-item.on svg{color:var(--accent-primary)}
+  .nav-pill{
+    margin-left:auto;font-family:var(--mono);font-size:11px;
+    padding:1px 7px;border-radius:var(--radius-pill);
+    background:rgba(28,42,37,.06);color:var(--text-secondary);white-space:nowrap;
   }
-  .tunnel-pill:hover{background:var(--bg-surface);transform:translateY(-1px);border-color:rgba(31,107,84,.22)}
-  .tunnel-pill i{
-    width:7px;height:7px;border-radius:50%;background:#3c9d7a;
-    box-shadow:0 0 0 3px rgba(60,157,122,.14);
-  }
-  .tunnel-pill.off{color:var(--text-muted)}
-  .tunnel-pill.off i{background:#b4a89a;box-shadow:0 0 0 3px rgba(150,135,118,.12)}
-  .top-add{
-    height:34px;padding:0 13px;border-radius:var(--radius-pill);
-    background:rgba(255,253,248,.82);border:1px solid var(--border-default);
-    display:inline-flex;align-items:center;gap:6px;
-    font-size:12.5px;font-weight:500;color:var(--text-primary);
-    white-space:nowrap;
-    transition:background .18s var(--ease),transform .16s var(--ease),box-shadow .18s var(--ease);
-  }
-  .top-add:hover{background:var(--bg-surface);transform:translateY(-1px);box-shadow:0 6px 16px rgba(84,66,42,.08)}
-  .icon-circle{
-    width:34px;height:34px;flex:none;border-radius:50%;
-    display:grid;place-items:center;
-    background:rgba(255,253,248,.66);border:1px solid var(--border-default);
-    color:var(--text-secondary);
-    transition:color .18s var(--ease),background .18s var(--ease),border-color .18s var(--ease),transform .16s var(--ease);
-  }
-  .icon-circle:hover{color:var(--status-error);background:#fff1e9;border-color:rgba(182,77,44,.25);transform:translateY(-1px)}
+  .nav-pill.ok{background:var(--status-success-bg);color:var(--status-success)}
 
-  /* ---------- Content Container (Unified 1360px Width) ---------- */
-  .content{
-    flex:1;
-    display:flex;flex-direction:column;gap:14px;
-    padding:12px 28px 32px;
-    max-width:1360px;width:100%;margin:0 auto;
+  /* Sidebar Footer */
+  .sb-foot{
+    flex:none;height:44px;padding:0 10px;
+    border-top:1px solid rgba(28,42,37,.07);
+    display:flex;align-items:center;justify-content:space-between;gap:6px;
+    font-size:11.5px;color:var(--text-secondary);
   }
+  .mirror-status-btn{
+    display:inline-flex;align-items:center;gap:6px;min-width:0;flex:1;
+    height:28px;padding:0 6px;border-radius:8px;text-align:left;color:var(--text-secondary);
+    transition:background .14s var(--ease),color .14s var(--ease);
+  }
+  .mirror-status-btn:hover{background:rgba(255,253,248,.8);color:var(--text-heading)}
+  .mirror-status-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-  /* ---------- Workspace Chips ---------- */
-  .chips{
-    display:flex;align-items:stretch;gap:9px;flex:none;
-    overflow-x:auto;flex-wrap:nowrap;
-    padding:2px 0 4px;
-    scrollbar-width:none;
+  /* Collapsed Rail Navigation */
+  .sb-rail{
+    flex:1;display:flex;flex-direction:column;align-items:center;
+    padding:10px 0;gap:6px;
   }
-  .chips::-webkit-scrollbar{display:none}
-  .chip{
-    flex:none;display:inline-flex;align-items:center;gap:10px;
-    min-height:46px;padding:7px 13px 7px 9px;border-radius:14px;
-    background:rgba(255,253,248,.68);border:1px solid var(--border-default);
-    text-align:left;color:var(--text-primary);
-    transition:background .2s var(--ease),box-shadow .2s var(--ease),transform .16s var(--ease),border-color .2s var(--ease);
+  .rail-btn{
+    width:40px;height:40px;border-radius:11px;display:grid;place-items:center;
+    color:var(--text-secondary);border:1px solid transparent;
+    transition:background .14s var(--ease),color .14s var(--ease),border-color .14s var(--ease);
   }
-  .chip:hover{transform:translateY(-1px);background:rgba(255,253,248,.94)}
-  .chip.on{
+  .rail-btn:hover{background:rgba(255,253,248,.75);color:var(--text-heading)}
+  .rail-btn.on{background:var(--bg-surface);color:var(--accent-primary);border-color:rgba(31,107,84,.22);box-shadow:var(--shadow-sm)}
+  .rail-sep{width:26px;height:1px;background:rgba(28,42,37,.1);margin:4px 0}
+
+  /* ---------- Right Main Stage (Unified 100% Width & Height, Zero Layout Jumps) ---------- */
+  .main-stage{
+    flex:1;min-width:0;height:100%;
+    display:flex;flex-direction:column;overflow:hidden;
     background:var(--bg-surface);
-    border-color:rgba(31,107,84,.24);
-    box-shadow:0 6px 18px rgba(84,66,42,.07);
   }
-  .chip-dot{
-    width:26px;height:26px;border-radius:50%;flex:none;
-    display:grid;place-items:center;
-    background:#efe9df;color:var(--text-muted);
+  .stage-head{
+    height:var(--head-h);flex:none;padding:0 20px;
+    border-bottom:1px solid var(--border-default);
+    background:rgba(255,253,248,.95);
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
   }
-  .chip.on .chip-dot{background:var(--status-success-bg);color:var(--accent-primary)}
-  .chip.idle .chip-dot{background:#f3e8d8;color:#9a713a}
-  .chip.running .chip-dot{background:var(--status-success-bg);color:var(--accent-primary)}
-  .chip b{display:block;font-size:13px;font-weight:600;line-height:1.25;letter-spacing:0;white-space:nowrap}
-  .chip small{display:block;font-size:11.5px;color:var(--text-muted);line-height:1.3;margin-top:1px;white-space:nowrap}
-  .chip-add{
-    border-style:dashed;background:transparent;color:var(--text-muted);
-    padding:7px 14px;font-size:12.5px;font-weight:500;gap:6px;
+  .stage-head-left{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+  .stage-head-title{
+    margin:0;font-size:14.5px;font-weight:600;color:var(--text-heading);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
-  .chip-add:hover{color:var(--accent-primary);border-color:rgba(31,107,84,.32);background:rgba(255,253,248,.48)}
+  .stage-head-right{display:flex;align-items:center;gap:7px;flex:none;flex-wrap:wrap}
+  .stage-badge{
+    height:22px;padding:0 8px;border-radius:var(--radius-pill);flex:none;
+    font-size:11.5px;font-weight:500;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  }
+  .stage-badge.ok{background:var(--status-success-bg);color:var(--status-success)}
+  .stage-badge.run{background:var(--status-warning-bg);color:var(--accent-coral-text)}
+  .stage-badge.muted{background:var(--bg-subtle);color:var(--text-muted)}
+  .stage-pill-mono{
+    height:24px;padding:0 9px;border-radius:var(--radius-pill);flex:none;
+    background:var(--bg-subtle);border:1px solid rgba(28,42,37,.06);
+    font-family:var(--mono);font-size:11.5px;color:var(--text-secondary);
+    display:inline-flex;align-items:center;gap:5px;white-space:nowrap;max-width:220px;
+    overflow:hidden;text-overflow:ellipsis;
+  }
+  .stage-pill-mono svg{width:12px;height:12px;flex:none}
+  .stage-scroll{
+    flex:1;min-height:0;overflow-y:auto;
+    padding:18px 22px 28px;
+    background:rgba(246,242,235,.55);
+    display:flex;flex-direction:column;gap:14px;
+    scrollbar-width:thin;scrollbar-color:rgba(28,42,37,.14) transparent;
+  }
+  .stage-fill{
+    flex:1;min-height:0;overflow:hidden;
+    padding:16px 22px 18px;
+    background:rgba(246,242,235,.55);
+    display:flex;flex-direction:column;gap:14px;
+  }
+  .stage-job-wrap{flex:none;padding:8px 18px 0;background:var(--bg-surface)}
+
+  /* Monitor KPI Grid & Tunnel Full-Height Console */
+  .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;flex:none}
+  .kpi-card{
+    background:var(--bg-surface);border:1px solid var(--border-default);border-radius:var(--radius-lg);
+    padding:13px 16px;box-shadow:var(--shadow-card);
+    display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0;
+  }
+  .kpi-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--text-muted)}
+  .kpi-val{font-size:21px;font-weight:650;font-family:var(--mono);color:var(--text-heading);line-height:1.15}
+  .kpi-sub{font-size:12px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .seg-group{display:inline-flex;padding:2px;border-radius:9px;background:rgba(28,42,37,.06);gap:2px;flex:none}
+  .seg-btn{
+    height:26px;padding:0 10px;border-radius:7px;font-size:12px;font-weight:500;
+    color:var(--text-secondary);display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+    transition:background .14s var(--ease),color .14s var(--ease);
+  }
+  .seg-btn.on{background:var(--bg-surface);color:var(--text-heading);box-shadow:0 1px 4px rgba(28,42,37,.08)}
+
+  .routes-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .route-tile{
+    padding:10px 12px;border-radius:11px;background:var(--bg-subtle);border:1px solid rgba(28,42,37,.06);
+    display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--mono);font-size:12px;min-width:0;
+  }
+  .route-host{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-heading);min-width:0}
+  .tunnel-log-card{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+  .tunnel-log-box{
+    flex:1;min-height:0;overflow:auto;padding:14px 16px;border-radius:12px;margin:0;
+    background:#17221e;color:#ebe6dc;font-family:var(--mono);font-size:12px;line-height:1.72;
+    white-space:pre-wrap;word-break:break-word;
+  }
+  .log-line{display:flex;gap:10px;white-space:pre-wrap;word-break:break-word}
+  .log-lv{font-weight:600;flex:none}
+  .log-lv.INF{color:#66cfa2}.log-lv.WRN{color:#f0b65a}.log-lv.ERR{color:#f28366}
+
+  /* ---------- Content Container (Fallback State Pages) ---------- */
+  .content{
+    flex:1;display:flex;flex-direction:column;gap:14px;
+    padding:20px 24px 28px;width:100%;min-height:0;overflow:auto;
+  }
 
   /* ---------- Main Grid (Natural Document Scroll) ---------- */
   .grid{
@@ -484,185 +720,171 @@
   .acct-lease span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .acct-empty{font-size:12px;color:var(--text-muted);padding:2px 0}
 
-  /* ---------- Master-Detail Conversation Stage & Codex Trace Stream ---------- */
-  .act-list-root{display:flex;flex-direction:column;gap:12px;min-width:0}
+  /* ---------- Activity Stage: Full-Height Stream + On-Demand 3rd Preview Pane ---------- */
+  body.col-resizing{cursor:col-resize;user-select:none}
   .act-stage{
-    display:flex;align-items:stretch;gap:0;
-    min-width:0;width:100%;
-    transition:gap .26s var(--ease);
+    flex:1;min-height:0;min-width:0;width:100%;
+    display:flex;align-items:stretch;overflow:hidden;position:relative;
   }
-  .act-stage.split{
-    gap:14px;
-    height:var(--act-stage-h,calc(100vh - 248px));
-    min-height:460px;
-    overflow:hidden;
-  }
-  .conv-pane{
-    flex:1 1 auto;min-width:0;
+  .stream-pane{
+    flex:1 1 0;min-width:280px;height:100%;
     display:flex;flex-direction:column;
-    transition:flex-basis .26s var(--ease),width .26s var(--ease);
+    background:var(--bg-surface);overflow:hidden;
+    opacity:1;
+    transition:flex-basis .26s var(--ease),min-width .26s var(--ease),opacity .2s var(--ease);
   }
-  .conv-sidebar-head{
-    display:none;
-    flex:none;height:50px;padding:0 14px;
-    align-items:center;justify-content:space-between;gap:8px;
-    border-bottom:1px solid rgba(28,42,37,.07);
-    background:rgba(255,253,248,.92);
+  .act-stage.preview-expanded .stream-pane{
+    flex:0 0 0;width:0;min-width:0;opacity:0;pointer-events:none;overflow:hidden;
   }
-  .conv-sidebar-title{
-    font-size:13px;font-weight:600;color:var(--text-heading);
+
+  /* Draggable Resizer + On-Demand 3rd Pane (Silky Slide In/Out, Zero Flicker) */
+  .pane-resizer{
+    width:0;flex:none;cursor:col-resize;position:relative;overflow:hidden;
+    border-left:0 solid var(--border-default);
+    opacity:0;pointer-events:none;
+    transition:width .26s var(--ease),opacity .2s var(--ease),background .15s;
+  }
+  .act-stage.has-preview:not(.preview-expanded) .pane-resizer{
+    width:6px;border-left-width:1px;opacity:1;pointer-events:auto;
+  }
+  .pane-resizer:hover,.pane-resizer.dragging{background:rgba(31,107,84,.14)}
+  .pane-resizer::after{
+    content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    width:3px;height:40px;border-radius:3px;background:rgba(28,42,37,.16);
+    transition:background .15s var(--ease),height .15s var(--ease);
+  }
+  .pane-resizer:hover::after,.pane-resizer.dragging::after{
+    background:var(--accent-primary);height:52px;
+  }
+  .preview-pane{
+    width:0;min-width:0;max-width:72%;height:100%;flex:none;
+    display:flex;flex-direction:column;min-height:0;overflow:hidden;
+    background:#faf7f1;
+    opacity:0;transform:translate3d(28px,0,0);pointer-events:none;
+    transition:
+      width .28s var(--ease),
+      min-width .28s var(--ease),
+      transform .28s var(--ease),
+      opacity .22s var(--ease);
+    will-change:width,transform,opacity;
+  }
+  .preview-pane.is-open{
+    width:var(--preview-w,48%);min-width:min(360px,52%);
+    opacity:1;transform:translate3d(0,0,0);pointer-events:auto;
+  }
+  .preview-pane.is-open.expanded{
+    width:100%;min-width:0;max-width:100%;
+  }
+  .preview-inner{
+    flex:1;min-height:0;width:100%;min-width:0;
+    display:flex;flex-direction:column;
+  }
+  .act-stage.is-resizing .preview-pane,
+  .act-stage.is-resizing .pane-resizer,
+  .act-stage.is-resizing .stream-pane,
+  .act-stage.is-resizing .web-frame-wrap{
+    transition:none !important;
+  }
+  .act-stage.is-resizing iframe{pointer-events:none}
+
+  .preview-tabs{
+    display:flex;align-items:center;gap:4px;padding:7px 10px 0;flex:none;
+    background:rgba(241,236,227,.84);border-bottom:1px solid var(--border-default);
+    overflow-x:auto;scrollbar-width:none;
+  }
+  .preview-tabs::-webkit-scrollbar{display:none}
+  .preview-ftab{
+    height:30px;padding:0 10px;border-radius:8px 8px 0 0;flex:none;max-width:210px;
     display:inline-flex;align-items:center;gap:6px;
+    font-family:var(--mono);font-size:11.5px;color:var(--text-secondary);
+    border:1px solid transparent;border-bottom:0;margin-bottom:-1px;
+    transition:background .14s var(--ease),color .14s var(--ease),border-color .14s var(--ease);
   }
-  .conv-sidebar-count{
+  .preview-ftab svg{width:13px;height:13px;flex:none}
+  .preview-ftab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .preview-ftab:hover{color:var(--text-heading);background:rgba(255,253,248,.65)}
+  .preview-ftab.on{background:#faf7f1;color:var(--text-heading);font-weight:600;border-color:var(--border-default)}
+
+  .preview-bar{
+    height:42px;flex:none;padding:0 12px;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    border-bottom:1px solid var(--border-default);background:#faf7f1;
+  }
+  .preview-seg-group{
+    display:inline-flex;padding:2px;border-radius:9px;background:rgba(28,42,37,.06);gap:2px;
+  }
+  .preview-seg-btn{
+    height:26px;padding:0 9px;border-radius:7px;font-size:12px;font-weight:500;
+    color:var(--text-secondary);display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+    transition:background .14s var(--ease),color .14s var(--ease);
+  }
+  .preview-seg-btn svg{width:13px;height:13px}
+  .preview-seg-btn.on{background:var(--bg-surface);color:var(--text-heading);box-shadow:0 1px 4px rgba(28,42,37,.08)}
+  .preview-tools{display:inline-flex;align-items:center;gap:4px;flex:none}
+  .preview-icon-btn{
+    width:28px;height:28px;border-radius:8px;display:grid;place-items:center;
+    color:var(--text-secondary);border:1px solid transparent;
+    transition:background .14s var(--ease),color .14s var(--ease),border-color .14s var(--ease);
+  }
+  .preview-icon-btn svg{width:14px;height:14px}
+  .preview-icon-btn:hover{background:var(--bg-subtle);border-color:var(--border-default);color:var(--text-heading)}
+  .preview-icon-btn.on{background:var(--status-success-bg);color:var(--status-success);border-color:rgba(40,122,94,.24)}
+
+  .preview-path{
+    min-height:30px;flex:none;padding:4px 12px;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    background:rgba(241,236,227,.55);border-bottom:1px solid rgba(28,42,37,.06);
     font-family:var(--mono);font-size:11.5px;color:var(--text-muted);
   }
-  .conv-pane-scroll{
-    flex:1;min-height:0;
-    display:flex;flex-direction:column;gap:16px;
+  .preview-path-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .preview-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;background:var(--bg-surface)}
+  .web-stage{
+    flex:1;min-height:0;display:flex;align-items:stretch;justify-content:center;
+    padding:12px;background:#e8e2d7;
   }
-  .act-stage.split .conv-pane{
-    flex:0 0 308px;width:308px;max-width:308px;
-    height:100%;overflow:hidden;
-    background:var(--bg-surface-soft);
-    border:1px solid var(--border-default);
-    border-radius:var(--radius-xl);
-    box-shadow:var(--shadow-card);
+  .web-frame-wrap{
+    width:100%;height:100%;background:#fff;border-radius:12px;overflow:hidden;
+    border:1px solid rgba(28,42,37,.12);box-shadow:0 10px 28px rgba(28,42,37,.1);
+    transition:width .22s var(--ease);display:flex;
   }
-  .act-stage.split .conv-sidebar-head{display:flex}
-  .act-stage.split .conv-pane-scroll{
-    overflow-y:auto;scrollbar-gutter:stable;
-    padding:12px 10px 16px;gap:14px;
-    scrollbar-width:thin;scrollbar-color:rgba(28,42,37,.14) transparent;
+  .web-frame-wrap.mobile{width:390px;max-width:100%}
+  .web-frame-wrap iframe{width:100%;height:100%;border:0;background:#fff}
+  .preview-code{
+    flex:1;margin:0;padding:10px 0;font-family:var(--mono);font-size:12px;line-height:1.65;
+    background:var(--bg-surface);color:#1d2b26;overflow:auto;
   }
-  .act-stage.split .conv-pane-scroll::-webkit-scrollbar{width:5px}
-  .act-stage.split .conv-pane-scroll::-webkit-scrollbar-thumb{background:rgba(28,42,37,.14);border-radius:99px}
-  .conv-acct-section{
-    display:flex;flex-direction:column;gap:10px;min-width:0;
+  .preview-code .code-line{min-width:0;padding:0 14px 0 0}
+  .preview-code .code-line .lc{white-space:pre-wrap;word-break:break-word}
+  .preview-code .diff-line{min-width:0;padding:0 14px 0 0}
+  .preview-code .diff-line .txt{white-space:pre-wrap;word-break:break-word}
+  .preview-md{padding:20px 22px;background:var(--bg-surface);flex:1;overflow:auto}
+  .preview-empty{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:28px 20px;text-align:center;color:var(--text-muted);font-size:12.5px;gap:6px;
   }
-  .act-stage.split .conv-acct-section{gap:7px}
-  .conv-acct-head{
-    display:flex;align-items:center;justify-content:space-between;gap:10px;
-    padding:0 2px;min-height:28px;
-  }
-  .conv-acct-title{
-    display:inline-flex;align-items:center;gap:7px;min-width:0;
-  }
-  .conv-acct-name{
-    font-size:13px;font-weight:600;color:var(--text-heading);
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  }
-  .conv-new-btn{
-    height:26px;padding:0 10px;border-radius:var(--radius-pill);flex:none;
+  .act-preview-btn{
+    flex:none;height:22px;padding:0 7px;border-radius:6px;
     display:inline-flex;align-items:center;gap:4px;
-    background:rgba(255,253,248,.85);border:1px solid var(--border-default);
-    font-size:12px;font-weight:500;color:var(--accent-primary);white-space:nowrap;
-    transition:background .16s var(--ease),border-color .16s var(--ease),transform .14s var(--ease);
+    font-size:11.5px;font-weight:500;color:var(--accent-primary);
+    background:rgba(31,107,84,.07);border:1px solid transparent;white-space:nowrap;
+    opacity:.72;transition:opacity .14s var(--ease),background .14s var(--ease),border-color .14s var(--ease);
   }
-  .conv-new-btn:hover:not(:disabled){background:#eaf2ed;border-color:rgba(31,107,84,.28);transform:translateY(-1px)}
-  .conv-new-btn:disabled{opacity:.45;cursor:not-allowed}
-  .conv-new-btn svg{width:13px;height:13px}
-  .conv-grid{
-    display:grid;
-    grid-template-columns:repeat(3,minmax(0,1fr));
-    gap:12px;
-    align-items:stretch;
+  .act-preview-btn svg{width:12px;height:12px}
+  .act-row-wrap:hover .act-preview-btn,.act-preview-btn.on,.act-preview-btn:focus-visible{opacity:1}
+  .act-preview-btn:hover{background:rgba(31,107,84,.14);border-color:rgba(31,107,84,.24)}
+  .act-preview-btn.html{background:rgba(240,122,90,.12);color:var(--accent-coral-text)}
+  .act-preview-btn.html:hover{background:rgba(240,122,90,.2);border-color:rgba(240,122,90,.3)}
+  .act-preview-btn.on{background:var(--status-success-bg);color:var(--status-success);border-color:rgba(40,122,94,.28)}
+  .act-card.preview-active{background:rgba(31,107,84,.07);margin:0 -6px;padding:0 6px}
+  .diff-open-btn{
+    margin-left:auto;height:22px;padding:0 8px;border-radius:6px;
+    display:inline-flex;align-items:center;gap:4px;
+    background:var(--bg-surface);border:1px solid var(--border-default);
+    font-family:var(--sans);font-size:11.5px;font-weight:500;color:var(--accent-primary);
+    transition:background .14s var(--ease),border-color .14s var(--ease);
   }
-  .act-stage.split .conv-grid{
-    grid-template-columns:1fr;
-    gap:6px;
-  }
-  .conv-card{
-    position:relative;
-    display:flex;flex-direction:column;justify-content:space-between;gap:10px;
-    min-height:84px;min-width:0;
-    padding:12px 14px 10px;border-radius:14px;
-    background:var(--bg-surface);
-    border:1px solid var(--border-default);
-    box-shadow:var(--shadow-card);
-    text-align:left;cursor:pointer;
-    transition:border-color .18s var(--ease),background .18s var(--ease),box-shadow .18s var(--ease),transform .16s var(--ease);
-  }
-  .act-stage.split .conv-card{
-    min-height:72px;padding:10px 11px 9px;gap:8px;border-radius:12px;box-shadow:none;
-  }
-  .conv-card:hover{
-    border-color:rgba(31,107,84,.24);
-    box-shadow:0 8px 20px rgba(92,72,44,.06);
-    transform:translateY(-1px);
-  }
-  .act-stage.split .conv-card:hover{transform:none;box-shadow:none;background:rgba(255,253,248,.96)}
-  .conv-card.running{border-color:rgba(240,122,90,.28)}
-  .conv-card.selected{
-    border-color:var(--accent-primary);
-    background:#f4faf6;
-    box-shadow:inset 3px 0 0 var(--accent-primary);
-    transform:none;
-  }
-  .conv-card-top{
-    display:flex;align-items:flex-start;gap:8px;min-width:0;
-  }
-  .conv-dot{
-    width:8px;height:8px;border-radius:50%;flex:none;margin-top:6px;background:#c5bbb0;
-  }
-  .conv-dot.running{background:var(--accent-coral);box-shadow:0 0 0 3px rgba(240,122,90,.16);animation:blink 1.4s ease-in-out infinite}
-  .conv-dot.active{background:#3c9d7a}
-  .conv-dot.archived{background:#c5bbb0}
-  .conv-title{
-    flex:1;min-width:0;font-size:13px;font-weight:600;line-height:1.45;
-    color:var(--text-heading);
-    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
-    overflow-wrap:anywhere;
-  }
-  .conv-rename{
-    flex:none;width:26px;height:26px;border-radius:7px;
-    display:grid;place-items:center;color:var(--text-muted);
-    margin-top:-3px;margin-right:-4px;
-    opacity:0;transition:opacity .15s var(--ease),background .15s var(--ease),color .15s var(--ease);
-  }
-  .conv-card:hover .conv-rename,.conv-card.selected .conv-rename,.conv-rename:focus-visible{opacity:1}
-  .conv-rename:hover{background:var(--bg-subtle);color:var(--accent-primary)}
-  .conv-rename svg{width:13px;height:13px}
-  .conv-card-foot{
-    display:flex;align-items:center;justify-content:space-between;gap:8px;
-    min-height:20px;
-  }
-  .conv-badge{
-    display:inline-flex;align-items:center;height:20px;padding:0 8px;
-    border-radius:var(--radius-pill);font-size:11.5px;font-weight:500;white-space:nowrap;
-  }
-  .conv-badge.running{background:var(--status-warning-bg);color:var(--accent-coral-text)}
-  .conv-badge.active{background:var(--status-success-bg);color:var(--status-success)}
-  .conv-badge.archived{background:#efe9df;color:var(--text-muted)}
-  .conv-time{
-    font-family:var(--mono);font-size:11.5px;color:var(--text-muted);white-space:nowrap;
-  }
-  .conv-foot-left{display:inline-flex;align-items:center;gap:5px;min-width:0;flex-wrap:wrap}
-  .conv-mirror-tag{
-    display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 7px;
-    border-radius:var(--radius-pill);
-    background:rgba(31,107,84,.08);color:var(--accent-primary);
-    font-size:11.5px;font-weight:500;white-space:nowrap;
-  }
-  .conv-mirror-tag svg{width:11px;height:11px}
-
-  /* Right Slide-Out Codex Stream Stage */
-  .stream-pane{
-    flex:0 0 0;width:0;min-width:0;opacity:0;pointer-events:none;
-    display:flex;flex-direction:column;
-    background:var(--bg-surface);
-    border:1px solid transparent;
-    border-radius:var(--radius-xl);
-    overflow:hidden;
-    transform:translateX(14px);
-    transition:flex-grow .26s var(--ease),opacity .2s var(--ease),transform .26s var(--ease),border-color .2s var(--ease);
-  }
-  .act-stage.split .stream-pane{
-    flex:1 1 0;width:auto;min-width:0;opacity:1;pointer-events:auto;
-    height:100%;
-    border-color:var(--border-default);
-    box-shadow:var(--shadow-hero);
-    transform:none;
-  }
+  .diff-open-btn:hover{background:#eaf2ed;border-color:rgba(31,107,84,.26)}
+  .diff-open-btn svg{width:12px;height:12px}
   .stream-head{
     flex:none;height:50px;
     display:flex;align-items:center;justify-content:space-between;gap:12px;
@@ -907,10 +1129,18 @@
   }
   .btn-compact.mirror-on .m-dot{width:6px;height:6px;border-radius:50%;background:#2f946f}
   .subview.act-view{gap:10px}
-  .subview.act-view .subhead{min-height:32px}
-  .subview.act-view .subhead h1{font-size:18px;line-height:1.3}
-  .subview.act-view .act-sticky-bar{gap:8px}
-  .subview.act-view .act-filter-bar{padding:6px 10px}
+  .act-header{
+    display:flex;align-items:center;justify-content:space-between;
+    gap:10px;flex-wrap:wrap;min-height:34px;flex:none;
+  }
+  .act-head-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+  .act-head-left h1{margin:0;font-size:18px;font-weight:600;line-height:1.3;color:var(--text-heading)}
+  .act-head-tools{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    flex:1 1 auto;justify-content:flex-end;min-width:0;
+  }
+  .act-search{width:240px;max-width:100%;flex:0 1 260px;min-width:160px}
+  .act-acct-select{max-width:190px;min-width:128px;flex:none}
 
   /* Pure Semantic Single-Line Codex Trace Rows (Unified Left Axis) */
   .act-card{
@@ -1141,13 +1371,6 @@
   .act-row-wrap:hover .act-jump,.act-jump:focus-visible{opacity:1}
   .act-jump:hover{background:rgba(31,107,84,.1);color:var(--accent-primary)}
   .act-jump svg{width:13px;height:13px}
-  .session-pill .s-dot{width:7px;height:7px;border-radius:50%;flex:none;background:#c2b8aa}
-  .session-pill .s-dot.running{background:var(--accent-coral);box-shadow:0 0 0 3px rgba(240,122,90,.15);animation:blink 1.5s ease-in-out infinite}
-  .session-pill .s-dot.recent{background:#3c9d7a;box-shadow:0 0 0 3px rgba(60,157,122,.13)}
-  .session-pill .s-dot.connected{background:#6fa58d}
-  .session-pill .s-dot.offline{background:#c9bfb1}
-  .session-pill.running.on{border-color:rgba(240,122,90,.34);background:var(--status-warning-bg);color:var(--accent-coral-text)}
-  .session-pill.recent.on,.session-pill.connected.on{border-color:rgba(40,122,94,.35);background:var(--status-success-bg);color:var(--status-success)}
 
   /* ---------- Right Rail (Compact Left-Aligned Summary + Natural Flow Roster) ---------- */
   .orbit-card{
@@ -1293,9 +1516,6 @@
   .subview{
     display:flex;flex-direction:column;gap:14px;min-width:0;
   }
-  .act-sticky-bar{
-    display:flex;flex-direction:column;gap:8px;flex:none;
-  }
   .state-card{
     flex:1;min-height:220px;
     background:var(--bg-surface-soft);
@@ -1312,41 +1532,53 @@
   .subhead{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:none;flex-wrap:wrap}
   .subhead h1{margin:0;font-size:20px;font-weight:600;letter-spacing:0;color:var(--text-heading)}
   .subhead p{margin:4px 0 0;font-size:12.5px;color:var(--text-secondary)}
-  .skill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .skill-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch}
   .skill-item{
     background:var(--bg-surface);border:1px solid var(--border-default);
-    border-radius:16px;padding:16px 18px;
-    display:flex;flex-direction:column;gap:8px;
-    transition:opacity .18s var(--ease),border-color .18s var(--ease);
+    border-radius:16px;padding:16px 18px;box-shadow:var(--shadow-card);
+    display:flex;flex-direction:column;gap:10px;
+    transition:opacity .18s var(--ease),border-color .18s var(--ease),transform .15s var(--ease);
   }
-  .skill-item.disabled{opacity:.66;background:rgba(243,238,229,.72)}
+  .skill-item:hover{border-color:rgba(31,107,84,.26);transform:translateY(-1px)}
+  .skill-item.disabled{opacity:.68;background:rgba(248,244,237,.84)}
   .skill-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
-  .skill-title-wrap{min-width:0;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-  .skill-item h3{margin:0;font-size:15px;font-weight:600;letter-spacing:0;color:var(--text-heading);overflow-wrap:anywhere}
+  .skill-id{display:flex;align-items:center;gap:10px;min-width:0}
+  .skill-ic{
+    width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;
+    background:var(--accent-soft);color:var(--accent-primary);
+  }
+  .skill-item.disabled .skill-ic{background:rgba(28,42,37,.07);color:var(--text-muted)}
+  .skill-title-wrap{min-width:0;display:flex;flex-direction:column;gap:2px}
+  .skill-item h3{margin:0;font-size:14px;font-weight:600;letter-spacing:0;color:var(--text-heading);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .skill-source{
-    display:inline-flex;align-items:center;height:21px;padding:0 8px;
-    border-radius:var(--radius-pill);
-    background:var(--bg-subtle);border:1px solid rgba(28,42,37,.08);
-    font-family:var(--mono);font-size:11.5px;color:var(--text-secondary);
+    font-family:var(--mono);font-size:11px;color:var(--text-muted);
     white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;
   }
-  .skill-toggle{
-    height:28px;padding:0 11px;border-radius:var(--radius-pill);flex:none;
-    font-size:12px;font-weight:500;white-space:nowrap;
-    border:1px solid var(--border-default);background:var(--bg-subtle);color:var(--text-secondary);
-    transition:background .16s var(--ease),color .16s var(--ease),border-color .16s var(--ease);
+  .skill-switch{
+    width:36px;height:20px;border-radius:999px;flex:none;position:relative;
+    background:#d5cdc2;transition:background .18s var(--ease);
   }
-  .skill-toggle:hover:not(:disabled){background:#eae2d6;color:var(--text-heading)}
-  .skill-toggle.on{
-    background:var(--status-success-bg);color:var(--status-success);
-    border-color:rgba(40,122,94,.22);
+  .skill-switch::after{
+    content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+    background:#fffdf8;box-shadow:0 1px 3px rgba(28,42,37,.22);transition:transform .18s var(--ease);
   }
-  .skill-toggle.on:hover:not(:disabled){background:#cce6d8}
-  .skill-toggle:disabled{opacity:.45;cursor:not-allowed}
-  .skill-item p{margin:0;font-size:13px;line-height:1.6;color:var(--text-secondary);overflow-wrap:anywhere}
-  .skill-item code{font-size:11.5px;color:var(--text-muted);overflow-wrap:anywhere}
+  .skill-switch.on{background:var(--accent-primary)}
+  .skill-switch.on::after{transform:translateX(16px)}
+  .skill-switch:disabled{opacity:.45;cursor:not-allowed}
+  .skill-item p{
+    margin:0;font-size:12.5px;line-height:1.6;color:var(--text-secondary);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:40px;
+  }
+  .skill-foot{
+    margin-top:auto;padding-top:10px;border-top:1px solid rgba(28,42,37,.06);
+    display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;
+  }
+  .skill-item code{
+    font-size:11.5px;color:var(--text-muted);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
+  }
 
-  /* ---------- Activity Filters & Sessions ---------- */
+  /* ---------- Activity Toolbar & Compact Inputs ---------- */
   .subhead-actions{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}
   .subhead-actions .pill-count{height:30px;padding:0 11px}
   .btn-compact{
@@ -1359,54 +1591,16 @@
   .btn-compact:hover:not(:disabled){background:#eaf2ed;border-color:rgba(31,107,84,.24);transform:translateY(-1px)}
   .btn-compact:disabled{opacity:.45;cursor:not-allowed}
   .btn-compact svg{width:14px;height:14px}
-  .session-row{
-    display:flex;align-items:center;gap:7px;flex-wrap:wrap;flex:none;
-  }
-  .session-pill{
-    display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;
-    border-radius:var(--radius-pill);
-    background:var(--bg-surface);border:1px solid var(--border-default);
-    font-size:12px;color:var(--text-secondary);white-space:nowrap;max-width:100%;
-  }
-  button.session-pill{
-    cursor:pointer;
-    transition:border-color .16s var(--ease),color .16s var(--ease),background .16s var(--ease),transform .16s var(--ease);
-  }
-  button.session-pill:hover{border-color:rgba(31,107,84,.3);color:var(--text-heading);transform:translateY(-1px)}
-  .session-pill.on{background:var(--status-success-bg);border-color:rgba(40,122,94,.35);color:var(--status-success)}
-  .session-pill.on i{background:#3c9d7a}
-  .session-pill i{width:6px;height:6px;border-radius:50%;background:#b4a89a;flex:none}
-  .session-pill.active i{background:#3c9d7a;box-shadow:0 0 0 3px rgba(60,157,122,.14)}
-  .session-pill .s-err{color:var(--status-error);font-family:var(--mono);font-size:11.5px}
-  .session-pill .s-cnt{font-family:var(--mono);font-size:11.5px;color:var(--text-muted)}
-  .act-filter-bar{
-    display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none;
-    padding:7px 10px;border-radius:14px;
-    background:var(--bg-surface);border:1px solid var(--border-default);
-    box-shadow:var(--shadow-card);
-  }
-  .filter-pills{display:inline-flex;align-items:center;gap:4px;flex:none}
-  .filter-pill{
-    height:30px;padding:0 11px;border-radius:var(--radius-pill);
-    font-size:12px;font-weight:500;color:var(--text-secondary);
-    background:transparent;border:1px solid transparent;white-space:nowrap;
-    transition:background .16s var(--ease),color .16s var(--ease);
-  }
-  .filter-pill:hover{background:var(--bg-subtle);color:var(--text-primary)}
-  .filter-pill.on{
-    background:var(--status-success-bg);color:var(--status-success);
-    border-color:rgba(40,122,94,.2);
-  }
   .filter-select,.filter-input{
-    height:30px;padding:0 10px;border-radius:10px;
-    border:1px solid var(--border-strong);background:var(--bg-subtle);
+    height:30px;padding:0 10px;border-radius:var(--radius-pill);
+    border:1px solid var(--border-default);background:var(--bg-surface);
     font-size:12px;color:var(--text-primary);outline:none;
-    transition:border-color .16s var(--ease),box-shadow .16s var(--ease);
+    transition:border-color .16s var(--ease),box-shadow .16s var(--ease),background .16s var(--ease);
   }
-  .filter-select{max-width:200px;min-width:120px}
-  .filter-input{flex:1 1 160px;min-width:130px}
+  .filter-select{padding:0 10px}
+  .filter-input{padding:0 12px}
   .filter-chip{
-    display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;
+    display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;
     border-radius:var(--radius-pill);flex:none;
     background:var(--status-success-bg);color:var(--status-success);
     border:1px solid rgba(40,122,94,.28);font-size:12px;font-weight:500;white-space:nowrap;
@@ -1571,51 +1765,37 @@
   #toast svg{color:#ffe2d5}
 
   /* ---------- Responsive ---------- */
-  @media (max-width:1120px){
-    .conv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  @media (max-width:1180px){
+    .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .routes-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .grid{grid-template-columns:1fr}
   }
   @media (max-width:960px){
-    html,body{overflow-x:clip;overflow-y:auto;width:100%}
-    .app{min-height:100vh;width:100%;max-width:100vw}
-    .topbar{height:auto;width:100%;max-width:100%}
-    .topbar-inner{flex-wrap:wrap;padding:10px 14px 8px;gap:8px}
-    .brand{gap:7px}
-    .brand-mark{width:30px;height:30px}
-    .brand b{font-size:15.5px}
-    .topnav{order:3;width:100%;overflow-x:auto;scrollbar-width:none}
-    .topnav::-webkit-scrollbar{display:none}
-    .topnav button{white-space:nowrap;padding:0 11px;font-size:12.5px}
-    .top-right{margin-left:auto;gap:6px;min-width:0}
-    .tunnel-pill{height:32px;padding:0 10px;font-size:11.5px;gap:5px}
-    .top-add{height:32px;padding:0 10px;font-size:12px;gap:4px}
-    .icon-circle{width:32px;height:32px}
-    .content{width:100%;max-width:100%;min-width:0;padding:8px 14px 28px;gap:12px}
-    .chips{width:100%;max-width:100%;min-width:0}
-    .grid{display:flex;flex-direction:column;gap:12px;width:100%;max-width:100%;min-width:0}
-    .maincol,.rail{width:100%;max-width:100%;min-width:0}
-    .hero,.card,.orbit-card,.subview,.job-bar,.state-card,.home-conv-group{width:100%;max-width:100%;min-width:0}
-    .hero{padding:15px 15px 14px}
-    .hero-top{align-items:flex-start;gap:8px;flex-wrap:wrap}
-    .hero-top-right{gap:6px}
-    .hero h1{font-size:19px;flex:1 1 160px;min-width:0}
-    .pathline{gap:5px 8px;max-width:100%;min-width:0}
-    .pathline .sep{display:none}
-    .pathline .path-code,.pathline .branch{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
-    .hero-last{margin-left:0}
-    .lease-pill{max-width:100%}
-    .hero-actions{gap:8px}
-    .hero-actions .btn-primary{flex:1 1 auto;justify-content:center}
-    .job-bar{padding:8px 12px;gap:8px}
-    .job-text{font-size:11.5px}
-    .card{padding:14px 15px}
-    .acct-grid{grid-template-columns:1fr}
-    .acct-head{gap:4px}
-    .acct-card{padding:9px 10px}
-    .conv-grid{grid-template-columns:1fr}
-    .act-stage.split{height:auto;min-height:0;overflow:visible;gap:0}
-    .act-stage.split .conv-pane{display:none}
-    .act-stage.split .stream-pane{width:100%;height:auto;max-height:none;min-height:420px;border-radius:16px}
-    .stream-head{height:auto;padding:10px 12px;flex-wrap:wrap;gap:8px}
+    html,body{height:auto;overflow-x:clip;overflow-y:auto;width:100%}
+    .shell,.app{flex-direction:column;height:auto;min-height:100vh;width:100%;max-width:100vw;overflow:visible}
+    .sidebar,.sidebar.collapsed{width:100%;height:auto;border-right:0;border-bottom:1px solid var(--border-default)}
+    .sb-threads{max-height:210px}
+    .main-stage{height:auto;overflow:visible}
+    .stage-head{height:auto;min-height:52px;padding:10px 14px;flex-wrap:wrap;gap:8px}
+    .stage-scroll{padding:12px 14px 24px;overflow:visible}
+    .stage-fill{height:auto;min-height:74vh;padding:12px 14px 20px;overflow:visible}
+    .tunnel-log-card{min-height:400px}
+    .act-stage{flex-direction:column;height:auto;overflow:visible}
+    .stream-pane{width:100%;min-width:0;height:auto;overflow:visible}
+    .act-stage.preview-expanded .stream-pane{display:none}
+    .pane-resizer{display:none !important}
+    .preview-pane{
+      width:100% !important;min-width:0 !important;max-width:none;height:0;
+      border-top:0 solid var(--border-default);
+      transform:translate3d(0,18px,0);
+      transition:height .28s var(--ease),transform .28s var(--ease),opacity .22s var(--ease);
+    }
+    .preview-pane.is-open{
+      height:520px;border-top-width:1px;
+      transform:translate3d(0,0,0);opacity:1;pointer-events:auto;
+    }
+    .preview-pane.is-open.expanded{height:76vh}
     .stream-body{padding:16px 14px 48px;max-height:72vh}
     .prompt-bubble{max-width:90%}
     .assistant-prose-foot{opacity:1}
@@ -1629,13 +1809,12 @@
     .code-preview,.diff-body,.search-results,.term-panel{max-height:250px}
     .diff-head{padding:6px 8px}
     .raw-io-grid{grid-template-columns:1fr}
-    .act-filter-bar{padding:8px 10px;gap:6px}
-    .filter-select{flex:1 1 120px;max-width:none;min-width:0}
-    .filter-input{flex:1 1 100%;min-width:0}
+    .kpi-grid,.skill-grid,.routes-grid,.acct-grid{grid-template-columns:1fr}
+    .grid{display:flex;flex-direction:column;gap:12px}
+    .maincol,.rail{width:100%;max-width:100%;min-width:0}
+    .hero,.card,.orbit-card,.job-bar,.state-card,.home-conv-group{width:100%;max-width:100%;min-width:0}
     .todo{min-width:0;gap:8px}
     .todo-text{font-size:12.5px;overflow-wrap:anywhere}
-    .skill-grid{grid-template-columns:1fr}
-    .tunnel-row{flex-direction:column;align-items:flex-start;gap:4px}
     .ov-drawer{width:100vw}
     .ov-modal{padding:20px 18px}
   }
@@ -1645,7 +1824,8 @@
 </style>
 </head>
 <body>
-  <div id="app" class="app"></div>
+  <div id="app" class="shell"></div>
+  <div id="wsMorePortal"></div>
   <div id="overlay"></div>
   <div id="toast" role="status" aria-live="polite"></div>
 
@@ -1693,6 +1873,12 @@ const ICONS = {
   arrowLeft:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
   clock:'<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>',
   globe:'<circle cx="12" cy="12" r="9"/><path d="M2.5 12h19"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/>',
+  folder:'<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+  monitor:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  phone:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
+  maximize:'<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+  panelLeft:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
+  message:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
   dot:'<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>'
 };
 const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.dot}</svg>`;
@@ -1709,7 +1895,8 @@ const state = {
   mcpPort: 7676,
   consolePort: 17890,
   activeId: '',
-  tab: 'workspace',
+  tab: 'activity',
+  sidebarCollapsed: false,
   overlay: null,
   editingId: null,
   editingClientId: null,
@@ -1722,8 +1909,17 @@ const state = {
   busy: false,
   showDoneTodos: false,
   sessionRosterExpanded: false,
-  actFilterStatus: 'all',
-  actFilterTool: '',
+  wsMenuOpen: false,
+  wsMoreOpen: false,
+  wsMoreAnchorId: '',
+  previewFile: '',
+  previewMode: 'code',
+  previewViewport: 'desktop',
+  previewExpanded: false,
+  previewWidthPct: 48,
+  skillSearch: '',
+  skillFilter: 'all',
+  logFilter: 'ALL',
   actFilterQuery: '',
   actClientFilter: '',
   actSessionFilter: '',
@@ -1748,6 +1944,9 @@ let eventSource = null;
 let reconnectTimer = null;
 let toastTimer = null;
 let pendingStreamRefresh = false;
+let previewCloseTimer = null;
+let previewCloseEndHandler = null;
+let lastPreviewRenderSig = '';
 
 const ACTIVITY_KINDS = ['read', 'edit', 'search', 'shell', 'script', 'handoff', 'generic'];
 const SESSION_STATUSES = ['running', 'recent', 'connected', 'idle'];
@@ -2301,7 +2500,7 @@ const buildThreadModel = (list, ws, opts = {}) => {
       if (state.actClientFilter && state.actClientFilter !== acc.key) continue;
       if (acc.clientId) ensureAcct(acc.clientId, acc);
     }
-  } else if (ws && opts.query && state.actFilterStatus === 'all' && !state.actFilterTool && !state.actSessionFilter) {
+  } else if (ws && opts.query && !state.actSessionFilter) {
     const qLower = String(opts.query).trim().toLowerCase();
     if (qLower) {
       const mTurns = currentMirrorTurns(ws);
@@ -2395,16 +2594,10 @@ const buildThreadModel = (list, ws, opts = {}) => {
 
 const filterActivities = (list, ws) => {
   const all = Array.isArray(list) ? list.slice(0, MAX_ACTIVITIES) : [];
-  const statusF = state.actFilterStatus;
-  const toolF = state.actFilterTool;
   const clientF = state.actClientFilter;
   const sessionF = state.actSessionFilter;
   const query = state.actFilterQuery.trim().toLowerCase();
   return all.filter(a => {
-    const isErr = Boolean(a.isError || a.state === 'warn');
-    if (statusF === 'ok' && isErr) return false;
-    if (statusF === 'err' && !isErr) return false;
-    if (toolF && a.tool !== toolF) return false;
     if (clientF && accountKeyOf(a, ws) !== clientF) return false;
     if (sessionF && String(a.session || '') !== sessionF) return false;
     if (query) {
@@ -2615,20 +2808,186 @@ const readDetailHtml = (item) => {
     </div>`;
 };
 
+const normalizeFilePreviewKey = (rawPath, ws) => {
+  const disp = fileDisplayPath(rawPath, ws);
+  return {
+    key: disp.replaceAll('\\', '/').toLowerCase(),
+    displayPath: disp.replaceAll('\\', '/'),
+    rawPath: String(rawPath || disp)
+  };
+};
+
+const detectPreviewKind = (filePath) => {
+  const p = String(filePath || '').trim().toLowerCase();
+  if (/\.html?$/.test(p)) return 'html';
+  if (/\.(?:md|markdown)$/.test(p)) return 'md';
+  return 'code';
+};
+
+const primaryPreviewInfoOfItem = (ws, item) => {
+  if (!item) return null;
+  const kind = activityKindOf(item);
+  const meta = item.meta || {};
+  let rawPath = '';
+  if (kind === 'read') {
+    const paths = Array.isArray(meta.paths) ? meta.paths : (meta.path ? [meta.path] : []);
+    rawPath = paths[0] || '';
+  } else if (kind === 'edit') {
+    const files = Array.isArray(meta.files) ? meta.files : [];
+    rawPath = (files[0] && files[0].path) ? files[0].path : '';
+  }
+  if (!rawPath) return null;
+  const norm = normalizeFilePreviewKey(rawPath, ws);
+  return { ...norm, kind: detectPreviewKind(norm.displayPath) };
+};
+
+const parseReadOutputForPreview = (output) => {
+  const out = String(output || '');
+  if (!out.trim()) return { codeLines: [], rawText: '' };
+  const numbered = [];
+  const rawLines = out.replace(/\r\n/g, '\n').split('\n');
+  for (const line of rawLines) {
+    const m = line.match(/^(\d+): ?(.*)$/);
+    if (m) numbered.push({ n: m[1], text: m[2] });
+  }
+  if (numbered.length >= 2 || (numbered.length === 1 && rawLines.length <= 3)) {
+    return {
+      codeLines: numbered,
+      rawText: numbered.map(l => l.text).join('\n')
+    };
+  }
+  const plainLines = rawLines.map((text, idx) => ({ n: String(idx + 1), text }));
+  return { codeLines: plainLines, rawText: out };
+};
+
+const extractWrittenTextFromArgs = (item, targetPath, ws) => {
+  const rawArgs = String(item && item.argsPreview || '').trim();
+  if (!rawArgs || rawArgs[0] !== '{') return '';
+  try {
+    const parsed = JSON.parse(rawArgs);
+    if (!parsed || typeof parsed !== 'object') return '';
+    if (item.tool === 'write_file' && typeof parsed.Content === 'string') {
+      return parsed.Content;
+    }
+    if (item.tool === 'apply_edits' && Array.isArray(parsed.edits)) {
+      const targetKey = normalizeFilePreviewKey(targetPath, ws).key;
+      for (const ed of parsed.edits) {
+        if (!ed || typeof ed !== 'object' || typeof ed.create !== 'string') continue;
+        const edKey = normalizeFilePreviewKey(ed.path || '', ws).key;
+        if (edKey === targetKey || parsed.edits.length === 1) return ed.create;
+      }
+    }
+  } catch {}
+  return '';
+};
+
+const collectThreadFiles = (ws, thr, childrenMap) => {
+  const byKey = new Map();
+  if (!ws || !thr) return { list: [], byKey };
+  const items = Array.isArray(thr.items) ? thr.items : [];
+  const ordered = [...items].sort((a, b) => {
+    const ta = Date.parse(a.createdAt) || 0;
+    const tb = Date.parse(b.createdAt) || 0;
+    return ta - tb || String(a.id).localeCompare(String(b.id));
+  });
+
+  const ensureEntry = (rawPath) => {
+    const norm = normalizeFilePreviewKey(rawPath, ws);
+    let entry = byKey.get(norm.key);
+    if (!entry) {
+      entry = {
+        key: norm.key,
+        name: baseNameOf(norm.displayPath) || norm.displayPath,
+        displayPath: norm.displayPath,
+        rawPath: norm.rawPath,
+        kind: detectPreviewKind(norm.displayPath),
+        added: 0,
+        removed: 0,
+        hasCode: false,
+        hasDiff: false,
+        codeLines: [],
+        rawText: '',
+        diffLines: [],
+        diffTruncated: false,
+        lastCallId: ''
+      };
+      byKey.set(norm.key, entry);
+    }
+    return entry;
+  };
+
+  const visitItem = (item) => {
+    if (!item) return;
+    const kind = activityKindOf(item);
+    const meta = item.meta || {};
+    const cid = String(item.callId || item.id || '');
+    if (kind === 'read') {
+      const paths = Array.isArray(meta.paths) ? meta.paths : (meta.path ? [meta.path] : []);
+      if (paths.length) {
+        const primary = ensureEntry(paths[0]);
+        const parsed = parseReadOutputForPreview(item.outputPreview || item.detail || '');
+        if (parsed.codeLines.length) {
+          primary.codeLines = parsed.codeLines;
+          primary.rawText = parsed.rawText;
+          primary.hasCode = true;
+          primary.lastCallId = cid;
+        }
+        for (let i = 1; i < paths.length; i++) ensureEntry(paths[i]);
+      }
+    } else if (kind === 'edit') {
+      const files = Array.isArray(meta.files) ? meta.files : [];
+      for (const f of files) {
+        if (!f || !f.path) continue;
+        const entry = ensureEntry(f.path);
+        entry.added = Number(f.added) || 0;
+        entry.removed = Number(f.removed) || 0;
+        const dLines = Array.isArray(f.diffLines) ? f.diffLines : [];
+        if (dLines.length) {
+          entry.diffLines = dLines;
+          entry.diffTruncated = Boolean(f.diffTruncated);
+          entry.hasDiff = true;
+        }
+        const written = extractWrittenTextFromArgs(item, f.path, ws);
+        if (written) {
+          entry.rawText = written;
+          entry.codeLines = written.replace(/\r\n/g, '\n').split('\n').map((text, idx) => ({ n: String(idx + 1), text }));
+          entry.hasCode = true;
+        } else if ((!entry.hasCode || f.mode === 'create' || f.mode === 'overwrite') && dLines.length) {
+          const rebuilt = dLines.filter(l => l && l.type !== 'del').map(l => String(l.text || ''));
+          if (rebuilt.length) {
+            entry.rawText = rebuilt.join('\n');
+            entry.codeLines = rebuilt.map((text, idx) => ({ n: String(idx + 1), text }));
+            entry.hasCode = true;
+          }
+        }
+        entry.lastCallId = cid;
+      }
+    }
+    const children = (childrenMap && item.callId) ? (childrenMap.get(item.callId) || []) : [];
+    for (const child of children) visitItem(child);
+  };
+
+  for (const item of ordered) visitItem(item);
+  return { list: [...byKey.values()], byKey };
+};
+
 const editDetailHtml = (ws, item) => {
   const files = (item.meta && Array.isArray(item.meta.files)) ? item.meta.files : [];
   if (!files.length) {
     return `<pre class="plain-panel">${esc(item.outputPreview || item.detail || '未解析到文件改动')}</pre>`;
   }
+  const tid = threadIdOfItem(item, ws);
   return files.map(file => {
     const lines = Array.isArray(file.diffLines) ? file.diffLines : [];
-    const displayPath = fileDisplayPath(file.path, ws);
+    const norm = normalizeFilePreviewKey(file.path, ws);
+    const fKind = detectPreviewKind(norm.displayPath);
     return `
       <div class="diff-file">
         <div class="diff-head">
-          <span class="diff-path" title="${esc(file.path)}">${esc(displayPath)}</span>
+          <span class="diff-path" title="${esc(file.path)}">${esc(norm.displayPath)}</span>
           <span class="diff-mode">${esc(EDIT_MODE_LABELS[file.mode] || file.mode || '编辑')}</span>
           <span class="diff-stat"><span class="add">+${Number(file.added) || 0}</span><span class="del">-${Number(file.removed) || 0}</span></span>
+          <button type="button" class="diff-open-btn" data-action="open-file-preview" data-file-key="${esc(norm.key)}" data-thread="${esc(tid)}" title="在右侧栏预览 ${esc(norm.displayPath)}">${icon(fKind === 'html' ? 'globe' : fKind === 'md' ? 'fileText' : 'code')}<span>${fKind === 'html' ? '网页预览' : '右侧预览'}</span></button>
         </div>
         ${lines.length ? `<div class="diff-body">${lines.map(l => {
           const type = l.type === 'add' || l.type === 'del' ? l.type : 'ctx';
@@ -2843,6 +3202,11 @@ function activityCardHtml(ws, item, ctx = {}) {
   const title = activityTitleParts(ws, item);
   const acctName = accountLabelOf(item, ws);
   const durText = live ? '执行中…' : fmtDuration(item.durationMs);
+  const previewInfo = !ctx.compact ? primaryPreviewInfoOfItem(ws, item) : null;
+  const previewActive = Boolean(previewInfo && state.previewFile && state.previewFile === previewInfo.key);
+  const previewBtnHtml = previewInfo
+    ? `<button type="button" class="act-preview-btn${previewInfo.kind === 'html' ? ' html' : ''}${previewActive ? ' on' : ''}" data-action="open-file-preview" data-file-key="${esc(previewInfo.key)}" title="在右侧栏预览 ${esc(previewInfo.displayPath)}">${icon(previewInfo.kind === 'html' ? 'globe' : previewInfo.kind === 'md' ? 'fileText' : 'code')}<span>${previewInfo.kind === 'html' ? 'HTML 预览' : '预览'}</span></button>`
+    : '';
   const headHtml = `
     <div class="act-row-wrap">
       <button class="act-card-head" data-action="toggle-act" data-key="${esc(key)}" data-ws="${esc(ws.id)}" data-act-id="${esc(item.id)}" aria-expanded="${open}" title="${esc(`${item.time || ''} · ${acctName} · 点击展开详情`)}">
@@ -2857,6 +3221,7 @@ function activityCardHtml(ws, item, ctx = {}) {
         </span>
         <span class="act-chev">${icon('chevronRight')}</span>
       </button>
+      ${previewBtnHtml}
       ${ctx.compact ? `<button type="button" class="act-jump" data-action="locate-activity" data-call="${esc(item.callId || item.id)}" data-thread="${esc(threadIdOfItem(item, ws))}" title="在对话流中定位" aria-label="在对话流中定位">${icon('arrowRight')}</button>` : ''}
     </div>`;
   const inlineOutHtml = ctx.allowInlineOutput ? inlineStepPreviewHtml(ws, item, key, open) : '';
@@ -2874,10 +3239,11 @@ function activityCardHtml(ws, item, ctx = {}) {
     live ? 'live' : '',
     failed ? 'warn' : '',
     open ? 'open' : '',
-    focus ? 'focus' : ''
+    focus ? 'focus' : '',
+    previewActive ? 'preview-active' : ''
   ].filter(Boolean).join(' ');
   return `
-    <article class="${cls}" data-call-id="${esc(item.callId || item.id)}" data-kind="${kind}">
+    <article class="${cls}" data-call-id="${esc(item.callId || item.id)}" data-kind="${kind}"${previewInfo ? ` data-preview-file="${esc(previewInfo.key)}"` : ''}>
       ${headHtml}
       ${inlineOutHtml}
       ${detailHtml}
@@ -3196,8 +3562,95 @@ const renderThreadCardHtml = (ws, thr, selected) => {
 };
 
 const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter) => {
-  if (!thr) return '';
-  const isReal = !String(thr.id).startsWith('legacy:');
+const sidebarActivitySource = (ws) => {
+  if (!ws) return [];
+  return activityLogReady(ws) ? currentActivityList(ws) : allDisplayActivities(ws);
+};
+
+const renderSidebarThreadsHtml = (ws, model, selectedId) => {
+  if (!ws) return `<div class="sb-empty">暂无工作区</div>`;
+  const canCreate = ws.status !== 'stopped' && !state.busy;
+  if (!model.accountGroups.length) {
+    const hasFilter = Boolean(state.actFilterQuery.trim() || state.actClientFilter || state.actSessionFilter);
+    return `<div class="sb-empty">${hasFilter ? '当前筛选条件下无匹配对话' : '向连接器发出第一个任务或配置浏览器镜像后，对话将实时出现在这里。'}</div>`;
+  }
+  return model.accountGroups.map(g => {
+    const busy = g.status === 'running' || g.hasLive;
+    const dotCls = busy ? ' busy' : (g.status === 'offline' ? ' off' : '');
+    const itemsHtml = g.threads.length
+      ? g.threads.map(thr => {
+          const isReal = !String(thr.id).startsWith('legacy:');
+          const active = state.tab === 'activity' && selectedId === thr.id;
+          const timeStr = fmtCompactTimestamp(thr.updatedAt || thr.createdAt);
+          return `
+            <div class="thread-row-wrap${active ? ' on' : ''}">
+              <button type="button" class="thread-row" data-action="open-thread" data-thread="${esc(thr.id)}" title="${esc(thr.title)}">
+                <i class="thread-row-dot ${thr.displayStatus}"></i>
+                <span class="thread-row-title">${esc(thr.title)}</span>
+                <span class="thread-row-time">${esc(timeStr)}</span>
+              </button>
+              ${isReal ? `<button type="button" class="thread-row-rename" data-action="open-thread-rename" data-thread="${esc(thr.id)}" title="重命名对话" aria-label="重命名对话">${icon('pencil')}</button>` : ''}
+            </div>`;
+        }).join('')
+      : `<div class="sb-empty" style="padding:4px 8px 8px">暂无对话</div>`;
+    return `
+      <div class="sb-sec-label">
+        <span class="sb-sec-acct"><i class="dot-live${dotCls}"></i><span title="${esc(g.label)}">${esc(g.label)}</span></span>
+        <span class="sb-sec-right">
+          <span>${g.threads.length}</span>
+          ${g.clientId ? `<button type="button" class="sb-sec-add" data-action="new-thread" data-client="${esc(g.clientId)}" ${canCreate ? '' : 'disabled title="请先启动工作区"'} title="为 ${esc(g.label)} 新开对话" aria-label="新开对话">${icon('plus')}</button>` : ''}
+        </span>
+      </div>
+      ${itemsHtml}`;
+  }).join('');
+};
+
+const renderActivityStageHeadHtml = (ws, thr, ready, sourceLen, filteredLen) => {
+  const mirroredCount = ws ? (ws.threads || []).filter(t => Boolean(t.webChatId)).length : 0;
+  const isReal = thr && !String(thr.id).startsWith('legacy:');
+  const statusCls = !thr ? 'muted' : ((thr.mirrorStreaming || thr.isRunning) ? 'run' : (thr.status === 'archived' ? 'muted' : 'ok'));
+  const statusLabel = !thr
+    ? '● 待命'
+    : (thr.mirrorStreaming ? '● 生成中' : (thr.isRunning ? '● 进行中' : (thr.status === 'archived' ? '● 已归档' : '● 已同步')));
+  const titleText = thr ? thr.title : (ws ? `${ws.name} · 对话活动` : '对话活动');
+  const hasNarrow = Boolean(state.actClientFilter || state.actSessionFilter || state.actFilterQuery.trim());
+  const countTxt = ready
+    ? (hasNarrow ? `${filteredLen}/${sourceLen}` : `${sourceLen} 条`)
+    : `${Number(ws && ws.activityTotal) || (ws && ws.activities ? ws.activities.length : 0)} 条`;
+  return `
+    <div class="stage-head-left">
+      <span class="stage-badge ${statusCls}">${statusLabel}</span>
+      <h1 class="stage-head-title" id="stageHeadTitle" title="${esc(titleText)}">${esc(titleText)}</h1>
+      ${thr ? `<span class="stage-pill-mono">${esc(thr.accountLabel)}</span>` : ''}
+      ${isReal ? `<button type="button" class="sb-icon-btn" data-action="open-thread-rename" data-thread="${esc(thr.id)}" title="重命名对话" aria-label="重命名对话">${icon('pencil')}</button>` : ''}
+      ${state.actSessionFilter && ws ? `<button type="button" class="filter-chip" data-action="clear-act-session" title="清除连接筛选">连接：${esc(sessionLabelOf(ws, state.actSessionFilter))} ${icon('x')}</button>` : ''}
+    </div>
+    <div class="stage-head-right">
+      <span class="stage-pill-mono" id="actCountPill">${esc(countTxt)}</span>
+      <button type="button" class="btn-compact${state.streamShowOutputs ? ' on' : ''}" data-action="toggle-stream-outputs" title="切换是否在步骤下方直接内联预览命令输出与 Diff">${icon('terminalBox')}<span>${state.streamShowOutputs ? '内联输出：开' : '内联输出'}</span></button>
+      <button type="button" class="btn-compact${mirroredCount > 0 ? ' mirror-on' : ''}" data-action="open-mirror-setup" title="配置本地只读浏览器扩展，同步完整思考过程与最终 Markdown 回复">${mirroredCount > 0 ? '<i class="m-dot"></i>' : icon('globe')}<span>${mirroredCount > 0 ? `镜像 · ${mirroredCount}` : '浏览器镜像'}</span></button>
+      <button type="button" class="btn-compact" data-action="export-diagnostics" title="导出脱敏诊断包">${icon('download')}<span>诊断</span></button>
+    </div>`;
+};
+
+const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter) => {
+  if (!thr) {
+    return `
+      <div class="stream-body-wrap">
+        <div class="stream-body" id="streamBody">
+          <div class="stream-inner">
+            <section class="state-card" style="margin-top:32px;min-height:240px">
+              <h2>${hasActiveFilter ? '当前筛选条件下无匹配对话' : '等待新对话'}</h2>
+              <p>${hasActiveFilter ? '尝试清空左侧搜索词或切换账号筛选条件。' : '向连接器发出第一个任务，或点击左下角配置浏览器只读镜像扩展，实时查看思考过程、工具步骤与文件预览。'}</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+                <button type="button" class="btn-primary" data-action="open-mirror-setup">${icon('globe')}配置浏览器镜像</button>
+                <button type="button" class="btn-ghost" data-action="set-tab" data-tab="workspace">${icon('activity')}查看运行监控</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>`;
+  }
   const mirrorTurns = currentMirrorTurns(ws);
   let turns = buildHybridTurns(thr, mirrorTurns);
   const qLower = state.actFilterQuery.trim().toLowerCase();
@@ -3209,8 +3662,6 @@ const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter) => {
     });
   }
   const hasMirror = Boolean(thr.webChatId || mirrorTurns.some(t => t.threadId === thr.id));
-  const badgeTxt = thr.mirrorStreaming ? '生成中' : (thr.isRunning ? '执行中' : (thr.status === 'archived' ? '已归档' : ''));
-  const badgeCls = (thr.mirrorStreaming || thr.isRunning) ? 'running' : 'archived';
   const turnsHtml = turns.length
     ? turns.map((turn, turnIdx) => {
         const hasSteps = Array.isArray(turn.items) && turn.items.length > 0;
@@ -3263,80 +3714,194 @@ const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter) => {
       <button type="button" class="btn-compact" data-action="open-mirror-setup">${icon('globe')}配置浏览器镜像</button>
     </div>` : '';
   return `
-      <header class="stream-head">
-        <div class="stream-head-left">
-          <span class="stream-acct-pill"><i class="chain-account-dot ${thr.isRunning ? 'running' : accountStatusOf(thr.clientId, ws)}"></i>${esc(thr.accountLabel)}</span>
-          <h2 class="stream-title" title="${esc(thr.title)}">${esc(thr.title)}</h2>
-          ${badgeTxt ? `<span class="conv-badge ${badgeCls}">${esc(badgeTxt)}</span>` : ''}
-          ${isReal ? `<button type="button" class="conv-rename" data-action="open-thread-rename" data-thread="${esc(thr.id)}" title="重命名对话" aria-label="重命名对话">${icon('pencil')}</button>` : ''}
-        </div>
-        <div class="stream-head-right">
-          <button type="button" class="stream-opt-btn${state.streamShowOutputs ? ' on' : ''}" data-action="toggle-stream-outputs" title="切换是否在步骤下方直接内联预览命令输出与 Diff">${icon('terminalBox')}<span>${state.streamShowOutputs ? '内联输出：开' : '内联输出'}</span></button>
-          <button type="button" class="stream-close" data-action="close-thread" title="返回全部会话 (Esc)">${icon('x')}<span>返回全览</span></button>
-        </div>
-      </header>
       <div class="stream-body-wrap">
         <div class="stream-body" id="streamBody"><div class="stream-inner">${turnsHtml}${mirrorHintHtml}</div></div>
         <button type="button" class="stream-scroll-btn" id="streamScrollBtn" data-action="scroll-stream-bottom" title="回到底部" aria-label="回到底部">${icon('arrowDown')}</button>
       </div>`;
 };
 
-const renderStreamPaneHtml = (ws, thr, childrenMap, hasActiveFilter) => {
-  if (!thr) return `<aside class="stream-pane" id="streamPane" aria-hidden="true"></aside>`;
-  return `<aside class="stream-pane" id="streamPane" aria-label="实时对话链路" aria-hidden="false">${buildStreamPaneInnerHtml(ws, thr, childrenMap, hasActiveFilter)}</aside>`;
+const getAvailablePreviewModes = (file) => {
+  if (!file) return [];
+  const modes = [];
+  if (file.kind === 'html' && file.rawText) modes.push(['web', '网页预览', 'globe']);
+  if (file.kind === 'md' && file.rawText) modes.push(['md', '文档预览', 'fileText']);
+  if (file.hasCode) modes.push(['code', file.kind === 'html' || file.kind === 'md' ? '源码' : '代码', 'code']);
+  if (file.hasDiff) modes.push(['diff', 'Diff', 'filePen']);
+  if (!modes.length) modes.push(['code', '源码', 'code']);
+  return modes;
+};
+
+const resolvePreviewMode = (file, preferred) => {
+  const modes = getAvailablePreviewModes(file);
+  if (preferred && modes.some(([m]) => m === preferred)) return preferred;
+  return modes[0] ? modes[0][0] : 'code';
+};
+
+const buildPreviewSignature = (file, tabs, mode) => {
+  if (!file) return '';
+  return [
+    file.key,
+    mode,
+    state.previewViewport,
+    state.previewExpanded ? '1' : '0',
+    file.lastCallId || '',
+    file.rawText.length,
+    file.codeLines.length,
+    file.diffLines.length,
+    file.added,
+    file.removed,
+    tabs.map(t => t.key).join('|')
+  ].join('::');
+};
+
+const renderPreviewInnerHtml = (ws, filesData) => {
+  if (!filesData || !state.previewFile) return '';
+  const file = filesData.byKey.get(state.previewFile);
+  if (!file) return '';
+  const tabs = filesData.list.length ? filesData.list : [file];
+  const modes = getAvailablePreviewModes(file);
+  const activeMode = resolvePreviewMode(file, state.previewMode);
+  state.previewMode = activeMode;
+
+  let bodyHtml = '';
+  if (activeMode === 'web' && file.kind === 'html' && file.rawText) {
+    bodyHtml = `
+      <div class="web-stage">
+        <div class="web-frame-wrap${state.previewViewport === 'mobile' ? ' mobile' : ''}" id="webFrameWrap">
+          <iframe sandbox="allow-scripts" srcdoc="${esc(file.rawText)}" title="HTML 实时网页预览"></iframe>
+        </div>
+      </div>`;
+  } else if (activeMode === 'md' && file.kind === 'md' && file.rawText) {
+    bodyHtml = `<div class="preview-md md-body">${renderMarkdown(file.rawText, false)}</div>`;
+  } else if (activeMode === 'diff' && file.hasDiff) {
+    bodyHtml = `
+      <div class="preview-code">
+        ${file.diffLines.map(l => {
+          const type = l.type === 'add' || l.type === 'del' ? l.type : 'ctx';
+          const sign = type === 'add' ? '+' : type === 'del' ? '-' : ' ';
+          return `<div class="diff-line ${type}"><span class="sign">${sign}</span><span class="txt">${esc(l.text)}</span></div>`;
+        }).join('')}
+        ${file.diffTruncated ? `<div class="diff-more">… 改动较多，仅展示前 ${file.diffLines.length} 行</div>` : ''}
+      </div>`;
+  } else if (file.codeLines.length) {
+    bodyHtml = `
+      <div class="preview-code">
+        ${file.codeLines.map(l => `<div class="code-line"><span class="ln">${esc(l.n)}</span><span class="lc">${esc(l.text)}</span></div>`).join('')}
+      </div>`;
+  } else {
+    bodyHtml = `<div class="preview-empty"><span>该步骤暂无可预览的源码内容</span></div>`;
+  }
+
+  return `
+    <div class="preview-tabs">
+      ${tabs.map(item => `
+        <button type="button" class="preview-ftab${item.key === file.key ? ' on' : ''}" data-action="open-file-preview" data-file-key="${esc(item.key)}" title="${esc(item.displayPath)}">
+          ${icon(item.kind === 'html' ? 'globe' : item.kind === 'md' ? 'fileText' : 'code')}
+          <span>${esc(item.name)}</span>
+        </button>`).join('')}
+    </div>
+    <div class="preview-bar">
+      <div class="preview-seg-group">
+        ${modes.map(([m, lbl, ico]) => `
+          <button type="button" class="preview-seg-btn${activeMode === m ? ' on' : ''}" data-action="set-preview-mode" data-mode="${esc(m)}">
+            ${icon(ico)}<span>${esc(lbl)}</span>
+          </button>`).join('')}
+      </div>
+      <div class="preview-tools">
+        ${activeMode === 'web' ? `
+          <button type="button" class="preview-icon-btn${state.previewViewport === 'desktop' ? ' on' : ''}" data-action="set-preview-vp" data-vp="desktop" title="桌面视口" aria-label="桌面视口">${icon('monitor')}</button>
+          <button type="button" class="preview-icon-btn${state.previewViewport === 'mobile' ? ' on' : ''}" data-action="set-preview-vp" data-vp="mobile" title="390px 手机视口" aria-label="手机视口">${icon('phone')}</button>
+        ` : ''}
+        <button type="button" class="preview-icon-btn${state.previewExpanded ? ' on' : ''}" data-action="toggle-preview-expand" title="展开/还原预览栏" aria-label="展开或还原预览栏">${icon('maximize')}</button>
+        <button type="button" class="preview-icon-btn" data-action="close-preview" title="关闭预览 (Esc)" aria-label="关闭预览">${icon('x')}</button>
+      </div>
+    </div>
+    <div class="preview-path">
+      <span class="preview-path-text" title="${esc(file.rawPath)}">${esc(file.displayPath)}</span>
+      <span style="display:inline-flex;align-items:center;gap:6px;flex:none">
+        ${(file.added || file.removed) ? `<span class="diff-stat"><span class="add">+${file.added}</span><span class="del">-${file.removed}</span></span>` : ''}
+        <button type="button" class="preview-icon-btn" style="width:22px;height:22px;border-radius:6px" data-action="copy-prompt-text" data-text="${esc(file.rawPath)}" title="复制文件路径" aria-label="复制文件路径">${icon('copy')}</button>
+      </span>
+    </div>
+    <div class="preview-body">${bodyHtml}</div>
+  `;
 };
 
 const computeActivityStageData = (ws, list, opts = {}) => {
-  const hasFilter = Boolean(state.actFilterStatus !== 'all' || state.actFilterTool || state.actSessionFilter || state.actFilterQuery.trim());
+  const hasFilter = Boolean(state.actSessionFilter || state.actFilterQuery.trim());
   const model = buildThreadModel(list, ws, { includeEmpty: !hasFilter, query: state.actFilterQuery });
   let selected = state.selectedThreadId ? (model.threadsById.get(state.selectedThreadId) || null) : null;
   if (!selected && state.selectedThreadId && hasFilter) {
-    const fullModel = buildThreadModel(currentActivityList(ws), ws, { includeEmpty: true });
+    const fullModel = buildThreadModel(sidebarActivitySource(ws), ws, { includeEmpty: true });
     const baseThr = fullModel.threadsById.get(state.selectedThreadId);
     if (baseThr && (!state.actClientFilter || baseThr.accountKey === state.actClientFilter)) {
       selected = { ...baseThr, items: [] };
     }
   }
-  const isSplit = Boolean(selected);
-  const canCreate = ws && ws.status !== 'stopped' && !state.busy;
+  if (!selected && model.allThreads.length) {
+    selected = model.allThreads[0];
+    state.selectedThreadId = selected.id;
+  }
+  const filesData = selected ? collectThreadFiles(ws, selected, model.childrenMap) : { list: [], byKey: new Map() };
+  if (state.previewFile && (!selected || !filesData.byKey.has(state.previewFile))) {
+    if (activityLogReady(ws)) {
+      state.previewFile = '';
+      state.previewExpanded = false;
+      lastPreviewRenderSig = '';
+    }
+  }
+  const activePreviewFile = (selected && state.previewFile) ? (filesData.byKey.get(state.previewFile) || null) : null;
+  const hasPreview = Boolean(activePreviewFile);
   const totalThreads = model.allThreads.length;
-  const sectionsHtml = model.accountGroups.length
-    ? model.accountGroups.map(g => {
-        const sInfo = accountStatusInfo(g.status);
-        const cardsHtml = g.threads.length
-          ? `<div class="conv-grid">${g.threads.map(thr => renderThreadCardHtml(ws, thr, isSplit && selected.id === thr.id)).join('')}</div>`
-          : `<div class="empty-line">暂无对话记录</div>`;
-        return `
-          <section class="conv-acct-section" data-account-zone="${esc(g.key)}">
-            <div class="conv-acct-head">
-              <div class="conv-acct-title">
-                <i class="chain-account-dot ${sInfo.cls}"></i>
-                <span class="conv-acct-name">${esc(g.label)}</span>
-                <span class="acct-badge ${sInfo.cls}">${esc(sInfo.label)}</span>
-              </div>
-              ${g.clientId ? `<button type="button" class="conv-new-btn" data-action="new-thread" data-client="${esc(g.clientId)}" ${canCreate ? '' : 'disabled title="请先启动工作区"'}>${icon('plus')}新对话</button>` : ''}
-            </div>
-            ${cardsHtml}
-          </section>`;
-      }).join('')
-    : `<div class="card"><div class="empty-line">${opts.filtered ? '无匹配的活动记录' : '向连接器发出第一个任务后实时出现'}</div></div>`;
+  const sidebarThreadsHtml = renderSidebarThreadsHtml(ws, model, selected ? selected.id : '');
   const streamInnerHtml = buildStreamPaneInnerHtml(ws, selected, model.childrenMap, hasFilter);
-  return { model, selected, isSplit, sectionsHtml, totalThreads, streamInnerHtml, hasFilter };
+  const previewInnerHtml = hasPreview ? renderPreviewInnerHtml(ws, filesData) : '';
+  const previewSig = hasPreview ? buildPreviewSignature(activePreviewFile, filesData.list, state.previewMode) : '';
+  return { model, selected, filesData, activePreviewFile, hasPreview, previewInnerHtml, previewSig, sidebarThreadsHtml, totalThreads, streamInnerHtml, hasFilter };
 };
 
-const renderActivityStage = (ws, list, opts = {}) => {
-  const data = computeActivityStageData(ws, list, opts);
-  return `
-    <div class="act-stage${data.isSplit ? ' split' : ''}" id="actStage">
-      <div class="conv-pane" id="convPane">
-        <div class="conv-sidebar-head">
-          <span class="conv-sidebar-title">对话列表</span>
-          <span class="conv-sidebar-count" id="convSidebarCount">${data.totalThreads} 个</span>
+const renderActivityStage = (ws, opts = {}) => {
+  const log = state.activityLog;
+  const ready = activityLogReady(ws);
+  const loading = !ready && log.wsId === ws.id && log.loading;
+  const loadError = !ready && log.wsId === ws.id && !log.loading ? log.error : '';
+  const source = sidebarActivitySource(ws);
+  const filtered = filterActivities(source, ws);
+  const data = computeActivityStageData(ws, filtered, { filtered: source.length > 0 });
+  const startOpen = data.hasPreview && !opts.animatePreviewEnter;
+  const startExpanded = startOpen && state.previewExpanded;
+  lastPreviewRenderSig = data.previewSig;
+
+  if (!ready && !loading && !loadError) {
+    const wsId = ws.id;
+    queueMicrotask(() => {
+      if (state.tab === 'activity' && activeWs()?.id === wsId) void ensureActivityLog(wsId);
+    });
+  }
+
+  const headHtml = renderActivityStageHeadHtml(ws, data.selected, ready, source.length, filtered.length);
+  const jobHtml = jobBarHtml(ws);
+  const streamBodyHtml = loadError
+    ? `<div class="stream-body-wrap"><div class="stream-body" id="streamBody"><div class="stream-inner"><section class="state-card" style="margin-top:24px"><p class="err-text">${esc(loadError)}</p><button class="btn-compact" data-action="reload-activity">${icon('rotateCcw')}重试</button></section></div></div></div>`
+    : (!ready && !data.selected)
+      ? `<div class="stream-body-wrap"><div class="stream-body" id="streamBody"><div class="stream-inner"><div class="empty-line" style="padding:24px 0">正在读取对话与活动历史…</div></div></div></div>`
+      : data.streamInnerHtml;
+
+  return {
+    data,
+    html: `
+      <main class="main-stage">
+        <header class="stage-head" id="activityStageHead">${headHtml}</header>
+        ${jobHtml ? `<div class="stage-job-wrap">${jobHtml}</div>` : ''}
+        <div class="act-stage${startOpen ? ' has-preview' : ''}${startExpanded ? ' preview-expanded' : ''}" id="actStage">
+          <section class="stream-pane" id="streamPane" aria-label="实时对话链路">${streamBodyHtml}</section>
+          <div class="pane-resizer" id="paneResizer" title="拖拽调整预览宽度"></div>
+          <aside class="preview-pane${startOpen ? ' is-open' : ''}${startExpanded ? ' expanded' : ''}" id="panePreview" style="--preview-w:${state.previewWidthPct}%" aria-label="文件预览" aria-hidden="${startOpen ? 'false' : 'true'}">
+            <div class="preview-inner" id="previewInner">${data.previewInnerHtml}</div>
+          </aside>
         </div>
-        <div class="conv-pane-scroll" id="convPaneScroll">${data.sectionsHtml}</div>
-      </div>
-      ${renderStreamPaneHtml(ws, data.selected, data.model.childrenMap, data.hasFilter)}
-    </div>`;
+      </main>`
+  };
 };
 
 const recentActivitiesHtml = (ws) => {
@@ -3365,7 +3930,7 @@ const recentActivitiesHtml = (ws) => {
 
 const activityRowsHtml = (ws, list, opts = {}) => {
   if (opts && opts.recent) return recentActivitiesHtml(ws);
-  return renderActivityStage(ws, list, opts);
+  return renderActivityStage(ws, opts).html;
 };
 
 const compactActionText = (text, ws) => {
@@ -3556,21 +4121,57 @@ function sessionRosterHtml(ws) {
 }
 
 function renderTopbar(tab, showNav = true) {
+  const ws = activeWs();
   const navHtml = showNav
     ? [['workspace','工作区'],['activity','活动'],['skills','技能'],['tunnel','隧道']]
         .map(([k, lbl]) => `<button class="${tab === k ? 'on' : ''}" data-action="set-tab" data-tab="${k}" ${tab === k ? 'aria-current="page"' : ''}>${lbl}</button>`)
         .join('')
     : '';
+  const wsSwitcherHtml = showNav && !state.exited && ws ? `
+    <span class="brand-slash" aria-hidden="true">/</span>
+    <div class="ws-picker${state.wsMenuOpen ? ' open' : ''}" id="wsPicker">
+      <button type="button" class="ws-trigger ${ws.status}" id="wsTrigger" data-action="toggle-ws-menu" aria-haspopup="listbox" aria-expanded="${Boolean(state.wsMenuOpen)}" title="切换工作区">
+        <i class="ws-dot ${ws.status}"></i>
+        <span class="ws-trigger-name">${esc(ws.name)}</span>
+        <span class="ws-trigger-chev">${icon('chevronDown')}</span>
+      </button>
+      ${state.wsMenuOpen ? `
+        <div class="ws-menu" role="listbox" aria-label="选择工作区">
+          <div class="ws-menu-list">
+            ${state.workspaces.map(w => {
+              const info = statusInfo(w);
+              const active = w.id === ws.id;
+              return `
+                <button type="button" class="ws-menu-item${active ? ' on' : ''}" role="option" aria-selected="${active}" data-action="select" data-id="${esc(w.id)}">
+                  <i class="ws-dot ${w.status}"></i>
+                  <span class="ws-menu-main">
+                    <b>${esc(w.name)}</b>
+                    <small>${esc(info.chip)}</small>
+                  </span>
+                  ${active ? `<span class="ws-menu-check">${icon('check')}</span>` : ''}
+                </button>`;
+            }).join('')}
+          </div>
+          <div class="ws-menu-foot">
+            <button type="button" class="ws-menu-add" data-action="open-add">${icon('plus')}<span>新增工作区</span></button>
+          </div>
+        </div>` : ''}
+    </div>
+    <div class="ws-more${state.wsMoreOpen && state.wsMoreAnchorId === 'wsMoreBtn' ? ' open' : ''}" id="wsMore">
+      <button type="button" class="ws-more-btn" id="wsMoreBtn" data-action="toggle-ws-more" data-anchor="wsMoreBtn" aria-haspopup="menu" aria-expanded="${state.wsMoreOpen && state.wsMoreAnchorId === 'wsMoreBtn' ? 'true' : 'false'}" title="工作区目录与操作" aria-label="工作区目录与操作">${icon('more')}</button>
+    </div>` : '';
   return `
     <header class="topbar">
       <div class="topbar-inner">
-        <div class="brand"><span class="brand-mark">${icon('orbit')}</span><b>Lite</b></div>
+        <div class="brand-group">
+          <div class="brand"><span class="brand-mark">${icon('orbit')}</span><b>Lite</b></div>
+          ${wsSwitcherHtml}
+        </div>
         <nav class="topnav" aria-label="主导航">${navHtml}</nav>
         <div class="top-right">
           <button class="tunnel-pill ${state.tunnel.running ? '' : 'off'}" data-action="set-tab" data-tab="tunnel">
             <i></i>${state.tunnel.running ? '隧道正常' : '隧道已停'}
           </button>
-          <button class="top-add" data-action="open-add" ${state.exited ? 'disabled' : ''}>${icon('plus')}新增</button>
           <button class="icon-circle" data-action="exit-all" title="全部停止并退出" aria-label="全部停止并退出" ${state.exited ? 'disabled' : ''}>${icon('power')}</button>
         </div>
       </div>
@@ -3681,14 +4282,364 @@ function restoreViewState(root, snap) {
   }
 }
 
-function render() {
+function clearPreviewCloseCleanup() {
+  if (previewCloseTimer) {
+    clearTimeout(previewCloseTimer);
+    previewCloseTimer = null;
+  }
+  if (previewCloseEndHandler) {
+    const pane = document.getElementById('panePreview');
+    if (pane) pane.removeEventListener('transitionend', previewCloseEndHandler);
+    previewCloseEndHandler = null;
+  }
+}
+
+function getWsMoreAnchor() {
+  if (state.wsMoreAnchorId) {
+    const el = document.getElementById(state.wsMoreAnchorId);
+    if (el) return el;
+  }
+  return document.getElementById('wsMoreBtn') || document.getElementById('heroWsMoreBtn');
+}
+
+function positionWsMoreMenu() {
+  const menu = document.getElementById('wsMoreMenu');
+  const btn = getWsMoreAnchor();
+  if (!menu || !btn) return;
+  const pad = 8;
+  const gap = 6;
+  const vw = Math.min(window.innerWidth, window.visualViewport ? window.visualViewport.width : window.innerWidth);
+  const vh = Math.min(window.innerHeight, window.visualViewport ? window.visualViewport.height : window.innerHeight);
+  const tr = btn.getBoundingClientRect();
+  const mr = menu.getBoundingClientRect();
+  const menuW = Math.min(mr.width || 268, Math.max(180, vw - pad * 2));
+  const menuH = Math.min(mr.height || 200, Math.max(120, vh - pad * 2));
+
+  let left = tr.left + menuW <= vw - pad ? tr.left : (tr.right - menuW);
+  left = Math.max(pad, Math.min(left, vw - menuW - pad));
+
+  let top = tr.bottom + gap;
+  if (top + menuH > vh - pad) {
+    const aboveTop = tr.top - menuH - gap;
+    top = aboveTop >= pad ? aboveTop : (vh - menuH - pad);
+  }
+  top = Math.max(pad, Math.min(top, vh - menuH - pad));
+
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(top)}px`;
+  menu.style.visibility = 'visible';
+}
+
+function syncWsMoreTriggerStates() {
+  const topWrap = document.getElementById('wsMore');
+  const topBtn = document.getElementById('wsMoreBtn');
+  const heroBtn = document.getElementById('heroWsMoreBtn');
+  const openTop = Boolean(state.wsMoreOpen && state.wsMoreAnchorId === 'wsMoreBtn');
+  const openHero = Boolean(state.wsMoreOpen && state.wsMoreAnchorId === 'heroWsMoreBtn');
+  if (topWrap) topWrap.classList.toggle('open', openTop);
+  if (topBtn) topBtn.setAttribute('aria-expanded', openTop ? 'true' : 'false');
+  if (heroBtn) {
+    heroBtn.classList.toggle('open', openHero);
+    heroBtn.setAttribute('aria-expanded', openHero ? 'true' : 'false');
+  }
+}
+
+function renderWsMorePortal() {
+  const portal = document.getElementById('wsMorePortal');
+  const ws = activeWs();
+  const anchor = getWsMoreAnchor();
+  if (!portal) return;
+
+  if (!state.wsMoreOpen || state.exited || !ws || !anchor) {
+    state.wsMoreOpen = false;
+    state.wsMoreAnchorId = '';
+    syncWsMoreTriggerStates();
+    portal.innerHTML = '';
+    return;
+  }
+
+  syncWsMoreTriggerStates();
+  const canDelete = state.workspaces.length > 1;
+  portal.innerHTML = `
+    <div class="ws-more-menu" id="wsMoreMenu" role="menu" aria-label="工作区操作" style="visibility:hidden">
+      <div class="ws-dir-box">
+        <span class="ws-dir-label">
+          <span class="ws-dir-label-left">${icon('folder')}<span>项目目录</span></span>
+          ${ws.branch ? `<span>${esc(ws.branch)}</span>` : ''}
+        </span>
+        <code class="ws-dir-path">${esc(ws.path)}</code>
+      </div>
+      <button type="button" class="ws-more-item" role="menuitem" data-action="copy-ws-path">${icon('copy')}<span>复制项目目录</span></button>
+      <button type="button" class="ws-more-item" role="menuitem" data-action="copy-url">${icon('globe')}<span>复制 MCP 地址</span></button>
+      <div class="ws-more-sep" role="separator"></div>
+      <button type="button" class="ws-more-item" role="menuitem" data-action="open-edit">${icon('pencil')}<span>编辑工作区配置</span></button>
+      <button type="button" class="ws-more-item danger" role="menuitem" data-action="open-delete" ${canDelete ? '' : 'disabled title="至少保留一个工作区"'}>${icon('trash')}<span>删除工作区</span></button>
+    </div>
+  `;
+  positionWsMoreMenu();
+  const menu = document.getElementById('wsMoreMenu');
+  if (menu) {
+    void menu.offsetWidth;
+    menu.classList.add('show');
+  }
+}
+
+function closeWsMore() {
+  if (!state.wsMoreOpen) return false;
+  state.wsMoreOpen = false;
+  state.wsMoreAnchorId = '';
+  renderWsMorePortal();
+  return true;
+}
+
+function closeWsMenuInPlace() {
+  if (!state.wsMenuOpen) return false;
+  state.wsMenuOpen = false;
+  const picker = document.getElementById('wsPicker');
+  if (picker) {
+    picker.classList.remove('open');
+    const trigger = document.getElementById('wsTrigger');
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    const menu = picker.querySelector('.ws-menu');
+    if (menu) menu.remove();
+  }
+  return true;
+}
+
+function closeAllMenusInPlace() {
+  const closedMore = closeWsMore();
+  const closedPicker = closeWsMenuInPlace();
+  return closedMore || closedPicker;
+}
+
+function getCurrentThreadFilesData() {
+  const ws = activeWs();
+  if (!ws || state.tab !== 'activity' || !activityLogReady(ws) || !state.selectedThreadId) return null;
+  const source = currentActivityList(ws);
+  const filtered = filterActivities(source, ws);
+  const data = computeActivityStageData(ws, filtered, { filtered: source.length > 0 });
+  return data.isSplit ? { ws, data } : null;
+}
+
+function syncActivePreviewRows() {
+  document.querySelectorAll('.act-card[data-preview-file]').forEach(card => {
+    const active = Boolean(state.previewFile) && card.dataset.previewFile === state.previewFile;
+    card.classList.toggle('preview-active', active);
+    const btn = card.querySelector('.act-preview-btn[data-file-key]');
+    if (btn) btn.classList.toggle('on', active);
+  });
+}
+
+function updatePreviewPaneDOM() {
+  const inner = document.getElementById('previewInner');
+  if (!inner || !state.previewFile) return;
+  const res = getCurrentThreadFilesData();
+  if (!res || !res.data.hasPreview) return;
+  inner.innerHTML = res.data.previewInnerHtml;
+  lastPreviewRenderSig = res.data.previewSig;
+}
+
+function openFilePreview(fileKey, opts = {}) {
+  const normKey = String(fileKey || '').trim().toLowerCase();
+  if (!normKey) return;
+  closeAllMenusInPlace();
+  clearPreviewCloseCleanup();
+
+  const stage = document.getElementById('actStage');
+  const pane = document.getElementById('panePreview');
+  const inner = document.getElementById('previewInner');
+  const targetThread = opts.threadId || state.selectedThreadId;
+
+  if (state.tab === 'activity' && stage && pane && inner && stage.classList.contains('split') && (!opts.threadId || opts.threadId === state.selectedThreadId)) {
+    const ws = activeWs();
+    if (!ws || !activityLogReady(ws)) return;
+    const source = currentActivityList(ws);
+    const filtered = filterActivities(source, ws);
+    const hasFilter = Boolean(state.actSessionFilter || state.actFilterQuery.trim());
+    const model = buildThreadModel(filtered, ws, { includeEmpty: !hasFilter, query: state.actFilterQuery });
+    const selected = state.selectedThreadId ? (model.threadsById.get(state.selectedThreadId) || null) : null;
+    if (!selected) return;
+    const filesData = collectThreadFiles(ws, selected, model.childrenMap);
+    const file = filesData.byKey.get(normKey);
+    if (!file) {
+      showToast('当前对话中未找到可预览的文件内容');
+      return;
+    }
+
+    const isSameFile = state.previewFile === file.key && pane.classList.contains('is-open');
+    if (isSameFile) return;
+
+    const wasOpen = Boolean(state.previewFile) && pane.classList.contains('is-open');
+    state.previewFile = file.key;
+    state.previewMode = resolvePreviewMode(file, '');
+    inner.style.minWidth = '';
+    inner.innerHTML = renderPreviewInnerHtml(ws, filesData);
+    lastPreviewRenderSig = buildPreviewSignature(file, filesData.list, state.previewMode);
+    syncActivePreviewRows();
+
+    if (!wasOpen) {
+      if (window.innerWidth > 960 && stage.clientWidth > 0) {
+        const targetW = state.previewExpanded
+          ? stage.clientWidth
+          : Math.max(Math.min(360, stage.clientWidth * 0.5), stage.clientWidth * (state.previewWidthPct / 100));
+        inner.style.minWidth = `${Math.round(targetW)}px`;
+        previewCloseTimer = setTimeout(() => {
+          if (state.previewFile && inner) inner.style.minWidth = '';
+          previewCloseTimer = null;
+        }, 320);
+      }
+      pane.style.setProperty('--preview-w', `${state.previewWidthPct}%`);
+      pane.setAttribute('aria-hidden', 'false');
+      void pane.offsetWidth;
+      stage.classList.add('has-preview');
+      pane.classList.add('is-open');
+      if (state.previewExpanded) {
+        stage.classList.add('preview-expanded');
+        pane.classList.add('expanded');
+      }
+    }
+    return;
+  }
+
+  state.tab = 'activity';
+  if (targetThread) state.selectedThreadId = targetThread;
+  state.previewFile = normKey;
+  state.previewMode = '';
+  render({ animatePreviewEnter: true });
+  const ws = activeWs();
+  if (ws && !activityLogReady(ws)) void ensureActivityLog(ws.id);
+}
+
+function closeFilePreview(opts = {}) {
+  if (!state.previewFile) return;
+  clearPreviewCloseCleanup();
+  const stage = document.getElementById('actStage');
+  const pane = document.getElementById('panePreview');
+  const inner = document.getElementById('previewInner');
+
+  state.previewFile = '';
+  state.previewExpanded = false;
+  lastPreviewRenderSig = '';
+  syncActivePreviewRows();
+
+  if (!stage || !pane || !inner) return;
+  pane.setAttribute('aria-hidden', 'true');
+
+  if (opts.immediate) {
+    stage.classList.remove('has-preview', 'preview-expanded', 'is-resizing');
+    pane.classList.remove('is-open', 'expanded');
+    inner.innerHTML = '';
+    inner.style.minWidth = '';
+    return;
+  }
+
+  if (window.innerWidth > 960 && pane.offsetWidth > 0) {
+    inner.style.minWidth = `${Math.max(340, pane.offsetWidth)}px`;
+  }
+  stage.classList.remove('has-preview', 'preview-expanded', 'is-resizing');
+  pane.classList.remove('is-open', 'expanded');
+
+  const finalizeClose = () => {
+    clearPreviewCloseCleanup();
+    if (!state.previewFile) {
+      inner.innerHTML = '';
+      inner.style.minWidth = '';
+    }
+  };
+  previewCloseEndHandler = (ev) => {
+    if (ev.target === pane && (ev.propertyName === 'width' || ev.propertyName === 'height' || ev.propertyName === 'transform')) {
+      finalizeClose();
+    }
+  };
+  pane.addEventListener('transitionend', previewCloseEndHandler);
+  previewCloseTimer = setTimeout(finalizeClose, 340);
+}
+
+function bindResizer() {
+  const handle = document.getElementById('paneResizer');
+  const stage = document.getElementById('actStage');
+  const pane = document.getElementById('panePreview');
+  const inner = document.getElementById('previewInner');
+  if (!handle || !stage || !pane) return;
+  handle.onmousedown = (e) => {
+    if (!state.previewFile || !pane.classList.contains('is-open')) return;
+    e.preventDefault();
+    closeAllMenusInPlace();
+    clearPreviewCloseCleanup();
+    if (inner) inner.style.minWidth = '';
+    handle.classList.add('dragging');
+    stage.classList.add('is-resizing');
+    document.body.classList.add('col-resizing');
+    const rect = stage.getBoundingClientRect();
+    const convPane = document.getElementById('convPane');
+    const convW = convPane ? convPane.getBoundingClientRect().width : 0;
+    const onMove = (ev) => {
+      const rightPx = rect.right - ev.clientX;
+      const totalW = Math.max(rect.width, 1);
+      const minPct = Math.min(42, (360 / totalW) * 100);
+      const maxAvailablePx = Math.max(360, totalW - convW - 290);
+      const maxPct = Math.max(minPct, Math.min(68, (maxAvailablePx / totalW) * 100));
+      const pct = Math.round(Math.max(minPct, Math.min(maxPct, (rightPx / totalW) * 100)) * 10) / 10;
+      state.previewWidthPct = pct;
+      state.previewExpanded = false;
+      pane.classList.remove('expanded');
+      stage.classList.remove('preview-expanded');
+      pane.style.setProperty('--preview-w', `${state.previewWidthPct}%`);
+    };
+    const onUp = () => {
+      handle.classList.remove('dragging');
+      stage.classList.remove('is-resizing');
+      document.body.classList.remove('col-resizing');
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('blur', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    window.addEventListener('blur', onUp);
+  };
+}
+
+function render(opts = {}) {
+  clearPreviewCloseCleanup();
   const appEl = document.getElementById('app');
   const viewSnap = captureViewState(appEl);
   const finishRender = () => {
     restoreViewState(appEl, viewSnap);
+    renderWsMorePortal();
     if (state.tab === 'activity') {
       syncActStageHeight();
       bindStreamScrollTracking();
+      bindResizer();
+      if (opts.animatePreviewEnter && state.previewFile) {
+        const stage = document.getElementById('actStage');
+        const pane = document.getElementById('panePreview');
+        const inner = document.getElementById('previewInner');
+        if (stage && pane && stage.classList.contains('split')) {
+          if (inner && window.innerWidth > 960 && stage.clientWidth > 0) {
+            const targetW = state.previewExpanded
+              ? stage.clientWidth
+              : Math.max(Math.min(360, stage.clientWidth * 0.5), stage.clientWidth * (state.previewWidthPct / 100));
+            inner.style.minWidth = `${Math.round(targetW)}px`;
+            previewCloseTimer = setTimeout(() => {
+              if (state.previewFile && inner) inner.style.minWidth = '';
+              previewCloseTimer = null;
+            }, 340);
+          }
+          void pane.offsetWidth;
+          requestAnimationFrame(() => {
+            if (state.tab === 'activity' && state.previewFile) {
+              pane.setAttribute('aria-hidden', 'false');
+              stage.classList.add('has-preview');
+              pane.classList.add('is-open');
+              if (state.previewExpanded) {
+                stage.classList.add('preview-expanded');
+                pane.classList.add('expanded');
+              }
+            }
+          });
+        }
+      }
     }
   };
 
@@ -3701,6 +4652,7 @@ function render() {
           <p>全部工作区、后台任务与隧道已停止。如需继续使用，请重新运行启动脚本。</p>
         </section>
       </main>`;
+    renderWsMorePortal();
     return;
   }
 
@@ -3713,6 +4665,7 @@ function render() {
           <p>正在读取工作区与隧道状态。</p>
         </section>
       </main>`;
+    renderWsMorePortal();
     return;
   }
 
@@ -3726,6 +4679,7 @@ function render() {
           <button class="btn-primary" data-action="reload-state">重试连接</button>
         </section>
       </main>`;
+    renderWsMorePortal();
     return;
   }
 
@@ -3743,24 +4697,11 @@ function render() {
           <button class="btn-primary" data-action="open-add">${icon('plus')}新增工作区</button>
         </section>
       </main>`;
+    renderWsMorePortal();
     return;
   }
 
-  const showChips = tab !== 'tunnel' && state.workspaces.length > 0;
-  const chipsHtml = showChips ? `
-    <div class="chips">
-      ${state.workspaces.map(w => {
-        const info = statusInfo(w);
-        const ico = w.status === 'running' ? 'activity' : (w.status === 'idle' ? 'arrowRight' : 'layers');
-        return `
-          <button class="chip ${w.id === ws.id ? 'on ' : ''}${w.status}" data-action="select" data-id="${esc(w.id)}">
-            <span class="chip-dot">${icon(ico)}</span>
-            <span><b>${esc(w.name)}</b><small>${esc(info.chip)}</small></span>
-          </button>`;
-      }).join('')}
-      <button class="chip chip-add" data-action="open-add">${icon('plus')}新建</button>
-    </div>
-  ` : '';
+  const chipsHtml = '';
 
   let bodyHtml = '';
   if (tab === 'tunnel') {
@@ -3818,7 +4759,7 @@ function render() {
               <div class="hero-top-right">
                 ${ws.readOnly ? `<span class="state-chip readonly">只读</span>` : ''}
                 <span class="state-chip ${sm.cls}">${sm.label}</span>
-                <button class="kebab" data-action="open-ws-actions" title="编辑 / 删除" aria-label="工作区操作">${icon('more')}</button>
+                <button type="button" class="kebab${state.wsMoreOpen && state.wsMoreAnchorId === 'heroWsMoreBtn' ? ' open' : ''}" id="heroWsMoreBtn" data-action="toggle-ws-more" data-anchor="heroWsMoreBtn" aria-haspopup="menu" aria-expanded="${state.wsMoreOpen && state.wsMoreAnchorId === 'heroWsMoreBtn' ? 'true' : 'false'}" title="工作区目录与操作" aria-label="工作区操作">${icon('more')}</button>
               </div>
             </div>
             <div class="pathline">
@@ -3930,14 +4871,19 @@ function render() {
     const loading = !ready && log.wsId === ws.id && log.loading;
     const loadError = !ready && log.wsId === ws.id && !log.loading ? log.error : '';
     const source = ready ? currentActivityList(ws) : [];
-    const tools = [...new Set(source.map(a => a.tool).filter(Boolean))].sort();
     const filtered = filterActivities(source, ws);
     const accounts = aggregateAccountSummaries(ws);
     const fallbackTotal = Number(ws.activityTotal) || (ws.activities || []).length;
-    const countText = ready ? `${filtered.length} / ${source.length} 条` : `${fallbackTotal} 条`;
+    const hasNarrowFilter = Boolean(state.actClientFilter || state.actSessionFilter || state.actFilterQuery.trim());
+    const countText = ready
+      ? (hasNarrowFilter ? `${filtered.length} / ${source.length} 条` : `${source.length} 条`)
+      : `${fallbackTotal} 条`;
     let listHtml = '';
     if (ready) {
-      listHtml = activityRowsHtml(ws, filtered, { filtered: source.length > 0 });
+      listHtml = activityRowsHtml(ws, filtered, {
+        filtered: source.length > 0,
+        animatePreviewEnter: Boolean(opts.animatePreviewEnter)
+      });
     } else if (loading) {
       listHtml = `<div class="empty-line">正在读取活动历史…</div>`;
     } else if (loadError) {
@@ -3951,46 +4897,27 @@ function render() {
       });
     }
     const mirroredCount = (ws.threads || []).filter(t => Boolean(t.webChatId)).length;
+    const showAcctSelect = accounts.length > 1 || Boolean(state.actClientFilter);
     bodyHtml = `
       <div class="subview act-view">
-        <div class="subhead">
-          <div>
-            <h1>${esc(ws.name)} · 对话活动</h1>
-          </div>
-          <div class="subhead-actions">
+        <div class="act-header">
+          <div class="act-head-left">
+            <h1>对话活动</h1>
             <span class="pill-count" id="actCountPill">${esc(countText)}</span>
+            ${state.actSessionFilter ? `<button type="button" class="filter-chip" data-action="clear-act-session" title="清除连接筛选">连接：${esc(sessionLabelOf(ws, state.actSessionFilter))} ${icon('x')}</button>` : ''}
+          </div>
+          <div class="act-head-tools">
+            <input class="filter-input act-search" id="actSearchInput" type="search" value="${esc(state.actFilterQuery)}" placeholder="搜索原话、路径、命令或输出…" autocomplete="off" aria-label="搜索活动">
+            ${showAcctSelect ? `
+              <select class="filter-select act-acct-select" id="actClientSelect" aria-label="按账号筛选">
+                <option value="">全部账号 (${accounts.length})</option>
+                ${accounts.map(a => {
+                  const label = a.label || accountLabelOf(a, ws);
+                  return `<option value="${esc(a.key)}" ${state.actClientFilter === a.key ? 'selected' : ''}>${esc(label)} · ${a.calls}</option>`;
+                }).join('')}
+              </select>` : ''}
             <button class="btn-compact${mirroredCount > 0 ? ' mirror-on' : ''}" data-action="open-mirror-setup" title="配置本地只读浏览器扩展，同步思考过程与最终 Markdown 回复">${mirroredCount > 0 ? '<i class="m-dot"></i>' : icon('globe')}<span>${mirroredCount > 0 ? `浏览器镜像 · ${mirroredCount}` : '浏览器镜像'}</span></button>
             <button class="btn-compact" data-action="export-diagnostics">${icon('download')}导出诊断</button>
-          </div>
-        </div>
-        <div class="act-sticky-bar">
-          ${accounts.length ? `
-            <div class="session-row" id="actSessionRow" aria-label="按账号筛选">
-              ${accounts.map(a => {
-                const on = state.actClientFilter === a.key;
-                const statusInfo = accountStatusInfo(a.status);
-                const label = a.label || accountLabelOf(a, ws);
-                return `
-                  <button type="button" class="session-pill ${statusInfo.cls} ${on ? 'on' : ''}" data-action="set-act-client" data-client="${esc(a.key)}" aria-pressed="${on}" title="${esc(`${a.clientId || '未知账号'} · ${statusInfo.label} · 点击按账号筛选`)}">
-                    <i class="s-dot ${statusInfo.cls}"></i>
-                    <span>${esc(label)}</span>
-                    <span class="s-cnt">${a.calls} 次</span>
-                    ${a.errors > 0 ? `<span class="s-err">${a.errors} 错</span>` : ''}
-                  </button>`;
-              }).join('')}
-            </div>` : ''}
-          <div class="act-filter-bar">
-            <div class="filter-pills" role="group" aria-label="按状态筛选">
-              <button class="filter-pill ${state.actFilterStatus === 'all' ? 'on' : ''}" data-action="set-act-status" data-status="all">全部</button>
-              <button class="filter-pill ${state.actFilterStatus === 'ok' ? 'on' : ''}" data-action="set-act-status" data-status="ok">成功</button>
-              <button class="filter-pill ${state.actFilterStatus === 'err' ? 'on' : ''}" data-action="set-act-status" data-status="err">失败</button>
-            </div>
-            ${state.actSessionFilter ? `<button type="button" class="filter-chip" data-action="clear-act-session" title="清除会话筛选">连接：${esc(sessionLabelOf(ws, state.actSessionFilter))} ${icon('x')}</button>` : ''}
-            <select class="filter-select" id="actToolSelect" aria-label="按工具筛选">
-              <option value="">全部工具</option>
-              ${tools.map(t => `<option value="${esc(t)}" ${state.actFilterTool === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
-            </select>
-            <input class="filter-input" id="actSearchInput" type="search" value="${esc(state.actFilterQuery)}" placeholder="搜索原话、路径、命令或输出…" autocomplete="off" aria-label="搜索活动">
           </div>
         </div>
         ${jobBarHtml(ws)}
@@ -4004,7 +4931,7 @@ function render() {
       <div class="subview">
         <div class="subhead">
           <div>
-            <h1>${esc(ws.name)} · 已发现技能</h1>
+            <h1>已发现技能</h1>
             <p>启动时注入名称与路径，正文按需读取。可按工作区单独启用或停用。</p>
           </div>
           <span class="pill-count">${enabledCount} / ${skills.length} 启用</span>
@@ -4668,18 +5595,9 @@ function updateFilteredActivityDom(opts = {}) {
     : state.streamStickBottom;
 
   const source = currentActivityList(ws);
-  const tools = [...new Set(source.map(a => a.tool).filter(Boolean))].sort();
-  const selectEl = document.getElementById('actToolSelect');
-  if (selectEl) {
-    const existing = Array.from(selectEl.options || []).slice(1).map(o => o.value);
-    const changed = existing.length !== tools.length || tools.some((t, i) => t !== existing[i]);
-    if (changed) {
-      selectEl.innerHTML = `<option value="">全部工具</option>${tools.map(t => `<option value="${esc(t)}" ${state.actFilterTool === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}`;
-    }
-    if (state.actFilterTool && !tools.includes(state.actFilterTool)) {
-      state.actFilterTool = '';
-      selectEl.value = '';
-    }
+  const clientSelectEl = document.getElementById('actClientSelect');
+  if (clientSelectEl && clientSelectEl.value !== state.actClientFilter) {
+    clientSelectEl.value = state.actClientFilter;
   }
   const filtered = filterActivities(source, ws);
   const listEl = document.getElementById('actListContainer');
@@ -4687,6 +5605,8 @@ function updateFilteredActivityDom(opts = {}) {
   const stageEl = document.getElementById('actStage');
   const convScrollEl = document.getElementById('convPaneScroll');
   const streamPaneEl = document.getElementById('streamPane');
+  const previewPaneEl = document.getElementById('panePreview');
+  const previewInnerEl = document.getElementById('previewInner');
 
   if (stageEl && convScrollEl && streamPaneEl && listEl && listEl.contains(stageEl)) {
     const data = computeActivityStageData(ws, filtered, { filtered: source.length > 0 });
@@ -4697,12 +5617,38 @@ function updateFilteredActivityDom(opts = {}) {
     streamPaneEl.setAttribute('aria-hidden', data.isSplit ? 'false' : 'true');
     if (data.isSplit) streamPaneEl.setAttribute('aria-label', '实时对话链路');
     stageEl.classList.toggle('split', data.isSplit);
+    if (previewPaneEl && previewInnerEl) {
+      if (data.hasPreview) {
+        if (data.previewSig !== lastPreviewRenderSig) {
+          previewInnerEl.innerHTML = data.previewInnerHtml;
+          lastPreviewRenderSig = data.previewSig;
+        }
+        previewPaneEl.style.setProperty('--preview-w', `${state.previewWidthPct}%`);
+        previewPaneEl.setAttribute('aria-hidden', 'false');
+        stageEl.classList.add('has-preview');
+        previewPaneEl.classList.add('is-open');
+        stageEl.classList.toggle('preview-expanded', state.previewExpanded);
+        previewPaneEl.classList.toggle('expanded', state.previewExpanded);
+      } else {
+        clearPreviewCloseCleanup();
+        lastPreviewRenderSig = '';
+        stageEl.classList.remove('has-preview', 'preview-expanded', 'is-resizing');
+        previewPaneEl.classList.remove('is-open', 'expanded');
+        previewPaneEl.setAttribute('aria-hidden', 'true');
+        previewInnerEl.innerHTML = '';
+        previewInnerEl.style.minWidth = '';
+      }
+    }
   } else if (listEl) {
     listEl.innerHTML = activityRowsHtml(ws, filtered, { filtered: source.length > 0 });
   }
-  if (countEl) countEl.textContent = `${filtered.length} / ${source.length} 条`;
+  if (countEl) {
+    const hasNarrowFilter = Boolean(state.actClientFilter || state.actSessionFilter || state.actFilterQuery.trim());
+    countEl.textContent = hasNarrowFilter ? `${filtered.length} / ${source.length} 条` : `${source.length} 条`;
+  }
 
   syncActStageHeight();
+  bindResizer();
 
   const nextConv = document.getElementById('convPaneScroll');
   if (nextConv) nextConv.scrollTop = prevConvTop;
@@ -4912,15 +5858,100 @@ async function createNewThreadForClient(clientId) {
   }
 }
 
-document.getElementById('app').addEventListener('click', async (e) => {
+async function handleAppActionClick(e) {
   const el = e.target.closest('[data-action]');
   if (!el || el.disabled) return;
-  const { action, id, tab, key, job, status, skill, client, session, scope, path, alias, call, thread, text, thoughtKey, autoOpen } = el.dataset;
+  const { action, id, tab, key, job, status, skill, client, session, scope, path, alias, call, thread, text, thoughtKey, autoOpen, anchor, fileKey, mode, vp } = el.dataset;
   const ws = activeWs();
 
-  if (action === 'reload-state') { await loadInitialState(); return; }
+  if (action === 'reload-state') { closeAllMenusInPlace(); await loadInitialState(); return; }
+  if (action === 'toggle-ws-menu') {
+    closeWsMore();
+    state.wsMenuOpen = !state.wsMenuOpen;
+    render();
+    return;
+  }
+  if (action === 'toggle-ws-more') {
+    closeWsMenuInPlace();
+    const targetAnchor = anchor || el.id || 'wsMoreBtn';
+    if (state.wsMoreOpen && state.wsMoreAnchorId === targetAnchor) {
+      closeWsMore();
+    } else {
+      state.wsMoreOpen = true;
+      state.wsMoreAnchorId = targetAnchor;
+      renderWsMorePortal();
+    }
+    return;
+  }
+  if (action === 'copy-ws-path' && ws) {
+    closeWsMore();
+    const ok = await copyText(ws.path);
+    showToast(ok ? `已复制项目目录：${ws.path}` : '复制失败', !ok);
+    return;
+  }
+  if (action === 'open-edit' && ws) {
+    closeAllMenusInPlace();
+    state.editingId = ws.id;
+    state.overlay = 'edit-ws';
+    renderOverlay();
+    return;
+  }
+  if (action === 'open-delete' && ws) {
+    closeAllMenusInPlace();
+    state.overlay = 'confirm-delete';
+    renderOverlay();
+    return;
+  }
+  if (action === 'open-file-preview' && fileKey) {
+    openFilePreview(fileKey, { threadId: thread || '' });
+    return;
+  }
+  if (action === 'set-preview-mode' && mode) {
+    if (state.previewMode === mode) return;
+    state.previewMode = mode;
+    updatePreviewPaneDOM();
+    return;
+  }
+  if (action === 'set-preview-vp' && vp) {
+    if (state.previewViewport === vp) return;
+    state.previewViewport = vp;
+    const wrap = document.getElementById('webFrameWrap');
+    if (wrap) {
+      wrap.classList.toggle('mobile', vp === 'mobile');
+      document.querySelectorAll('[data-action="set-preview-vp"]').forEach(btn => {
+        btn.classList.toggle('on', btn.dataset.vp === vp);
+      });
+      const res = getCurrentThreadFilesData();
+      if (res && res.data.hasPreview) lastPreviewRenderSig = res.data.previewSig;
+    } else {
+      updatePreviewPaneDOM();
+    }
+    return;
+  }
+  if (action === 'toggle-preview-expand') {
+    if (!state.previewFile) return;
+    state.previewExpanded = !state.previewExpanded;
+    const stage = document.getElementById('actStage');
+    const pane = document.getElementById('panePreview');
+    if (stage && pane) {
+      stage.classList.toggle('preview-expanded', state.previewExpanded);
+      pane.classList.toggle('expanded', state.previewExpanded);
+      el.classList.toggle('on', state.previewExpanded);
+      const res = getCurrentThreadFilesData();
+      if (res && res.data.hasPreview) lastPreviewRenderSig = res.data.previewSig;
+    } else {
+      render();
+    }
+    return;
+  }
+  if (action === 'close-preview') {
+    closeFilePreview();
+    return;
+  }
   if (action === 'select') {
+    closeAllMenusInPlace();
     state.activeId = id;
+    state.wsMenuOpen = false;
     state.showDoneTodos = false;
     state.sessionRosterExpanded = false;
     state.expandedActs.clear();
@@ -4928,17 +5959,24 @@ document.getElementById('app').addEventListener('click', async (e) => {
     state.expandedThoughts.clear();
     state.collapsedThoughts.clear();
     state.selectedThreadId = '';
-    state.actFilterStatus = 'all';
-    state.actFilterTool = '';
+    state.previewFile = '';
+    state.previewExpanded = false;
+    lastPreviewRenderSig = '';
     state.actFilterQuery = '';
     state.actClientFilter = '';
     state.actSessionFilter = '';
     state.focusCallId = '';
     render();
+    if (state.tab === 'activity') {
+      const cur = activeWs();
+      if (cur) void ensureActivityLog(cur.id, { silent: activityLogReady(cur) });
+    }
     return;
   }
   if (action === 'set-tab') {
+    closeAllMenusInPlace();
     state.tab = tab;
+    state.wsMenuOpen = false;
     state.focusCallId = '';
     render();
     if (tab === 'activity') {
@@ -4947,48 +5985,17 @@ document.getElementById('app').addEventListener('click', async (e) => {
     }
     return;
   }
-  if (action === 'set-act-status' && status) {
-    state.actFilterStatus = status;
-    state.focusCallId = '';
-    document.querySelectorAll('.filter-pill[data-action="set-act-status"]').forEach(b => {
-      b.classList.toggle('on', b.dataset.status === status);
-    });
-    updateFilteredActivityDom();
-    return;
-  }
-  if (action === 'set-act-client') {
-    const nextKey = client || '';
-    const hadSession = Boolean(state.actSessionFilter);
-    state.actClientFilter = state.actClientFilter === nextKey ? '' : nextKey;
-    state.actSessionFilter = '';
-    state.focusCallId = '';
-    if (ws && state.selectedThreadId) {
-      const source = activityLogReady(ws) ? currentActivityList(ws) : [];
-      const model = buildThreadModel(filterActivities(source, ws), ws, { includeEmpty: true });
-      if (!model.threadsById.has(state.selectedThreadId)) {
-        state.selectedThreadId = model.allThreads[0]?.id || '';
-      }
-    }
-    if (hadSession || !activityLogReady(ws)) {
-      render();
-      return;
-    }
-    document.querySelectorAll('.session-pill[data-action="set-act-client"]').forEach(b => {
-      const active = b.dataset.client === state.actClientFilter;
-      b.classList.toggle('on', active);
-      b.setAttribute('aria-pressed', String(active));
-    });
-    updateFilteredActivityDom({ forceBottom: Boolean(state.selectedThreadId) });
-    return;
-  }
   if (action === 'select-account' && client) {
+    closeAllMenusInPlace();
     state.actClientFilter = client;
     state.actSessionFilter = '';
-    state.actFilterStatus = 'all';
-    state.actFilterTool = '';
     state.actFilterQuery = '';
     state.selectedThreadId = '';
+    state.previewFile = '';
+    state.previewExpanded = false;
+    lastPreviewRenderSig = '';
     state.tab = 'activity';
+    state.wsMenuOpen = false;
     state.focusCallId = '';
     render();
     const cur = activeWs();
@@ -5002,13 +6009,16 @@ document.getElementById('app').addEventListener('click', async (e) => {
     return;
   }
   if (action === 'select-session' && session) {
+    closeAllMenusInPlace();
     state.actSessionFilter = session;
     state.actClientFilter = '';
-    state.actFilterStatus = 'all';
-    state.actFilterTool = '';
     state.actFilterQuery = '';
     state.selectedThreadId = '';
+    state.previewFile = '';
+    state.previewExpanded = false;
+    lastPreviewRenderSig = '';
     state.tab = 'activity';
+    state.wsMenuOpen = false;
     state.focusCallId = '';
     render();
     const cur = activeWs();
@@ -5081,7 +6091,7 @@ document.getElementById('app').addEventListener('click', async (e) => {
     return;
   }
   if (action === 'toggle-done') { state.showDoneTodos = !state.showDoneTodos; render(); return; }
-  if (action === 'open-add') { state.overlay = 'add'; state.editingId = null; renderOverlay(); return; }
+  if (action === 'open-add') { state.wsMenuOpen = false; state.overlay = 'add'; state.editingId = null; render(); renderOverlay(); return; }
   if (action === 'open-ws-actions') { state.overlay = 'ws-actions'; renderOverlay(); return; }
   if (action === 'open-alias') {
     state.editingClientId = (ws && ws.lastClient) || null;
@@ -5128,9 +6138,16 @@ document.getElementById('app').addEventListener('click', async (e) => {
     return;
   }
   if (action === 'open-thread' && thread) {
+    closeAllMenusInPlace();
     const needTabSwitch = state.tab !== 'activity';
+    const switchingThread = state.selectedThreadId !== thread;
     state.tab = 'activity';
     state.selectedThreadId = thread;
+    if (switchingThread) {
+      state.previewFile = '';
+      state.previewExpanded = false;
+      lastPreviewRenderSig = '';
+    }
     state.focusCallId = '';
     state.streamStickBottom = true;
     if (needTabSwitch) {
@@ -5154,7 +6171,11 @@ document.getElementById('app').addEventListener('click', async (e) => {
     return;
   }
   if (action === 'close-thread') {
+    closeAllMenusInPlace();
     state.selectedThreadId = '';
+    state.previewFile = '';
+    state.previewExpanded = false;
+    lastPreviewRenderSig = '';
     state.focusCallId = '';
     updateFilteredActivityDom();
     return;
@@ -5226,6 +6247,7 @@ document.getElementById('app').addEventListener('click', async (e) => {
   }
 
   if (action === 'copy-url' && ws) {
+    closeWsMore();
     const ok = await copyText(`https://${ws.host}/mcp`);
     showToast(ok ? '已复制 MCP 地址' : '复制失败', !ok);
     return;
@@ -5298,21 +6320,63 @@ document.getElementById('app').addEventListener('click', async (e) => {
       render();
     }
   }
-});
+}
+
+document.getElementById('app').addEventListener('click', handleAppActionClick);
+document.getElementById('wsMorePortal').addEventListener('click', handleAppActionClick);
 
 document.getElementById('app').addEventListener('input', (e) => {
   if (e.target && e.target.id === 'actSearchInput') {
+    closeAllMenusInPlace();
     state.actFilterQuery = e.target.value;
     updateFilteredActivityDom();
   }
 });
 
 document.getElementById('app').addEventListener('change', (e) => {
-  if (e.target && e.target.id === 'actToolSelect') {
-    state.actFilterTool = e.target.value;
-    updateFilteredActivityDom();
+  if (e.target && e.target.id === 'actClientSelect') {
+    const ws = activeWs();
+    const hadSession = Boolean(state.actSessionFilter);
+    state.actClientFilter = e.target.value || '';
+    state.actSessionFilter = '';
+    state.focusCallId = '';
+    if (ws && state.selectedThreadId) {
+      const source = activityLogReady(ws) ? currentActivityList(ws) : [];
+      const model = buildThreadModel(filterActivities(source, ws), ws, { includeEmpty: true });
+      if (!model.threadsById.has(state.selectedThreadId)) {
+        state.selectedThreadId = model.allThreads[0]?.id || '';
+      }
+    }
+    if (hadSession || !ws || !activityLogReady(ws)) {
+      render();
+      return;
+    }
+    updateFilteredActivityDom({ forceBottom: Boolean(state.selectedThreadId) });
   }
 });
+
+document.addEventListener('click', (e) => {
+  if (state.wsMenuOpen && e.target && !e.target.closest('#wsPicker')) {
+    closeWsMenuInPlace();
+  }
+  if (state.wsMoreOpen && e.target && !e.target.closest('#wsMore, #heroWsMoreBtn, #wsMoreMenu')) {
+    closeWsMore();
+  }
+});
+
+function handleAutoCloseMenus(e) {
+  if (!state.wsMoreOpen && !state.wsMenuOpen) return;
+  if (e && e.type === 'scroll' && e.target && e.target.closest && e.target.closest('#wsMoreMenu, .ws-menu')) {
+    return;
+  }
+  closeAllMenusInPlace();
+}
+
+window.addEventListener('scroll', handleAutoCloseMenus, true);
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', handleAutoCloseMenus);
+  window.visualViewport.addEventListener('scroll', handleAutoCloseMenus);
+}
 
 document.getElementById('overlay').addEventListener('change', (e) => {
   if (e.target && e.target.id === 'wsReadOnly') {
@@ -5538,12 +6602,16 @@ document.getElementById('app').addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && state.overlay) {
+  if (e.key === 'Escape' && (state.wsMoreOpen || state.wsMenuOpen)) {
+    closeAllMenusInPlace();
+  } else if (e.key === 'Escape' && state.overlay) {
     state.overlay = null;
     state.editingClientId = null;
     state.editingLease = null;
     state.editingThreadId = null;
     renderOverlay();
+  } else if (e.key === 'Escape' && state.tab === 'activity' && state.previewFile) {
+    closeFilePreview();
   } else if (e.key === 'Escape' && state.tab === 'activity' && state.selectedThreadId) {
     state.selectedThreadId = '';
     state.focusCallId = '';
@@ -5559,6 +6627,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('resize', () => {
+  handleAutoCloseMenus();
   if (state.tab === 'activity') syncActStageHeight();
 });
 

@@ -726,7 +726,8 @@ export class ActivityStore {
     this.updateMirroredThreadStmt = this.database.sqlite.prepare(
       `update lite_threads
        set client_id = case when ? != ? then ? else client_id end,
-           title = case when ? != '' and (trim(title) = '' or title = ? or (topic_key is not null and topic_key = ?)) then ? else title end,
+           title = case when ? != '' then ? else title end,
+           topic_key = case when ? != '' then ? else topic_key end,
            status = 'active',
            updated_at = ?
        where id = ?`,
@@ -1154,16 +1155,30 @@ export class ActivityStore {
       }
     } else {
       const needsClientUpdate = clientKey !== UNASSIGNED_CLIENT_KEY && threadRow.client_id !== clientKey;
-      const needsTitleUpdate = Boolean(fallbackTitle && !threadRow.title.trim());
+      const firstTurnFallback = incomingTurns[0]?.userText ? incomingTurns[0].userText.slice(0, 60) : "";
+      const curTitle = threadRow.title.trim();
+      const curIsFallbackPlaceholder = Boolean(
+        !threadRow.topic_key &&
+          firstTurnFallback &&
+          (curTitle === firstTurnFallback ||
+            curTitle.replace(/^(?:你说|You said)\s+/i, "") === firstTurnFallback),
+      );
+      const nextTitle = !curTitle
+        ? fallbackTitle
+        : cleanTitle && curIsFallbackPlaceholder && cleanTitle !== curTitle
+          ? cleanTitle
+          : "";
+      const nextTopicKey = nextTitle && cleanTitle ? topicKey : "";
+      const needsTitleUpdate = Boolean(nextTitle);
       if (needsClientUpdate || needsTitleUpdate) {
         this.updateMirroredThreadStmt.run(
           clientKey,
           UNASSIGNED_CLIENT_KEY,
           clientKey,
-          fallbackTitle,
-          threadRow.title,
-          topicKey,
-          fallbackTitle,
+          nextTitle,
+          nextTitle,
+          nextTopicKey,
+          nextTopicKey,
           nowIso,
           threadRow.id,
         );

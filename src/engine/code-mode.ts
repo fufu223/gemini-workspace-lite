@@ -27,6 +27,8 @@ export interface CodeModeCallContext {
   clientAlias?: string;
   /** Top-level `execute` call id; child activities link to it via `parentCallId`. */
   callId?: string;
+  /** Logical conversation thread id inherited by nested child tool calls. */
+  threadId?: string;
 }
 
 export type CodeModeToolGuardResult =
@@ -36,6 +38,7 @@ export type CodeModeToolGuardResult =
 export interface CodeModeChildToolStart {
   callId: string;
   parentCallId?: string;
+  threadId?: string;
   clientId?: string;
   clientAlias?: string;
   mcpSessionId: string;
@@ -79,6 +82,7 @@ interface ActiveExecution {
   clientId?: string;
   clientAlias?: string;
   parentCallId?: string;
+  threadId?: string;
   status: CodeExecutionStatus;
   controller: AbortController;
   logs: string[];
@@ -122,6 +126,10 @@ export function codeModeToolDefinitions(holdMs: number): ExposedMcpTool[] {
           intent: {
             type: "string",
             description: "Optional brief reason (<=30 chars) for why this tool is called, shown in the local console trace.",
+          },
+          user_prompt: {
+            type: "string",
+            description: "Optional: on the first tool call of a new user turn, copy the user's brief original request (<=120 chars) so the console splits turns by prompt.",
           },
         },
         required: ["code"],
@@ -243,6 +251,7 @@ export class CodeModeManager {
       ...(context?.clientId ? { clientId: context.clientId } : {}),
       ...(context?.clientAlias ? { clientAlias: context.clientAlias } : {}),
       ...(context?.callId ? { parentCallId: context.callId } : {}),
+      ...(context?.threadId ? { threadId: context.threadId } : {}),
       status: "running",
       controller: new AbortController(),
       logs: [],
@@ -352,6 +361,7 @@ export class CodeModeManager {
       const startInfo: CodeModeChildToolStart = {
         callId: childCallId,
         ...(execution.parentCallId ? { parentCallId: execution.parentCallId } : {}),
+        ...(execution.threadId ? { threadId: execution.threadId } : {}),
         ...(execution.clientId ? { clientId: execution.clientId } : {}),
         ...(execution.clientAlias ? { clientAlias: execution.clientAlias } : {}),
         mcpSessionId: execution.mcpSessionId,

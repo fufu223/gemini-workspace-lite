@@ -39,6 +39,8 @@ v1.0.0 控制台 API 契约：
 | POST | `/api/workspaces/:id/jobs/:jobId/terminate` | 终止指定的跨会话后台命令 |
 | POST | `/api/workspaces/:id/client-alias` | 设置任意指定 `clientId` 的本地别名（最长 60 字，空值恢复自动短标识）；仅改配置并热更新运行时与 SSE，不重启工作区 |
 | POST | `/api/workspaces/:id/session-alias` | 设置指定 MCP 会话（`sessionId`）的本地显示名（最长 24 字，空值清除；上限 200 条；`stateless` 拒绝）；仅改配置不重启工作区 |
+| POST | `/api/workspaces/:id/threads/new` | 为指定账户（`clientId`）手动新开逻辑对话线程，并将该账户先前的活跃线程归档；返回 `{ thread, workspace }` 并广播 SSE |
+| POST | `/api/workspaces/:id/threads/:threadId/rename` | 重命名指定逻辑对话线程（`title`，最长 80 字，空值恢复默认标题）；返回 `{ thread, workspace }` 并广播 SSE |
 | GET | `/api/diagnostics` | 返回脱敏诊断 JSON（`version`、`mcpPort`、`consolePort`、`platform`、`nodeVersion`、`uptimeSec`、`tunnel` 摘要、`gateway` 诊断）；传 `?download=1` 附加 `Content-Disposition: attachment; filename="lite-diagnostics.json"`，绝不包含 `ownerToken` 或任何凭据 |
 | POST | `/api/tunnel/start` · `/stop` | 启动 / 停止 Lite 托管的 cloudflared 子进程并记录末尾日志 |
 | POST | `/api/exit-all` | 停止全部工作区与后台任务、停止隧道并释放实例锁后退出 Lite |
@@ -53,8 +55,9 @@ v1.0.0 控制台 API 契约：
 
 **工作区（服务端 model，前端镜像）**
 
-`id, name, path, host, aliasHosts[], status('running'|'idle'|'stopped'), sessions, subagents（兼容字段，等于 activeSessions）, activeSessions, runningJobs, updated, lastClient, clientAlias, lastTool, autoState, branch, progress(0..1), progressText, taskTitle, handoff, todos[], jobs[], skills[], activities[], activityTotal, readOnly, pathJail, codeMode, writeLease, writeLeases[], archivedCount, sessionSummaries[], accountSummaries[]`
+`id, name, path, host, aliasHosts[], status('running'|'idle'|'stopped'), sessions, subagents（兼容字段，等于 activeSessions）, activeSessions, runningJobs, updated, lastClient, clientAlias, lastTool, autoState, branch, progress(0..1), progressText, taskTitle, handoff, todos[], jobs[], skills[], activities[], activityTotal, readOnly, pathJail, codeMode, writeLease, writeLeases[], archivedCount, sessionSummaries[], accountSummaries[], threads[]`
 
+- `threads[]`：`{ id, clientId, title, status('active'|'archived'), createdAt, updatedAt, running }`；每个账户默认长期复用同一条活跃逻辑对话（不受云端 MCP 连接池轮换或空闲时间切碎），直到用户在控制台点击「+ 新对话」才归档旧对话并新开线程；历史 SQLite 行首次打开时自动回填到所属账户的活跃线程
 - `sessions`：仍处于打开状态的 MCP 连接数；`activeSessions`：正在执行工具或近 45 秒内调用过工具的 MCP 会话数；`runningJobs`：运行中的后台任务数（与 `activeSessions` 分开统计，不再取 `max` 混算）
 - `writeLease`（兼容字段）：`null` 或 `{ holderClientId, holderAlias, acquiredAt, expiresAt }`，取当前最高优先级（workspace 优先、其次 inFlight、再按到期时间）的一条租约
 - `writeLeases[]`：`{ scope('file'|'workspace'), path?, holderClientId, holderAlias, acquiredAt, expiresAt, inFlight }`；文件租约按 `path.resolve` 规范化（Windows key 统一小写）；`inFlight=true` 表示正在执行写入工具，结束后自动转为短保护窗口（默认 25 秒，工作区 `writeLeaseTtlMs` 可覆盖），窗口内仍阻止其他账号写入相同路径；同一账号可重入并刷新
@@ -64,13 +67,13 @@ v1.0.0 控制台 API 契约：
   - 标签来源：`config.clientAliases[clientId]`（手动/OAuth 授权填写）> `shortClientId(clientId)`；短 ID 会剥离 `gemini-workspace-` 等固定前缀并取 UUID 前 6 位（如 `#a3f2c1`），不再截断成相同前缀
   - `readStoppedSnapshot` 同步基于 `oauth_clients` 与历史活动聚合 `accountSummaries`，所有账号状态为 `offline`，`writeLeases=[]`
 - `skills[]`：`{ name, description, path, source?, enabled? }`
-- `activities[]`：`{ id, callId?, parentCallId?, intent?, time, createdAt, tool, icon, session, clientId?, clientAlias?, text, state('ok'|'warn'|'run'), meta, detail, argsPreview?, outputPreview?, durationMs, isError, phase? }`
+- `activities[]`：`{ id, callId?, parentCallId?, threadId?, userPrompt?, intent?, time, createdAt, tool, icon, session, clientId?, clientAlias?, text, state('ok'|'warn'|'run'), meta, detail, argsPreview?, outputPreview?, durationMs, isError, phase? }`
   - `meta` 为脱敏且限长的结构化对象，按 `kind` 区分：`read`（`path`/`paths`、`startLine`、`endLine`、`totalLines`、`lineCount`）、`edit`（`files[{ path, mode('edit'|'create'|'overwrite'|'append'), added, removed, diffLines[{type:'ctx'|'add'|'del', text}], diffTruncated? }]`，单文件最多 60 行 Diff、行宽 260 字，整包 JSON 上限约 20KB）、`search`（`cwd`、`queries[{type, pattern}]`、`matchCount?`、`fileCount?`）、`shell`（`summary`、`cleanCommand`、`rawCommand`、`exitCode?`、`isBackground?`）、`script`（`executionId?`、`childCount`、`logsPreview?`）、`handoff`（`title?`、`todosCount?`、`doneCount?`）或 `generic`
-  - `argsPreview` 与 `outputPreview` 独立保留（均经 `redactSecrets`），不再互相覆盖；`intent` 为工具可选参数（≤30 字建议，存储限长 80 字）
-  - 实时 SSE `type:"activity"` 负载：`phase:"start"` 携带 `id:"live:<callId>"`、`callId`、`parentCallId?`、`state:"run"`、`meta`；完成时 `phase:"finish"` 携带最终 `id`、`durationMs`、`state`、`meta`、`detail`；前端按 `callId` 原地合并，不产生重复行
+  - `argsPreview` 与 `outputPreview` 独立保留（均经 `redactSecrets`），不再互相覆盖；`intent`（限长 80 字）与 `userPrompt`（限长 240 字，均经脱敏）为工具可选参数
+  - 实时 SSE `type:"activity"` 负载：`phase:"start"` 携带 `id:"live:<callId>"`、`callId`、`parentCallId?`、`threadId?`、`userPrompt?`、`state:"run"`、`meta`；完成时 `phase:"finish"` 携带最终 `id`、`durationMs`、`state`、`meta`、`detail`；前端按 `callId` 原地合并，不产生重复行
 - `jobs[]`：`id, command, toolSummary, running, status, startedAt, elapsed, exitCode, logPath, outputTail?`
 - `todos[]`：`text, status('done'|'doing'|'todo')`
-- 持久化：`data/workspaces.json`（工作区清单、全局选项、`clientAliases`、`sessionAliases`）；`data/workspaces/<id>/auth.json`、`data/workspaces/<id>/gemini-workspace.sqlite`、`logs/`、`data/.lite.lock`；SQLite `mcp_activity_calls` 通过幂等 `ALTER TABLE` 增量增加 `call_id`、`parent_call_id`、`intent`、`meta_json` 列，兼容旧库存量行（缺失时按 `args_json`/`output_preview` 重新推导 `meta`）；**Owner Password 与 `consoleAuthToken` 只留在本地敏感文件或当前启动终端横幅，不写入本契约、诊断包或续接指令**。
+- 持久化：`data/workspaces.json`（工作区清单、全局选项、`clientAliases`、`sessionAliases`）；`data/workspaces/<id>/auth.json`、`data/workspaces/<id>/gemini-workspace.sqlite`、`logs/`、`data/.lite.lock`；SQLite 新增 `lite_threads` 表，并在 `mcp_activity_calls` 通过幂等 `ALTER TABLE` 增量增加 `call_id`、`parent_call_id`、`intent`、`meta_json`、`thread_id`、`user_prompt` 列，兼容旧库存量行；**Owner Password 与 `consoleAuthToken` 只留在本地敏感文件或当前启动终端横幅，不写入本契约、诊断包或续接指令**。
 
 **全局 UI 状态（仅前端）**
 

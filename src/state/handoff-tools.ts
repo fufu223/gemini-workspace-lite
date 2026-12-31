@@ -29,6 +29,10 @@ export function handoffToolDefinitions(): ExposedMcpTool[] {
             maximum: 30,
             default: 15,
           },
+          user_prompt: {
+            type: "string",
+            description: "Optional: on the first tool call of a new user turn, copy the user's brief original request (<=120 chars) so the console splits turns by prompt.",
+          },
         },
       }),
     },

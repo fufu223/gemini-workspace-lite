@@ -66,11 +66,25 @@ export function migrateDatabase(sqlite: SqliteDatabase): void {
         call_id text,
         parent_call_id text,
         intent text,
-        meta_json text
+        meta_json text,
+        thread_id text,
+        user_prompt text
       );
 
       create index if not exists mcp_activity_calls_session_idx
         on mcp_activity_calls(mcp_session_id, id desc);
+
+      create table if not exists lite_threads (
+        id text primary key,
+        client_id text not null,
+        title text not null default '',
+        status text not null default 'active',
+        created_at text not null,
+        updated_at text not null
+      );
+
+      create index if not exists lite_threads_client_status_idx
+        on lite_threads(client_id, status, updated_at desc);
 
       create table if not exists lite_tasks (
         id integer primary key autoincrement,
@@ -122,8 +136,17 @@ export function migrateDatabase(sqlite: SqliteDatabase): void {
     if (!existingActivityColumns.has("meta_json")) {
       sqlite.exec("alter table mcp_activity_calls add column meta_json text");
     }
+    if (!existingActivityColumns.has("thread_id")) {
+      sqlite.exec("alter table mcp_activity_calls add column thread_id text");
+    }
+    if (!existingActivityColumns.has("user_prompt")) {
+      sqlite.exec("alter table mcp_activity_calls add column user_prompt text");
+    }
     sqlite.exec(
       "create index if not exists mcp_activity_calls_call_id_idx on mcp_activity_calls(call_id)",
+    );
+    sqlite.exec(
+      "create index if not exists mcp_activity_calls_thread_id_idx on mcp_activity_calls(thread_id, id desc)",
     );
 
     const hasOAuthMigration = sqlite

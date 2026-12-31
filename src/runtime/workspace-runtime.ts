@@ -26,7 +26,12 @@ import {
   mapToolIcon,
   formatLocalTime,
 } from "../engine/activity-store.js";
-import { buildActivityMeta, extractIntent } from "../engine/activity-meta.js";
+import {
+  buildActivityMeta,
+  extractExplicitThreadId,
+  extractIntent,
+  extractUserPrompt,
+} from "../engine/activity-meta.js";
 import {
   AgyBridge,
   buildServerInstructions,
@@ -72,6 +77,7 @@ import {
   type SessionRosterStatus,
   type SessionSummary,
   type SkillSummary,
+  type ThreadSummary,
   type TodoItem,
   type WorkspaceConfig,
   type WorkspaceSnapshot,
@@ -343,7 +349,7 @@ function activitySelectColumns(sqlite: DatabaseSync, withClientId: boolean): str
     "duration_ms",
     "is_error",
   ];
-  for (const optional of ["call_id", "parent_call_id", "intent", "meta_json"]) {
+  for (const optional of ["call_id", "parent_call_id", "intent", "meta_json", "thread_id", "user_prompt"]) {
     if (hasColumn(sqlite, "mcp_activity_calls", optional)) cols.push(optional);
   }
   return cols.join(", ");
@@ -408,6 +414,7 @@ export class WorkspaceRuntime {
   private readonly sessions = new Map<string, ActiveMcpSession>();
   private readonly sessionActivity = new Map<string, SessionActivityState>();
   private readonly sessionMeta = new Map<string, SessionMeta>();
+  private readonly inFlightThreads = new Map<string, number>();
   private nextSessionOrdinal = 1;
   private readonly startedAt = new Date().toISOString();
   private subagentSweepTimer?: NodeJS.Timeout;
@@ -834,6 +841,14 @@ export class WorkspaceRuntime {
         || summarizeActivityText(toolName, argsJson)
       ).slice(0, 120);
       const intent = extractIntent(args);
+      const userPrompt = extractUserPrompt(args);
+      const explicitThreadId = extractExplicitThreadId(args);
+      const threadId = this.activityStore.resolveOrCreateThread(clientId, {
+        ...(explicitThreadId ? { explicitThreadId } : {}),
+        ...(userPrompt ? { defaultTitle: userPrompt } : {}),
+        at: startedAt,
+      });
+      this.inFlightThreads.set(threadId, (this.inFlightThreads.get(threadId) ?? 0) + 1);
 
       const tracked: SessionActivityState = this.sessionActivity.get(activityKey) ?? {
         lastToolCallAt: startMs,
@@ -856,6 +871,8 @@ export class WorkspaceRuntime {
         "activity",
         this.buildLiveActivityStart({
           callId,
+          threadId,
+          ...(userPrompt ? { userPrompt } : {}),
           toolName,
           sessionKey: activityKey,
           clientId,
@@ -881,6 +898,7 @@ export class WorkspaceRuntime {
             ...(clientId ? { clientId } : {}),
             ...(clientAlias ? { clientAlias } : {}),
             callId,
+            threadId,
           });
         }
       } catch (err) {
@@ -899,6 +917,9 @@ export class WorkspaceRuntime {
         } catch {
           // Ignore lease release failures here; bookkeeping already ran.
         }
+        const remThread = (this.inFlightThreads.get(threadId) ?? 1) - 1;
+        if (remThread <= 0) this.inFlightThreads.delete(threadId);
+        else this.inFlightThreads.set(threadId, remThread);
         const current = this.sessionActivity.get(activityKey);
         if (current) {
           current.inFlight = Math.max(0, current.inFlight - 1);
@@ -927,6 +948,8 @@ export class WorkspaceRuntime {
         durationMs,
         isError: Boolean(result.isError),
         callId,
+        threadId,
+        ...(userPrompt ? { userPrompt } : {}),
         ...(intent ? { intent } : {}),
       });
 
@@ -988,6 +1011,8 @@ export class WorkspaceRuntime {
   private buildLiveActivityStart(params: {
     callId: string;
     parentCallId?: string;
+    threadId?: string;
+    userPrompt?: string;
     toolName: string;
     sessionKey: string;
     clientId?: string;
@@ -997,12 +1022,15 @@ export class WorkspaceRuntime {
   }): ActivityItem {
     const argsJson = serializeArgsForStorage(params.args);
     const intent = extractIntent(params.args);
+    const userPrompt = params.userPrompt || extractUserPrompt(params.args);
     const clientId = params.clientId?.trim() || undefined;
     const customAlias = (params.customAlias ?? "").trim();
     return {
       id: `live:${params.callId}`,
       callId: params.callId,
       ...(params.parentCallId ? { parentCallId: params.parentCallId } : {}),
+      ...(params.threadId ? { threadId: params.threadId } : {}),
+      ...(userPrompt ? { userPrompt } : {}),
       ...(intent ? { intent } : {}),
       time: formatLocalTime(params.startedAt),
       createdAt: params.startedAt,
@@ -1032,6 +1060,7 @@ export class WorkspaceRuntime {
         this.buildLiveActivityStart({
           callId: info.callId,
           ...(info.parentCallId ? { parentCallId: info.parentCallId } : {}),
+          ...(info.threadId ? { threadId: info.threadId } : {}),
           toolName: info.tool,
           sessionKey: info.mcpSessionId,
           clientId,
@@ -1060,6 +1089,7 @@ export class WorkspaceRuntime {
         isError: info.isError,
         callId: info.callId,
         ...(info.parentCallId ? { parentCallId: info.parentCallId } : {}),
+        ...(info.threadId ? { threadId: info.threadId } : {}),
       });
       this.emitEvent("activity", { ...activity, phase: "finish" as const });
       this.emitWorkspaceSnapshot();
@@ -1356,6 +1386,20 @@ export class WorkspaceRuntime {
     return this.emitWorkspaceSnapshotNow();
   }
 
+  createThread(clientId: string, title = ""): { thread: ThreadSummary; snapshot: WorkspaceSnapshot } {
+    const thread = this.activityStore.createNewThread(clientId, title);
+    const snapshot = this.emitWorkspaceSnapshotNow();
+    return { thread, snapshot };
+  }
+
+  renameThread(threadId: string, title: string): { thread: ThreadSummary; snapshot: WorkspaceSnapshot } | null {
+    const running = new Set(this.inFlightThreads.keys());
+    const thread = this.activityStore.renameThread(threadId, title, running);
+    if (!thread) return null;
+    const snapshot = this.emitWorkspaceSnapshotNow();
+    return { thread, snapshot };
+  }
+
   getDiagnostics(): WorkspaceDiagnostics {
     const snap = this.getSnapshot();
     const jobs = snap.jobs;
@@ -1426,6 +1470,7 @@ export class WorkspaceRuntime {
       : null;
     const accountSummaries = this.buildAccountSummariesLive(now, sessionSummaries, writeLeases);
     this.lastAccountStatusSignature = accountStatusSignature(accountSummaries);
+    const threads = this.activityStore.listThreads(new Set(this.inFlightThreads.keys()));
 
     return {
       id: this.config.id,
@@ -1461,6 +1506,7 @@ export class WorkspaceRuntime {
       archivedCount: this.handoffStore.countArchivedTasks(),
       sessionSummaries,
       accountSummaries,
+      threads,
     };
   }
 
@@ -1628,6 +1674,7 @@ export class WorkspaceRuntime {
     let sessionSummaries: SessionSummary[] = [];
     let registeredClients: RegisteredClientInfo[] = [];
     let clientActivityStats: ClientActivityStat[] = [];
+    let threads: ThreadSummary[] = [];
 
     if (existsSync(dbFile)) {
       let sqlite: DatabaseSync | undefined;
@@ -1822,6 +1869,25 @@ export class WorkspaceRuntime {
             });
           }
         }
+        if (tableExists(sqlite, "lite_threads")) {
+          const threadRows = sqlite
+            .prepare(
+              `SELECT id, client_id, title, status, created_at, updated_at
+               FROM lite_threads
+               ORDER BY CASE WHEN status = 'active' THEN 0 ELSE 1 END, updated_at DESC
+               LIMIT 60`,
+            )
+            .all() as Array<Record<string, unknown>>;
+          threads = threadRows.map((row) => ({
+            id: String(row.id ?? ""),
+            clientId: String(row.client_id ?? "") === "__unassigned__" ? "" : String(row.client_id ?? ""),
+            title: String(row.title ?? ""),
+            status: row.status === "archived" ? "archived" : "active",
+            createdAt: String(row.created_at ?? ""),
+            updatedAt: String(row.updated_at ?? ""),
+            running: false,
+          }));
+        }
       } catch {
         // Fall back to minimal stopped snapshot if DB is unreadable.
       } finally {
@@ -1882,6 +1948,7 @@ export class WorkspaceRuntime {
       archivedCount,
       sessionSummaries,
       accountSummaries,
+      threads,
     };
   }
 

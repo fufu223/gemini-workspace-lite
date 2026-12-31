@@ -1534,6 +1534,86 @@ describe("Gemini Workspace Lite P0/P1/P2 leases, accounts and traces", () => {
     assert.ok(!JSON.stringify(pemEdit).includes("AAAA"), "PEM block must not leak in edit_file diff meta");
     assert.ok(JSON.stringify(pemEdit).includes("[REDACTED_PRIVATE_KEY]"));
   });
+
+  it("merges multi-pool MCP sessions into one persistent thread per account, supports new/rename APIs, user_prompt redaction and clean read_slices summary", async () => {
+    await releaseAll();
+    // Open a second MCP session for accountA (simulating Gemini Web cloud worker pool)
+    const initA2 = await mcpRpc(mcpPort, host, accountA.accessToken, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "a-pool-2", version: "1" } },
+    });
+    assert.ok(initA2.sessionId && initA2.sessionId !== sidA, "Pool worker gets a distinct MCP session ID");
+    const sidA2 = initA2.sessionId!;
+
+    const r1 = await callTool(accountA, sidA, "read_slices", {
+      cwd: wsDir,
+      slices: [{ path: "seed.txt", ranges: [[1, 2]] }],
+      user_prompt: "帮我排查鉴权逻辑 Bearer super-secret-prompt-token-999",
+    });
+    assert.equal(r1.isError, false, r1.text);
+
+    const r2 = await callTool(accountA, sidA2, "read_file", {
+      Path: join(wsDir, "notes.txt"),
+      StartLine: 1,
+      EndLine: 2,
+    });
+    assert.equal(r2.isError, false, r2.text);
+
+    // Both calls across different MCP sessions must land on the exact same logical thread
+    const actsRes = await httpReq(consolePort, { path: `/api/workspaces/${wsId}/activities?limit=50` });
+    assert.equal(actsRes.status, 200);
+    const { activities } = JSON.parse(actsRes.body) as { activities: ActivityItem[] };
+    const sliceAct = activities.find((a) => a.tool === "read_slices");
+    const fileAct = activities.find((a) => a.tool === "read_file" && a.session === sidA2);
+    assert.ok(sliceAct && fileAct, "Both pool-session calls must be recorded");
+    assert.ok(sliceAct!.threadId && sliceAct!.threadId === fileAct!.threadId, "Calls across MCP pool sessions must share one persistent threadId");
+    assert.ok(sliceAct!.userPrompt?.includes("帮我排查鉴权逻辑"), "user_prompt must be persisted");
+    assert.ok(!sliceAct!.userPrompt?.includes("super-secret-prompt-token-999"), "user_prompt must redact secrets");
+    assert.ok(sliceAct!.userPrompt?.includes("[REDACTED]"));
+    assert.ok(!sliceAct!.text.toLowerCase().includes("read_slices"), `Clean summary must omit raw tool name, got: ${sliceAct!.text}`);
+    assert.ok(sliceAct!.text.includes("seed.txt"), `Clean summary should reference target file, got: ${sliceAct!.text}`);
+    if (sliceAct!.meta.kind === "read") {
+      assert.ok(sliceAct!.meta.path?.endsWith("seed.txt"), "read_slices meta.path should resolve relative path against cwd");
+    }
+
+    // Rename thread via REST API
+    const oldThreadId = sliceAct!.threadId!;
+    const renameRes = await httpReq(consolePort, {
+      method: "POST",
+      path: `/api/workspaces/${wsId}/threads/${encodeURIComponent(oldThreadId)}/rename`,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "鉴权排查专题" }),
+    });
+    assert.equal(renameRes.status, 200, renameRes.body);
+    const renamedSnap = (JSON.parse(renameRes.body) as { workspace: WorkspaceSnapshot }).workspace;
+    assert.equal(renamedSnap.threads.find((t) => t.id === oldThreadId)?.title, "鉴权排查专题");
+
+    // Start a new thread via REST API: old thread becomes archived, subsequent calls land on new thread
+    const newThrRes = await httpReq(consolePort, {
+      method: "POST",
+      path: `/api/workspaces/${wsId}/threads/new`,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ clientId: accountA.clientId, title: "第二阶段优化" }),
+    });
+    assert.equal(newThrRes.status, 200, newThrRes.body);
+    const createdPayload = JSON.parse(newThrRes.body) as { thread: { id: string; status: string }; workspace: WorkspaceSnapshot };
+    const newThreadId = createdPayload.thread.id;
+    assert.ok(newThreadId && newThreadId !== oldThreadId);
+    assert.equal(createdPayload.workspace.threads.find((t) => t.id === oldThreadId)?.status, "archived");
+    assert.equal(createdPayload.workspace.threads.find((t) => t.id === newThreadId)?.status, "active");
+
+    const r3 = await callTool(accountA, sidA, "read_file", {
+      Path: join(wsDir, "seed.txt"),
+      user_prompt: "开始第二阶段重构",
+    });
+    assert.equal(r3.isError, false, r3.text);
+    const actsAfter = JSON.parse((await httpReq(consolePort, { path: `/api/workspaces/${wsId}/activities?limit=20` })).body) as { activities: ActivityItem[] };
+    const latest = actsAfter.activities[0]!;
+    assert.equal(latest.threadId, newThreadId, "New call must bind to newly opened active thread");
+    assert.equal(latest.userPrompt, "开始第二阶段重构");
+  });
 });
 
 describe("Gemini Workspace Lite activity schema migration", () => {
@@ -1575,7 +1655,7 @@ describe("Gemini Workspace Lite activity schema migration", () => {
       const migrated = openDatabase(stateDir);
       const cols = (migrated.sqlite.prepare("pragma table_info(mcp_activity_calls)").all() as Array<{ name?: string }>)
         .map((c) => c.name);
-      for (const name of ["call_id", "parent_call_id", "intent", "meta_json", "client_id"]) {
+      for (const name of ["call_id", "parent_call_id", "intent", "meta_json", "client_id", "thread_id", "user_prompt"]) {
         assert.ok(cols.includes(name), `Missing migrated column ${name}`);
       }
       const rowCount = migrated.sqlite.prepare("select count(*) as n from mcp_activity_calls").get() as { n?: number };
@@ -1588,10 +1668,13 @@ describe("Gemini Workspace Lite activity schema migration", () => {
 
       const store = new ActivityStore(stateDir, 500);
       try {
+        const threads = store.listThreads();
+        assert.equal(threads.length, 1, "Legacy rows must be backfilled into a persistent logical thread");
         const items = store.toActivityItems(10);
         assert.equal(items.length, 1);
         const item = items[0]!;
         assert.equal(item.tool, "edit_file");
+        assert.equal(item.threadId, threads[0]!.id, "Legacy activity row must link to backfilled thread");
         assert.ok(item.callId, "Legacy row gets a fallback callId");
         assert.equal(item.meta.kind, "edit");
         if (item.meta.kind === "edit") {

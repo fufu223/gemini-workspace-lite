@@ -459,6 +459,7 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
         archivedCount: 0,
         sessionSummaries: [],
         accountSummaries: [],
+        threads: [],
       } satisfies WorkspaceSnapshot);
     } catch (err) {
       const status = isClientValidationError(err) ? 400 : 500;
@@ -776,6 +777,61 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
     } catch (err) {
       const status = isNotFoundError(err) ? 404 : isClientValidationError(err) ? 400 : 500;
       sendError(res, status, getErrorMessage(err, "更新会话别名失败。"));
+    }
+  });
+
+  app.post("/api/workspaces/:id/threads/new", (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    if (!configStore.getWorkspace(id)) {
+      sendError(res, 404, `未找到工作区：“${id}”。`);
+      return;
+    }
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? (req.body as Record<string, unknown>)
+      : {};
+    const clientId = typeof body.clientId === "string" ? body.clientId.trim() : "";
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    try {
+      const created = gateway.createThread(id, clientId, title);
+      if (!created) {
+        sendError(res, 409, "请先启动工作区后再新开对话。");
+        return;
+      }
+      broadcastWorkspace(created.snapshot);
+      res.json({ thread: created.thread, workspace: created.snapshot });
+    } catch (err) {
+      sendError(res, isNotFoundError(err) ? 404 : 500, getErrorMessage(err, "新开对话失败。"));
+    }
+  });
+
+  app.post("/api/workspaces/:id/threads/:threadId/rename", (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    const threadId = getParam(req.params.threadId);
+    if (!configStore.getWorkspace(id)) {
+      sendError(res, 404, `未找到工作区：“${id}”。`);
+      return;
+    }
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? (req.body as Record<string, unknown>)
+      : null;
+    if (!body || typeof body.title !== "string") {
+      sendError(res, 400, "请提供 title 字符串。");
+      return;
+    }
+    try {
+      const updated = gateway.renameThread(id, threadId, body.title);
+      if (updated === undefined) {
+        sendError(res, 409, "请先启动工作区后再重命名对话。");
+        return;
+      }
+      if (!updated) {
+        sendError(res, 404, `未找到对话：“${threadId}”。`);
+        return;
+      }
+      broadcastWorkspace(updated.snapshot);
+      res.json({ thread: updated.thread, workspace: updated.snapshot });
+    } catch (err) {
+      sendError(res, isNotFoundError(err) ? 404 : 500, getErrorMessage(err, "重命名对话失败。"));
     }
   });
 

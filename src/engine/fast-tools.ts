@@ -32,6 +32,10 @@ const INTENT = {
   type: "string",
   description: "Optional brief reason (<=30 chars) for why this tool is called, shown in the local console trace.",
 };
+const USER_PROMPT = {
+  type: "string",
+  description: "Optional: on the first tool call of a new user turn, copy the user's brief original request (<=120 chars) so the console splits turns by prompt.",
+};
 
 const DEFINITIONS: FastToolDefinition[] = [
   {
@@ -66,6 +70,7 @@ const DEFINITIONS: FastToolDefinition[] = [
         },
         maxChars: { type: "integer", minimum: 500, maximum: 32768 },
         intent: INTENT,
+        user_prompt: USER_PROMPT,
       },
       required: ["cwd", "queries"],
     },
@@ -111,6 +116,7 @@ const DEFINITIONS: FastToolDefinition[] = [
         verifyTimeoutSec: { type: "integer", minimum: 1, maximum: MCP_CALL_BUDGET_SEC },
         maxVerifyChars: { type: "integer", minimum: 300, maximum: 24000 },
         intent: INTENT,
+        user_prompt: USER_PROMPT,
       },
       required: ["cwd", "edits"],
     },
@@ -143,6 +149,7 @@ const DEFINITIONS: FastToolDefinition[] = [
         lineRanges: { type: "array", maxItems: 30, items: { type: "string" } },
         maxChars: { type: "integer", minimum: 1000, maximum: 32768 },
         intent: INTENT,
+        user_prompt: USER_PROMPT,
       },
       required: ["cwd"],
     },
@@ -158,6 +165,7 @@ const DEFINITIONS: FastToolDefinition[] = [
         paths: { type: "array", minItems: 1, maxItems: 40, items: { type: "string" } },
         maxChars: { type: "integer", minimum: 1000, maximum: 32768 },
         intent: INTENT,
+        user_prompt: USER_PROMPT,
       },
       required: ["cwd", "paths"],
     },

@@ -44,6 +44,18 @@ function clampText(value: string, max: number): string {
 export function extractIntent(args: Record<string, unknown> | undefined): string | undefined {
   const raw = typeof args?.intent === "string" ? args.intent : "";
   const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  return cleaned ? redactSecrets(cleaned).slice(0, 80) : undefined;
+}
+
+export function extractUserPrompt(args: Record<string, unknown> | undefined): string | undefined {
+  const raw = typeof args?.user_prompt === "string" ? args.user_prompt : "";
+  const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  return cleaned ? redactSecrets(cleaned).slice(0, 240) : undefined;
+}
+
+export function extractExplicitThreadId(args: Record<string, unknown> | undefined): string | undefined {
+  const raw = typeof args?.thread_id === "string" ? args.thread_id : "";
+  const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, "").trim();
   return cleaned ? cleaned.slice(0, 80) : undefined;
 }
 
@@ -326,31 +338,38 @@ function buildReadMeta(tool: string, args: JsonObject, outputText: string): Acti
     return meta;
   }
 
+  const cwd = asString(args.cwd).trim();
+  const normalizeReadPath = (rawPath: string): string => {
+    const cleaned = rawPath.trim();
+    if (!cleaned) return "";
+    const resolved = isAbsolute(cleaned) || !cwd ? cleaned : resolve(cwd, cleaned);
+    return clampText(resolved, MAX_PATH_CHARS);
+  };
   const paths = new Set<string>();
   if (tool === "read_slices") {
     for (const p of parseJsonArray(args.outlines)) {
-      if (typeof p === "string" && p.trim()) paths.add(clampText(p.trim(), MAX_PATH_CHARS));
+      if (typeof p === "string" && p.trim()) paths.add(normalizeReadPath(p));
     }
     for (const item of parseJsonArray(args.slices)) {
       if (isRecord(item) && typeof item.path === "string" && item.path.trim()) {
-        paths.add(clampText(item.path.trim(), MAX_PATH_CHARS));
+        paths.add(normalizeReadPath(item.path));
       } else if (typeof item === "string" && item.trim()) {
         const path = item.trim().replace(/:\d+(?:-\d+)?(?:\s*,\s*\d+(?:-\d+)?)*$/, "");
-        if (path) paths.add(clampText(path, MAX_PATH_CHARS));
+        if (path) paths.add(normalizeReadPath(path));
       }
     }
     for (const spec of parseJsonArray(args.lineRanges)) {
       if (typeof spec === "string" && spec.trim()) {
         const path = spec.trim().replace(/:\d+(?:-\d+)?(?:\s*,\s*\d+(?:-\d+)?)*$/, "");
-        if (path) paths.add(clampText(path, MAX_PATH_CHARS));
+        if (path) paths.add(normalizeReadPath(path));
       }
     }
   } else if (tool === "quick_outline") {
     for (const p of parseJsonArray(args.paths)) {
-      if (typeof p === "string" && p.trim()) paths.add(clampText(p.trim(), MAX_PATH_CHARS));
+      if (typeof p === "string" && p.trim()) paths.add(normalizeReadPath(p));
     }
   }
-  const list = [...paths];
+  const list = [...paths].filter(Boolean);
   const meta: ActivityReadMeta = { kind: "read" };
   if (list.length === 1) meta.path = list[0];
   else if (list.length > 1) meta.paths = list;

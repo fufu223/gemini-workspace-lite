@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { StatementSync } from "node:sqlite";
-import type { ActivityItem, ActivityMeta, SessionSummary } from "../types.js";
-import { buildActivityMeta, extractIntent, parseActivityMeta } from "./activity-meta.js";
+import type { ActivityItem, ActivityMeta, SessionSummary, ThreadSummary } from "../types.js";
+import { buildActivityMeta, extractIntent, extractUserPrompt, parseActivityMeta } from "./activity-meta.js";
 import { singleLine, stripCommandBoilerplate } from "./command-text.js";
 import { openDatabase, type DatabaseHandle } from "./db/client.js";
 import { redactObject, redactSecrets } from "./sanitize.js";
@@ -10,6 +10,7 @@ export { stripCommandBoilerplate };
 
 /** Upper bound of activity history exposed to the console (matches the UI's DOM cap). */
 export const ACTIVITY_HISTORY_LIMIT = 300;
+const UNASSIGNED_CLIENT_KEY = "__unassigned__";
 
 export interface ActivityCallRecord {
   id: number;
@@ -23,6 +24,8 @@ export interface ActivityCallRecord {
   isError: boolean;
   callId?: string;
   parentCallId?: string;
+  threadId?: string;
+  userPrompt?: string;
   intent?: string;
   metaJson?: string;
 }
@@ -62,6 +65,8 @@ const PRIORITY_ARG_KEYS = new Set([
   "Overwrite",
   "Append",
   "intent",
+  "user_prompt",
+  "thread_id",
 ]);
 
 function truncationMarker(omitted: number): string {
@@ -365,6 +370,34 @@ export function summarizeActivityText(tool: string, argsJson: string): string {
     const cleaned = stripCommandBoilerplate(args.CommandLine) || args.CommandLine;
     return `${tool} ${singleLine(cleaned, 110)}`;
   }
+  if (tool === "read_slices" || tool === "quick_outline") {
+    const meta = buildActivityMeta(tool, args, "", false);
+    if (meta.kind === "read") {
+      const list = meta.paths ?? (meta.path ? [meta.path] : []);
+      if (list.length === 1) return singleLine(list[0]!, 100);
+      if (list.length > 1) return singleLine(`${list[0]!} 等 ${list.length} 个文件`, 100);
+    }
+  }
+  if (tool === "batch_search") {
+    const meta = buildActivityMeta(tool, args, "", false);
+    if (meta.kind === "search" && meta.queries.length > 0) {
+      const joined = meta.queries.map((q) => q.pattern).filter(Boolean).slice(0, 3).join(" · ");
+      if (joined) return singleLine(joined, 100);
+    }
+  }
+  if (tool === "apply_edits") {
+    const meta = buildActivityMeta(tool, args, "", false);
+    if (meta.kind === "edit" && meta.files.length > 0) {
+      const first = meta.files[0]!.path;
+      return singleLine(meta.files.length > 1 ? `${first} 等 ${meta.files.length} 个文件` : first, 100);
+    }
+  }
+  if (tool === "run_checks") {
+    const meta = buildActivityMeta(tool, args, "", false);
+    if (meta.kind === "shell" && meta.summary) {
+      return singleLine(meta.summary, 100);
+    }
+  }
   if (tool === "manage_task") {
     const action = typeof args.Action === "string" ? args.Action : "";
     const taskId = typeof args.TaskId === "string" ? args.TaskId : "";
@@ -400,6 +433,7 @@ function toActivityItem(record: ActivityCallRecord, alias?: string): ActivityIte
       : "ok";
   const parsedArgs = parseArgsForSummary(record.argsJson) ?? {};
   const intent = (record.intent ?? "").trim() || extractIntent(parsedArgs);
+  const userPrompt = (record.userPrompt ?? "").trim() || extractUserPrompt(parsedArgs);
   const meta: ActivityMeta = parseActivityMeta(
     record.metaJson ?? null,
     record.tool,
@@ -414,6 +448,8 @@ function toActivityItem(record: ActivityCallRecord, alias?: string): ActivityIte
     id: String(record.id),
     callId: record.callId?.trim() || String(record.id),
     ...(record.parentCallId?.trim() ? { parentCallId: record.parentCallId.trim() } : {}),
+    ...(record.threadId?.trim() ? { threadId: record.threadId.trim() } : {}),
+    ...(userPrompt ? { userPrompt } : {}),
     ...(intent ? { intent } : {}),
     time: formatLocalTime(record.createdAt),
     createdAt: record.createdAt,
@@ -459,6 +495,8 @@ export function activityItemFromRow(
       isError: Number(row.is_error ?? 0) !== 0,
       ...(row.call_id != null && String(row.call_id) !== "" ? { callId: String(row.call_id) } : {}),
       ...(row.parent_call_id != null && String(row.parent_call_id) !== "" ? { parentCallId: String(row.parent_call_id) } : {}),
+      ...(row.thread_id != null && String(row.thread_id) !== "" ? { threadId: String(row.thread_id) } : {}),
+      ...(row.user_prompt != null && String(row.user_prompt) !== "" ? { userPrompt: String(row.user_prompt) } : {}),
       ...(row.intent != null && String(row.intent) !== "" ? { intent: String(row.intent) } : {}),
       ...(row.meta_json != null && String(row.meta_json) !== "" ? { metaJson: String(row.meta_json) } : {}),
     },
@@ -476,6 +514,14 @@ export class ActivityStore {
   private readonly listCallsAllStmt: StatementSync;
   private readonly countStmt: StatementSync;
   private readonly listClientStatsStmt: StatementSync;
+  private readonly getActiveThreadByClientStmt: StatementSync;
+  private readonly getThreadByIdStmt: StatementSync;
+  private readonly insertThreadStmt: StatementSync;
+  private readonly touchThreadStmt: StatementSync;
+  private readonly touchThreadWithTitleStmt: StatementSync;
+  private readonly archiveActiveThreadsStmt: StatementSync;
+  private readonly renameThreadStmt: StatementSync;
+  private readonly listThreadsStmt: StatementSync;
   private insertCount = 0;
 
   constructor(
@@ -486,8 +532,8 @@ export class ActivityStore {
     this.insertStmt = this.database.sqlite.prepare(
       `insert into mcp_activity_calls
         (created_at, mcp_session_id, client_id, tool, args_json, output_preview, duration_ms, is_error,
-         call_id, parent_call_id, intent, meta_json)
-       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         call_id, parent_call_id, intent, meta_json, thread_id, user_prompt)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     this.pruneStmt = this.database.sqlite.prepare(
       `delete from mcp_activity_calls
@@ -544,7 +590,7 @@ export class ActivityStore {
     );
     this.listCallsBySessionStmt = this.database.sqlite.prepare(
       `select id, created_at, mcp_session_id, client_id, tool, args_json, output_preview, duration_ms, is_error,
-              call_id, parent_call_id, intent, meta_json
+              call_id, parent_call_id, intent, meta_json, thread_id, user_prompt
        from mcp_activity_calls
        where mcp_session_id = ?
        order by id desc
@@ -552,7 +598,7 @@ export class ActivityStore {
     );
     this.listCallsAllStmt = this.database.sqlite.prepare(
       `select id, created_at, mcp_session_id, client_id, tool, args_json, output_preview, duration_ms, is_error,
-              call_id, parent_call_id, intent, meta_json
+              call_id, parent_call_id, intent, meta_json, thread_id, user_prompt
        from mcp_activity_calls
        order by id desc
        limit ?`,
@@ -584,6 +630,190 @@ export class ActivityStore {
        ) g
        order by g.last_at desc`,
     );
+    this.getActiveThreadByClientStmt = this.database.sqlite.prepare(
+      `select id, client_id, title, status, created_at, updated_at
+       from lite_threads
+       where client_id = ? and status = 'active'
+       order by updated_at desc
+       limit 1`,
+    );
+    this.getThreadByIdStmt = this.database.sqlite.prepare(
+      `select id, client_id, title, status, created_at, updated_at
+       from lite_threads
+       where id = ?`,
+    );
+    this.insertThreadStmt = this.database.sqlite.prepare(
+      `insert into lite_threads (id, client_id, title, status, created_at, updated_at)
+       values (?, ?, ?, ?, ?, ?)`,
+    );
+    this.touchThreadStmt = this.database.sqlite.prepare(
+      `update lite_threads set updated_at = ? where id = ?`,
+    );
+    this.touchThreadWithTitleStmt = this.database.sqlite.prepare(
+      `update lite_threads
+       set updated_at = ?,
+           title = case when trim(title) = '' then ? else title end
+       where id = ?`,
+    );
+    this.archiveActiveThreadsStmt = this.database.sqlite.prepare(
+      `update lite_threads set status = 'archived' where client_id = ? and status = 'active'`,
+    );
+    this.renameThreadStmt = this.database.sqlite.prepare(
+      `update lite_threads set title = ? where id = ?`,
+    );
+    this.listThreadsStmt = this.database.sqlite.prepare(
+      `select id, client_id, title, status, created_at, updated_at
+       from lite_threads
+       order by case when status = 'active' then 0 else 1 end, updated_at desc
+       limit 60`,
+    );
+    this.backfillLegacyThreads();
+  }
+
+  private normalizeClientKey(clientId?: string): string {
+    const trimmed = (clientId ?? "").trim();
+    return trimmed || UNASSIGNED_CLIENT_KEY;
+  }
+
+  private backfillLegacyThreads(): void {
+    const hasMissing = this.database.sqlite
+      .prepare("select 1 from mcp_activity_calls where thread_id is null or thread_id = '' limit 1")
+      .get();
+    if (!hasMissing) return;
+
+    const groups = this.database.sqlite
+      .prepare(
+        `select coalesce(nullif(trim(client_id), ''), ?) as ck,
+                min(created_at) as first_at,
+                max(created_at) as last_at
+         from mcp_activity_calls
+         where thread_id is null or thread_id = ''
+         group by ck`,
+      )
+      .all(UNASSIGNED_CLIENT_KEY) as Array<{ ck: string; first_at: string; last_at: string }>;
+
+    const updateUnassigned = this.database.sqlite.prepare(
+      `update mcp_activity_calls
+       set thread_id = ?
+       where (thread_id is null or thread_id = '')
+         and coalesce(nullif(trim(client_id), ''), ?) = ?`,
+    );
+
+    const nowIso = new Date().toISOString();
+    for (const group of groups) {
+      const existing = this.getActiveThreadByClientStmt.get(group.ck) as { id?: string } | undefined;
+      let threadId = existing?.id;
+      if (!threadId) {
+        threadId = `thr_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+        this.insertThreadStmt.run(
+          threadId,
+          group.ck,
+          "",
+          "active",
+          group.first_at || nowIso,
+          group.last_at || nowIso,
+        );
+      }
+      updateUnassigned.run(threadId, UNASSIGNED_CLIENT_KEY, group.ck);
+    }
+  }
+
+  private toThreadSummary(
+    row: { id: string; client_id: string; title: string; status: string; created_at: string; updated_at: string },
+    runningThreadIds?: ReadonlySet<string>,
+  ): ThreadSummary {
+    const id = String(row.id);
+    const clientId = row.client_id === UNASSIGNED_CLIENT_KEY ? "" : String(row.client_id ?? "");
+    return {
+      id,
+      clientId,
+      title: String(row.title ?? ""),
+      status: row.status === "archived" ? "archived" : "active",
+      createdAt: String(row.created_at ?? ""),
+      updatedAt: String(row.updated_at ?? ""),
+      running: Boolean(runningThreadIds?.has(id)),
+    };
+  }
+
+  /**
+   * Resolve the persistent logical conversation thread for an account.
+   * Unlike MCP transport sessions (which rotate across cloud connection pools),
+   * an account stays on its active logical thread indefinitely until the user
+   * explicitly starts a new thread or passes an explicit `threadId`.
+   */
+  resolveOrCreateThread(
+    clientId?: string,
+    options: { explicitThreadId?: string; defaultTitle?: string; at?: string } = {},
+  ): string {
+    const clientKey = this.normalizeClientKey(clientId);
+    const nowIso = options.at || new Date().toISOString();
+    const cleanTitle = (options.defaultTitle ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+
+    const explicit = (options.explicitThreadId ?? "").trim();
+    if (explicit) {
+      const hit = this.getThreadByIdStmt.get(explicit) as { id?: string } | undefined;
+      if (hit?.id) {
+        if (cleanTitle) this.touchThreadWithTitleStmt.run(nowIso, cleanTitle, hit.id);
+        else this.touchThreadStmt.run(nowIso, hit.id);
+        return hit.id;
+      }
+      this.insertThreadStmt.run(explicit, clientKey, cleanTitle, "active", nowIso, nowIso);
+      return explicit;
+    }
+
+    const active = this.getActiveThreadByClientStmt.get(clientKey) as { id?: string } | undefined;
+    if (active?.id) {
+      if (cleanTitle) this.touchThreadWithTitleStmt.run(nowIso, cleanTitle, active.id);
+      else this.touchThreadStmt.run(nowIso, active.id);
+      return active.id;
+    }
+
+    const newId = `thr_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+    this.insertThreadStmt.run(newId, clientKey, cleanTitle, "active", nowIso, nowIso);
+    return newId;
+  }
+
+  /** Start a fresh logical conversation thread for an account, archiving its previous active thread. */
+  createNewThread(clientId: string, title = ""): ThreadSummary {
+    const clientKey = this.normalizeClientKey(clientId);
+    const cleanTitle = title.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+    const nowIso = new Date().toISOString();
+    const newId = `thr_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+    this.archiveActiveThreadsStmt.run(clientKey);
+    this.insertThreadStmt.run(newId, clientKey, cleanTitle, "active", nowIso, nowIso);
+    return {
+      id: newId,
+      clientId: clientKey === UNASSIGNED_CLIENT_KEY ? "" : clientKey,
+      title: cleanTitle,
+      status: "active",
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      running: false,
+    };
+  }
+
+  renameThread(threadId: string, title: string, runningThreadIds?: ReadonlySet<string>): ThreadSummary | null {
+    const id = threadId.trim();
+    if (!id) return null;
+    const existing = this.getThreadByIdStmt.get(id) as
+      | { id: string; client_id: string; title: string; status: string; created_at: string; updated_at: string }
+      | undefined;
+    if (!existing) return null;
+    const cleanTitle = title.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+    this.renameThreadStmt.run(cleanTitle, id);
+    return this.toThreadSummary({ ...existing, title: cleanTitle }, runningThreadIds);
+  }
+
+  listThreads(runningThreadIds?: ReadonlySet<string>): ThreadSummary[] {
+    const rows = this.listThreadsStmt.all() as Array<{
+      id: string;
+      client_id: string;
+      title: string;
+      status: string;
+      created_at: string;
+      updated_at: string;
+    }>;
+    return rows.map((row) => this.toThreadSummary(row, runningThreadIds));
   }
 
   recordCall(entry: {
@@ -597,6 +827,8 @@ export class ActivityStore {
     isError: boolean;
     callId?: string;
     parentCallId?: string;
+    threadId?: string;
+    userPrompt?: string;
     intent?: string;
   }): ActivityItem {
     const sessionId = entry.mcpSessionId?.trim() || "stateless";
@@ -608,6 +840,12 @@ export class ActivityStore {
     const callId = entry.callId?.trim() || randomUUID();
     const parentCallId = entry.parentCallId?.trim() || null;
     const intent = (entry.intent ?? "").trim() || extractIntent(entry.args) || null;
+    const userPrompt = (entry.userPrompt ?? "").trim() || extractUserPrompt(entry.args) || null;
+    const threadId = this.resolveOrCreateThread(clientId ?? undefined, {
+      ...(entry.threadId?.trim() ? { explicitThreadId: entry.threadId.trim() } : {}),
+      ...(userPrompt ? { defaultTitle: userPrompt } : {}),
+      at: createdAt,
+    });
     const meta = buildActivityMeta(entry.tool, entry.args, entry.outputText, entry.isError);
     const metaJson = JSON.stringify(meta);
 
@@ -624,6 +862,8 @@ export class ActivityStore {
       parentCallId,
       intent,
       metaJson,
+      threadId,
+      userPrompt,
     );
 
     // Keep table bounded to maxCalls rows without scanning on every single call
@@ -646,6 +886,8 @@ export class ActivityStore {
         isError: entry.isError,
         callId,
         ...(parentCallId ? { parentCallId } : {}),
+        threadId,
+        ...(userPrompt ? { userPrompt } : {}),
         ...(intent ? { intent } : {}),
         metaJson,
       },
@@ -752,6 +994,8 @@ export class ActivityStore {
       isError: Number(r.is_error) !== 0,
       ...(r.call_id != null && String(r.call_id) !== "" ? { callId: String(r.call_id) } : {}),
       ...(r.parent_call_id != null && String(r.parent_call_id) !== "" ? { parentCallId: String(r.parent_call_id) } : {}),
+      ...(r.thread_id != null && String(r.thread_id) !== "" ? { threadId: String(r.thread_id) } : {}),
+      ...(r.user_prompt != null && String(r.user_prompt) !== "" ? { userPrompt: String(r.user_prompt) } : {}),
       ...(r.intent != null && String(r.intent) !== "" ? { intent: String(r.intent) } : {}),
       ...(r.meta_json != null && String(r.meta_json) !== "" ? { metaJson: String(r.meta_json) } : {}),
     }));

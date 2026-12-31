@@ -7,6 +7,7 @@ import type {
   ActivityItem,
   ArchivedTaskItem,
   ConsoleSseEvent,
+  ThreadSummary,
   WorkspaceConfig,
   WorkspaceSnapshot,
 } from "../types.js";
@@ -366,6 +367,26 @@ export class McpGateway {
     const runtime = this.runtimes.get(id);
     if (!runtime) return undefined;
     return runtime.restoreArchivedTask(taskId);
+  }
+
+  createThread(
+    id: string,
+    clientId: string,
+    title = "",
+  ): { thread: ThreadSummary; snapshot: WorkspaceSnapshot } | undefined {
+    const runtime = this.runtimes.get(id);
+    if (!runtime) return undefined;
+    return runtime.createThread(clientId, title);
+  }
+
+  renameThread(
+    id: string,
+    threadId: string,
+    title: string,
+  ): { thread: ThreadSummary; snapshot: WorkspaceSnapshot } | null | undefined {
+    const runtime = this.runtimes.get(id);
+    if (!runtime) return undefined;
+    return runtime.renameThread(threadId, title);
   }
 
   getDiagnostics(): GatewayDiagnostics {

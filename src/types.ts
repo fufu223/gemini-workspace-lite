@@ -129,6 +129,8 @@ export interface ActivityItem {
   id: string;
   callId?: string;
   parentCallId?: string;
+  threadId?: string;
+  userPrompt?: string;
   intent?: string;
   time: string;
   createdAt: string;
@@ -147,6 +149,16 @@ export interface ActivityItem {
   isError: boolean;
   /** Present on live SSE payloads (start/finish); never persisted. */
   phase?: "start" | "finish";
+}
+
+export interface ThreadSummary {
+  id: string;
+  clientId: string;
+  title: string;
+  status: "active" | "archived";
+  createdAt: string;
+  updatedAt: string;
+  running: boolean;
 }
 
 export interface HandoffRecord {
@@ -286,6 +298,7 @@ export interface WorkspaceSnapshot {
   archivedCount: number;
   sessionSummaries: SessionSummary[];
   accountSummaries: AccountSummary[];
+  threads: ThreadSummary[];
 }
 
 export interface TunnelSnapshot {

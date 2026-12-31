@@ -42,7 +42,7 @@
   }
 
   *{box-sizing:border-box}
-  html{margin:0;min-height:100%;overflow-y:scroll}
+  html{margin:0;min-height:100%;overflow-y:scroll;scrollbar-gutter:stable}
   body{
     margin:0;
     min-height:100vh;
@@ -78,16 +78,20 @@
     flex-direction:column;
   }
 
-  /* ---------- Top Bar (58px Sticky) ---------- */
+  /* ---------- Top Bar (58px Sticky, Unified 1360px Alignment) ---------- */
   .topbar{
     position:sticky;top:0;z-index:40;
     height:58px;flex:none;
-    display:flex;align-items:center;gap:20px;
-    padding:0 28px;
-    background:rgba(245,241,234,.88);
+    display:flex;align-items:center;
+    background:rgba(245,241,234,.9);
     backdrop-filter:blur(12px);
     -webkit-backdrop-filter:blur(12px);
     border-bottom:1px solid rgba(28,42,37,.06);
+  }
+  .topbar-inner{
+    width:100%;max-width:1360px;margin:0 auto;
+    padding:0 28px;
+    display:flex;align-items:center;gap:20px;
   }
   .brand{display:flex;align-items:center;gap:9px;flex:none}
   .brand-mark{
@@ -147,12 +151,12 @@
   }
   .icon-circle:hover{color:var(--status-error);background:#fff1e9;border-color:rgba(182,77,44,.25);transform:translateY(-1px)}
 
-  /* ---------- Content Container ---------- */
+  /* ---------- Content Container (Unified 1360px Width) ---------- */
   .content{
     flex:1;
     display:flex;flex-direction:column;gap:14px;
-    padding:12px 28px 36px;
-    max-width:1440px;width:100%;margin:0 auto;
+    padding:12px 28px 32px;
+    max-width:1360px;width:100%;margin:0 auto;
   }
 
   /* ---------- Workspace Chips ---------- */
@@ -479,135 +483,255 @@
   .acct-lease span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .acct-empty{font-size:12px;color:var(--text-muted);padding:2px 0}
 
-  /* ---------- Minimalist Agent Trace (Account Zones + Hairline Tree) ---------- */
+  /* ---------- Master-Detail Conversation Stage & Codex Trace Stream ---------- */
   .act-list-root{display:flex;flex-direction:column;gap:14px;min-width:0}
-  .act-acct-zones{display:flex;flex-direction:column;gap:14px;min-width:0}
-  .act-acct-zone{
-    min-width:0;
-    background:var(--bg-surface);
-    border:1px solid var(--border-default);
-    border-radius:var(--radius-lg);
-    box-shadow:var(--shadow-card);
+  .act-stage{
+    display:flex;align-items:stretch;gap:0;
+    min-width:0;width:100%;
+    transition:gap .28s var(--ease);
+  }
+  .act-stage.split{
+    gap:16px;
+    height:calc(100vh - 216px);
+    min-height:460px;
     overflow:hidden;
   }
-  .act-acct-zone.status-running{
-    border-color:rgba(240,122,90,.28);
+  .conv-pane{
+    flex:1 1 auto;min-width:0;
+    display:flex;flex-direction:column;gap:16px;
+    transition:flex-basis .28s var(--ease),width .28s var(--ease);
   }
-  .act-acct-zone.focus{border-color:rgba(31,107,84,.34)}
-  .acct-zone-bar{
-    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
-    padding:10px 16px;
-    background:transparent;
-    border-bottom:1px solid rgba(28,42,37,.06);
+  .act-stage.split .conv-pane{
+    flex:0 0 308px;width:308px;max-width:308px;
+    height:100%;overflow-y:auto;scrollbar-gutter:stable;
+    padding-right:4px;
+    scrollbar-width:thin;scrollbar-color:rgba(28,42,37,.14) transparent;
   }
-  .act-acct-zone.status-running .acct-zone-bar{background:rgba(255,235,224,.32)}
-  .act-acct-zone.collapsed .acct-zone-bar{border-bottom:0}
-  .acct-zone-toggle{
-    flex:1;min-width:0;
-    display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;
-    text-align:left;padding:1px 0;
+  .act-stage.split .conv-pane::-webkit-scrollbar{width:5px}
+  .act-stage.split .conv-pane::-webkit-scrollbar-thumb{background:rgba(28,42,37,.14);border-radius:99px}
+  .conv-acct-section{
+    display:flex;flex-direction:column;gap:10px;min-width:0;
   }
-  .acct-zone-toggle:hover .acct-zone-name{color:var(--accent-primary)}
-  .acct-zone-chev{
-    display:grid;place-items:center;color:var(--text-muted);flex:none;
-    transition:transform .18s var(--ease);
+  .conv-acct-head{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:0 2px;min-height:28px;
   }
-  .acct-zone-chev svg{width:14px;height:14px}
-  .act-acct-zone.collapsed .acct-zone-chev{transform:rotate(-90deg)}
-  .acct-zone-name{
+  .conv-acct-title{
+    display:inline-flex;align-items:center;gap:8px;min-width:0;
+  }
+  .conv-acct-name{
     font-size:13.5px;font-weight:600;color:var(--text-heading);
-    min-width:0;overflow-wrap:anywhere;
-  }
-  .acct-zone-stats{
-    display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;
-    font-size:12px;color:var(--text-muted);
-  }
-  .acct-zone-actions{display:inline-flex;align-items:center;gap:8px;flex:none}
-  .acct-zone-body{
-    display:flex;flex-direction:column;gap:12px;
-    padding:10px 16px 14px;min-width:0;
-  }
-  .act-chains{display:flex;flex-direction:column;gap:14px;min-width:0}
-  .recent-act-list{
-    display:flex;flex-direction:column;gap:1px;min-width:0;
-    margin-left:5px;padding-left:14px;
-    border-left:1px solid rgba(28,42,37,.11);
-  }
-  .act-chain{position:relative;min-width:0}
-  .act-chain + .act-chain{padding-top:12px;border-top:1px solid rgba(28,42,37,.055)}
-  .act-chain.focus{border-radius:8px;background:rgba(31,107,84,.025);padding:4px 6px}
-  .chain-meta-line{
-    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-    padding:0 2px 3px;font-size:11.5px;color:var(--text-muted);
-  }
-  .chain-meta-line .chain-session-title{font-weight:500;color:var(--text-secondary)}
-  .chain-head{
-    display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
-    gap:7px;flex-wrap:wrap;
-    width:100%;padding:3px 2px 5px;margin:0;border-radius:6px;
-    font-size:12.5px;line-height:1.45;color:var(--text-secondary);text-align:left;
-    transition:color .14s var(--ease);
-  }
-  .chain-head:hover{color:var(--text-heading)}
-  .chain-head-ic{
-    width:15px;height:15px;flex:none;display:inline-grid;place-items:center;
-    color:var(--text-muted);
-  }
-  .chain-head-ic svg{width:14px;height:14px}
-  .chain-summary-sentence{
-    font-size:12.5px;font-weight:400;color:var(--text-secondary);
-  }
-  .chain-head:hover .chain-summary-sentence{color:var(--text-heading)}
-  .chain-chev{display:inline-grid;place-items:center;color:var(--text-muted);transition:transform .18s var(--ease);flex:none}
-  .chain-chev svg{width:13px;height:13px}
-  .act-chain.collapsed .chain-chev{transform:rotate(-90deg)}
-  .chain-account-dot{width:7px;height:7px;border-radius:50%;flex:none;background:#8ab4a3}
-  .chain-account-dot.running{background:var(--accent-coral);animation:blink 1.4s ease-in-out infinite}
-  .chain-account-dot.recent{background:#3c9d7a}
-  .chain-account-dot.connected{background:#6fa58d}
-  .chain-account-dot.offline{background:#c5bbb0}
-  .chain-stat{font-family:var(--mono);font-size:11.5px;color:var(--text-muted);white-space:nowrap}
-  .chain-stat.err{color:var(--status-error);font-weight:500}
-  .chain-live{
-    display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:500;color:var(--accent-coral-text);
-  }
-  .chain-live i{width:6px;height:6px;border-radius:50%;background:var(--accent-coral);animation:blink 1.2s ease-in-out infinite}
-  .chain-steps{
-    position:relative;display:flex;flex-direction:column;gap:1px;
-    margin-left:9px;margin-top:2px;padding-left:15px;min-width:0;
-    border-left:1px solid rgba(28,42,37,.12);
-  }
-  .chain-step{position:relative;min-width:0}
-  .read-batch-wrap{min-width:0}
-  .read-batch-btn{
-    width:100%;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
-    gap:7px;min-height:28px;padding:3px 6px;border-radius:6px;text-align:left;
-    font-size:12.5px;color:var(--text-secondary);
-    transition:background .14s var(--ease),color .14s var(--ease);
-  }
-  .read-batch-btn:hover{background:rgba(28,42,37,.04);color:var(--text-heading)}
-  .read-batch-files{
-    flex:1;min-width:0;font-size:12.5px;color:var(--text-muted);
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
-  .read-batch-body{
-    display:flex;flex-direction:column;gap:1px;
-    margin:1px 0 3px 7px;padding-left:13px;
-    border-left:1px solid rgba(28,42,37,.1);
+  .conv-new-btn{
+    height:26px;padding:0 10px;border-radius:var(--radius-pill);flex:none;
+    display:inline-flex;align-items:center;gap:4px;
+    background:rgba(255,253,248,.85);border:1px solid var(--border-default);
+    font-size:12px;font-weight:500;color:var(--accent-primary);white-space:nowrap;
+    transition:background .16s var(--ease),border-color .16s var(--ease),transform .14s var(--ease);
   }
+  .conv-new-btn:hover:not(:disabled){background:#eaf2ed;border-color:rgba(31,107,84,.28);transform:translateY(-1px)}
+  .conv-new-btn:disabled{opacity:.45;cursor:not-allowed}
+  .conv-new-btn svg{width:13px;height:13px}
+  .conv-grid{
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:12px;
+    align-items:stretch;
+  }
+  .act-stage.split .conv-grid{
+    grid-template-columns:1fr;
+    gap:8px;
+  }
+  .conv-card{
+    position:relative;
+    display:flex;flex-direction:column;justify-content:space-between;gap:12px;
+    min-height:84px;min-width:0;
+    padding:13px 14px 11px;border-radius:14px;
+    background:var(--bg-surface);
+    border:1px solid var(--border-default);
+    box-shadow:var(--shadow-card);
+    text-align:left;cursor:pointer;
+    transition:border-color .18s var(--ease),background .18s var(--ease),box-shadow .18s var(--ease),transform .16s var(--ease);
+  }
+  .conv-card:hover{
+    border-color:rgba(31,107,84,.24);
+    box-shadow:0 8px 20px rgba(92,72,44,.06);
+    transform:translateY(-1px);
+  }
+  .conv-card.running{border-color:rgba(240,122,90,.28)}
+  .conv-card.selected{
+    border-color:var(--accent-primary);
+    background:#fbfdfb;
+    box-shadow:0 0 0 1px rgba(31,107,84,.18),0 8px 20px rgba(31,107,84,.08);
+    transform:none;
+  }
+  .conv-card-top{
+    display:flex;align-items:flex-start;gap:8px;min-width:0;
+  }
+  .conv-dot{
+    width:8px;height:8px;border-radius:50%;flex:none;margin-top:6px;background:#c5bbb0;
+  }
+  .conv-dot.running{background:var(--accent-coral);box-shadow:0 0 0 3px rgba(240,122,90,.16);animation:blink 1.4s ease-in-out infinite}
+  .conv-dot.active{background:#3c9d7a}
+  .conv-dot.archived{background:#c5bbb0}
+  .conv-title{
+    flex:1;min-width:0;font-size:13.5px;font-weight:600;line-height:1.4;
+    color:var(--text-heading);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+    overflow-wrap:anywhere;
+  }
+  .conv-rename{
+    flex:none;width:24px;height:24px;border-radius:7px;
+    display:grid;place-items:center;color:var(--text-muted);
+    opacity:0;transition:opacity .15s var(--ease),background .15s var(--ease),color .15s var(--ease);
+  }
+  .conv-card:hover .conv-rename,.conv-card.selected .conv-rename,.conv-rename:focus-visible{opacity:1}
+  .conv-rename:hover{background:var(--bg-subtle);color:var(--accent-primary)}
+  .conv-rename svg{width:13px;height:13px}
+  .conv-card-foot{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    min-height:20px;
+  }
+  .conv-badge{
+    display:inline-flex;align-items:center;height:20px;padding:0 8px;
+    border-radius:var(--radius-pill);font-size:11.5px;font-weight:500;white-space:nowrap;
+  }
+  .conv-badge.running{background:var(--status-warning-bg);color:var(--accent-coral-text)}
+  .conv-badge.active{background:var(--status-success-bg);color:var(--status-success)}
+  .conv-badge.archived{background:#efe9df;color:var(--text-muted)}
+  .conv-time{
+    font-family:var(--mono);font-size:11.5px;color:var(--text-muted);white-space:nowrap;
+  }
+
+  /* Right Slide-Out Codex Stream Stage */
+  .stream-pane{
+    flex:0 0 0;width:0;min-width:0;opacity:0;pointer-events:none;
+    display:flex;flex-direction:column;
+    background:var(--bg-surface);
+    border:1px solid transparent;
+    border-radius:var(--radius-xl);
+    overflow:hidden;
+    transform:translateX(18px);
+    transition:flex-grow .28s var(--ease),opacity .22s var(--ease),transform .28s var(--ease),border-color .2s var(--ease);
+  }
+  .act-stage.split .stream-pane{
+    flex:1 1 0;width:auto;min-width:0;opacity:1;pointer-events:auto;
+    height:100%;
+    border-color:var(--border-default);
+    box-shadow:var(--shadow-hero);
+    transform:none;
+  }
+  .stream-head{
+    flex:none;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:12px 18px;
+    background:rgba(255,253,248,.96);
+    border-bottom:1px solid rgba(28,42,37,.07);
+  }
+  .stream-head-left{
+    display:flex;align-items:center;gap:9px;min-width:0;flex:1;
+  }
+  .stream-acct-pill{
+    flex:none;display:inline-flex;align-items:center;gap:6px;
+    height:24px;padding:0 9px;border-radius:var(--radius-pill);
+    background:var(--bg-subtle);font-size:12px;font-weight:500;color:var(--text-secondary);
+    white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis;
+  }
+  .stream-title{
+    margin:0;font-size:14.5px;font-weight:600;color:var(--text-heading);
+    min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .stream-head-right{
+    display:inline-flex;align-items:center;gap:8px;flex:none;
+  }
+  .stream-status-text{
+    font-size:12px;color:var(--text-muted);white-space:nowrap;
+  }
+  .stream-status-text.running{color:var(--accent-coral-text);font-weight:500}
+  .stream-close{
+    height:28px;padding:0 11px;border-radius:var(--radius-pill);
+    display:inline-flex;align-items:center;gap:5px;
+    background:var(--bg-subtle);border:1px solid var(--border-default);
+    font-size:12px;font-weight:500;color:var(--text-secondary);white-space:nowrap;
+    transition:background .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease);
+  }
+  .stream-close:hover{background:#eae2d6;color:var(--text-heading);border-color:rgba(28,42,37,.16)}
+  .stream-close svg{width:13px;height:13px}
+  .stream-body-wrap{
+    position:relative;flex:1;min-height:0;display:flex;flex-direction:column;
+  }
+  .stream-body{
+    flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;
+    padding:18px 24px 32px;
+    display:flex;flex-direction:column;gap:20px;
+    scrollbar-width:thin;scrollbar-color:rgba(28,42,37,.14) transparent;
+  }
+  .stream-body::-webkit-scrollbar{width:6px}
+  .stream-body::-webkit-scrollbar-thumb{background:rgba(28,42,37,.14);border-radius:99px}
+  .stream-scroll-btn{
+    position:absolute;right:18px;bottom:16px;z-index:10;
+    width:34px;height:34px;border-radius:50%;
+    display:grid;place-items:center;
+    background:var(--bg-surface);color:var(--text-primary);
+    border:1px solid var(--border-strong);
+    box-shadow:0 6px 18px rgba(28,42,37,.14);
+    opacity:0;pointer-events:none;transform:translateY(6px);
+    transition:opacity .18s var(--ease),transform .18s var(--ease),background .15s var(--ease);
+  }
+  .stream-scroll-btn.show{opacity:1;pointer-events:auto;transform:none}
+  .stream-scroll-btn:hover{background:var(--bg-subtle)}
+
+  /* Codex User Prompt Bubble & Turn Separation */
+  .turn-block{
+    display:flex;flex-direction:column;gap:10px;min-width:0;
+  }
+  .turn-block + .turn-block{
+    padding-top:14px;border-top:1px solid rgba(28,42,37,.06);
+  }
+  .prompt-row{
+    display:flex;flex-direction:column;align-items:flex-end;gap:4px;
+  }
+  .prompt-bubble{
+    max-width:min(76%,560px);
+    padding:10px 14px;border-radius:14px 14px 4px 14px;
+    background:#eaf3ff;border:1px solid rgba(59,130,246,.16);
+    color:#1c3554;font-size:13px;line-height:1.6;
+    overflow-wrap:anywhere;text-align:left;
+  }
+  .prompt-meta{
+    display:inline-flex;align-items:center;gap:8px;
+    font-size:11.5px;color:var(--text-muted);padding-right:2px;
+  }
+  .prompt-copy{
+    width:22px;height:22px;border-radius:6px;display:inline-grid;place-items:center;
+    color:var(--text-muted);transition:background .14s var(--ease),color .14s var(--ease);
+  }
+  .prompt-copy:hover{background:var(--bg-subtle);color:var(--accent-primary)}
+  .prompt-copy svg{width:13px;height:13px}
+  .turn-summary-line{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    font-size:12.5px;color:var(--text-muted);padding:2px 2px 0;
+  }
+  .turn-summary-line .turn-dur{font-family:var(--mono);font-size:11.5px;color:var(--text-muted)}
+  .turn-steps{
+    display:flex;flex-direction:column;gap:2px;min-width:0;
+  }
+
+  /* Pure Semantic Single-Line Codex Trace Rows */
   .act-card{
     position:relative;min-width:0;
-    background:transparent;border:0;border-radius:6px;
+    background:transparent;border:0;border-radius:7px;
     transition:background .14s var(--ease);
   }
-  .act-card.open{background:rgba(243,238,229,.45);margin:3px 0;padding-bottom:2px}
+  .act-card.open{background:rgba(243,238,229,.48);margin:3px 0;padding-bottom:3px}
   .act-card.live{background:rgba(240,122,90,.07)}
-  .act-card.focus{background:rgba(31,107,84,.065)}
+  .act-card.focus{background:rgba(31,107,84,.075)}
   .act-row-wrap{display:flex;flex-direction:row;align-items:center;gap:2px;min-width:0}
   .act-card-head{
     flex:1;min-width:0;
     display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
-    gap:7px;min-height:28px;padding:3px 6px;border-radius:6px;text-align:left;line-height:1.45;
+    gap:7px;min-height:29px;padding:4px 7px;border-radius:7px;text-align:left;line-height:1.45;
     white-space:nowrap;overflow:hidden;
     transition:background .14s var(--ease);
   }
@@ -618,20 +742,20 @@
     color:var(--text-muted);
   }
   .act-ic svg{width:14px;height:14px;stroke-width:1.65}
-  .act-ic.kind-read{color:#5a6e7c}
+  .act-ic.kind-read{color:#526b7c}
   .act-ic.kind-edit{color:#b65c36}
   .act-ic.kind-search{color:#66588f}
-  .act-ic.kind-shell{color:#4e645e}
+  .act-ic.kind-shell{color:#49645c}
   .act-ic.kind-script{color:#75528a}
   .act-ic.kind-handoff{color:#7d694c}
   .act-ic.kind-generic{color:var(--text-muted)}
   .act-card.warn .act-ic{color:var(--status-error)}
   .act-card.live .act-ic{animation:blink 1.3s ease-in-out infinite;color:var(--accent-coral-text)}
   .act-verb{
-    flex:none;font-size:12.5px;font-weight:400;color:var(--text-secondary);white-space:nowrap;
+    flex:none;font-size:12.5px;font-weight:500;color:var(--text-secondary);white-space:nowrap;
   }
-  .act-card.warn .act-verb{color:var(--status-error)}
-  .act-card.live .act-verb{color:var(--accent-coral-text);font-weight:500}
+  .act-sep{flex:none;color:#b2a799;font-size:12px;user-select:none}
+  .act-card.live .act-verb{color:var(--accent-coral-text)}
   .act-main{
     flex:1;min-width:0;
     display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
@@ -658,14 +782,16 @@
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
   }
   .act-range{font-family:var(--mono);font-size:11.5px;color:var(--text-muted);white-space:nowrap;flex:none}
-  .act-intent{
-    flex:0 1 auto;min-width:0;
-    color:#8b7868;font-size:12px;line-height:1.4;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  .act-err-pill{
+    flex:none;display:inline-flex;align-items:center;gap:4px;
+    height:19px;padding:0 7px;border-radius:var(--radius-pill);
+    background:var(--status-error-bg);color:var(--status-error);
+    font-size:11.5px;font-weight:500;white-space:nowrap;
   }
+  .act-err-pill::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--status-error)}
   .act-sub{
     font-family:var(--mono);font-size:11.5px;line-height:1.35;color:var(--text-muted);
-    white-space:nowrap;opacity:.65;transition:opacity .14s var(--ease);
+    white-space:nowrap;opacity:.62;transition:opacity .14s var(--ease);
   }
   .act-card-head:hover .act-sub,.act-card.open .act-sub,.act-card.live .act-sub{opacity:1}
   .act-side{
@@ -684,6 +810,34 @@
   .act-card.open .act-chev{transform:rotate(90deg);color:var(--accent-primary)}
   .act-detail{margin:4px 8px 8px 22px;padding:10px 12px;border-radius:10px;background:var(--bg-surface);border:1px solid var(--border-default);min-width:0}
   .act-detail.opening{animation:fadeSlide .2s var(--ease)}
+
+  /* Workspace Home Active Conversations by Account */
+  .home-conv-groups{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .home-conv-group{
+    display:flex;flex-direction:column;gap:8px;
+    padding:12px 14px;border-radius:14px;
+    background:var(--bg-surface);border:1px solid var(--border-default);
+    min-width:0;
+  }
+  .home-conv-group.status-running{border-color:rgba(240,122,90,.28)}
+  .home-conv-head{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  }
+  .home-conv-head-left{display:inline-flex;align-items:center;gap:7px;min-width:0}
+  .home-conv-name{font-size:13px;font-weight:600;color:var(--text-heading);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .home-conv-steps{
+    display:flex;flex-direction:column;gap:1px;
+    margin-left:3px;padding-left:12px;border-left:1px solid rgba(28,42,37,.1);
+  }
+  .chain-account-dot{width:7px;height:7px;border-radius:50%;flex:none;background:#8ab4a3}
+  .chain-account-dot.running{background:var(--accent-coral);animation:blink 1.4s ease-in-out infinite}
+  .chain-account-dot.recent{background:#3c9d7a}
+  .chain-account-dot.connected{background:#6fa58d}
+  .chain-account-dot.offline{background:#c5bbb0}
+  .chain-live{
+    display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:500;color:var(--accent-coral-text);
+  }
+  .chain-live i{width:6px;height:6px;border-radius:50%;background:var(--accent-coral);animation:blink 1.2s ease-in-out infinite}
   .detail-block{min-width:0}
   .detail-label{
     display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
@@ -944,12 +1098,7 @@
     display:flex;flex-direction:column;gap:14px;min-width:0;
   }
   .act-sticky-bar{
-    position:sticky;top:58px;z-index:25;
-    display:flex;flex-direction:column;gap:8px;
-    padding:6px 0 8px;margin:-4px 0 -2px;
-    background:rgba(245,241,234,.92);
-    backdrop-filter:blur(10px);
-    -webkit-backdrop-filter:blur(10px);
+    display:flex;flex-direction:column;gap:8px;flex:none;
   }
   .state-card{
     flex:1;min-height:220px;
@@ -1225,10 +1374,14 @@
   #toast svg{color:#ffe2d5}
 
   /* ---------- Responsive ---------- */
+  @media (max-width:1120px){
+    .conv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
   @media (max-width:960px){
     html,body{overflow-x:clip;overflow-y:auto;width:100%}
     .app{min-height:100vh;width:100%;max-width:100vw}
-    .topbar{height:auto;width:100%;max-width:100%;flex-wrap:wrap;padding:10px 14px 8px;gap:8px}
+    .topbar{height:auto;width:100%;max-width:100%}
+    .topbar-inner{flex-wrap:wrap;padding:10px 14px 8px;gap:8px}
     .brand{gap:7px}
     .brand-mark{width:30px;height:30px}
     .brand b{font-size:15.5px}
@@ -1243,7 +1396,7 @@
     .chips{width:100%;max-width:100%;min-width:0}
     .grid{display:flex;flex-direction:column;gap:12px;width:100%;max-width:100%;min-width:0}
     .maincol,.rail{width:100%;max-width:100%;min-width:0}
-    .hero,.card,.orbit-card,.subview,.job-bar,.state-card,.act-acct-zone{width:100%;max-width:100%;min-width:0}
+    .hero,.card,.orbit-card,.subview,.job-bar,.state-card,.home-conv-group{width:100%;max-width:100%;min-width:0}
     .hero{padding:15px 15px 14px}
     .hero-top{align-items:flex-start;gap:8px;flex-wrap:wrap}
     .hero-top-right{gap:6px}
@@ -1261,10 +1414,14 @@
     .acct-grid{grid-template-columns:1fr}
     .acct-head{gap:4px}
     .acct-card{padding:9px 10px}
-    .acct-zone-bar{padding:9px 12px;gap:6px}
-    .acct-zone-body{padding:8px 10px 10px}
-    .chain-steps,.recent-act-list{margin-left:5px;padding-left:10px}
-    .chain-head{gap:5px;padding:3px 2px 5px}
+    .conv-grid{grid-template-columns:1fr}
+    .act-stage.split{height:auto;min-height:0;overflow:visible;gap:0}
+    .act-stage.split .conv-pane{display:none}
+    .act-stage.split .stream-pane{width:100%;height:auto;max-height:none;min-height:420px;border-radius:16px}
+    .stream-head{padding:10px 12px;flex-wrap:wrap;gap:8px}
+    .stream-body{padding:14px 14px 24px;max-height:70vh}
+    .prompt-bubble{max-width:90%}
+    .home-conv-steps{margin-left:2px;padding-left:10px}
     .act-card-head{padding:4px 4px;gap:6px}
     .act-side{padding-left:4px;gap:4px}
     .act-detail{margin:3px 2px 8px 10px;padding:9px}
@@ -1273,7 +1430,6 @@
     .code-preview,.diff-body,.search-results,.term-panel{max-height:250px}
     .diff-head{padding:6px 8px}
     .raw-io-grid{grid-template-columns:1fr}
-    .act-sticky-bar{position:static;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0;margin:0}
     .act-filter-bar{padding:8px 10px;gap:6px}
     .filter-select{flex:1 1 120px;max-width:none;min-width:0}
     .filter-input{flex:1 1 100%;min-width:0}
@@ -1333,6 +1489,9 @@ const ICONS = {
   bookOpen:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
   terminalBox:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9.5 3 2.5-3 2.5"/><path d="M12.5 14.5H17"/>',
   wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  inbox:'<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  arrowDown:'<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+  arrowLeft:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
   clock:'<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>',
   dot:'<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>'
 };
@@ -1356,6 +1515,9 @@ const state = {
   editingClientId: null,
   editingLease: null,
   editingSessionId: null,
+  editingThreadId: null,
+  selectedThreadId: '',
+  streamStickBottom: true,
   busy: false,
   showDoneTodos: false,
   sessionRosterExpanded: false,
@@ -1367,9 +1529,6 @@ const state = {
   focusCallId: '',
   liveActivities: new Map(),
   collapsedChildren: new Set(),
-  collapsedChains: new Set(),
-  collapsedAccounts: new Set(),
-  expandedReadBatches: new Set(),
   activityLog: { wsId: '', items: [], loaded: false, loading: false, error: '' },
   archivedTasks: [],
   archivedLoading: false,
@@ -1420,6 +1579,8 @@ const normalizeActivityItem = (a) => {
     id,
     callId: String(a.callId || id),
     parentCallId: a.parentCallId ? String(a.parentCallId) : '',
+    threadId: a.threadId ? String(a.threadId) : '',
+    userPrompt: a.userPrompt ? String(a.userPrompt) : '',
     intent: a.intent ? String(a.intent) : '',
     time: String(a.time || ''),
     createdAt: String(a.createdAt || ''),
@@ -1536,6 +1697,19 @@ const normalizeWorkspace = (w) => {
   const runningJobs = Number.isFinite(Number(w.runningJobs))
     ? Math.max(0, Number(w.runningJobs))
     : jobs.filter(j => j && j.running).length;
+  const normalizeThread = (t) => {
+    if (!t || typeof t !== 'object' || !t.id) return null;
+    return {
+      id: String(t.id),
+      clientId: t.clientId ? String(t.clientId) : '',
+      title: String(t.title || ''),
+      status: t.status === 'archived' ? 'archived' : 'active',
+      createdAt: String(t.createdAt || ''),
+      updatedAt: String(t.updatedAt || ''),
+      running: Boolean(t.running)
+    };
+  };
+  const threads = (Array.isArray(w.threads) ? w.threads : []).map(normalizeThread).filter(Boolean);
   return {
     ...w,
     aliasHosts,
@@ -1546,6 +1720,7 @@ const normalizeWorkspace = (w) => {
     writeLease,
     writeLeases,
     accountSummaries,
+    threads,
     archivedCount: Math.max(0, Number(w.archivedCount) || 0),
     sessionSummaries,
     status: safeWsStatus(w.status),
@@ -1774,7 +1949,27 @@ const parseCommaList = (raw) =>
     .map(s => s.trim())
     .filter(Boolean);
 
-const buildActivityModel = (list, ws = null) => {
+const fmtCompactTimestamp = (iso) => {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return '';
+  const d = new Date(t);
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) {
+    return hm;
+  }
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`;
+};
+
+const threadIdOfItem = (item, ws) => {
+  if (item && item.threadId) return String(item.threadId);
+  const cid = resolveClientIdOf(item, ws);
+  return cid ? `legacy:${cid}` : 'legacy:__unassigned__';
+};
+
+const buildThreadModel = (list, ws, opts = {}) => {
+  const includeEmpty = Boolean(opts.includeEmpty);
   const items = (Array.isArray(list) ? list : []).map(a => (a && a.callId ? a : normalizeActivityItem(a))).filter(Boolean);
   const byCall = new Map();
   for (const item of items) if (item.callId) byCall.set(item.callId, item);
@@ -1801,56 +1996,121 @@ const buildActivityModel = (list, ws = null) => {
     const children = childrenMap.get(item.callId) || [];
     return children.some(c => (c.callId || c.id) === state.focusCallId);
   };
+
+  const serverThreads = new Map();
+  for (const t of ((ws && Array.isArray(ws.threads)) ? ws.threads : [])) {
+    serverThreads.set(t.id, t);
+  }
+
   const acctMap = new Map();
-  for (const item of top) {
-    const cid = resolveClientIdOf(item, ws);
+  const threadIndex = new Map();
+  const ensureAcct = (cid, sampleItem = null) => {
     const acctKey = cid ? `c:${cid}` : '__unassigned__';
-    const session = item.session || 'stateless';
-    const t = Date.parse(item.createdAt) || 0;
     let group = acctMap.get(acctKey);
     if (!group) {
       group = {
         key: acctKey,
-        clientId: cid,
-        label: cid ? accountLabelOf(item, ws) : '未归属会话',
-        status: cid ? accountStatusOf(cid, ws) : (isLiveActivity(item) ? 'running' : 'offline'),
-        newestAt: t,
+        clientId: cid || '',
+        label: cid ? accountLabelOf(sampleItem || { clientId: cid }, ws) : '未归属账户',
+        status: cid ? accountStatusOf(cid, ws) : 'offline',
+        newestAt: 0,
         hasLive: false,
         hasFocus: false,
         topItems: [],
-        sessionsMap: new Map()
+        threadsMap: new Map()
       };
       acctMap.set(acctKey, group);
     }
-    group.topItems.push(item);
-    if (t > group.newestAt) group.newestAt = t;
-    if (isLiveActivity(item)) group.hasLive = true;
-    if (hasFocusIn(item)) group.hasFocus = true;
-    let sess = group.sessionsMap.get(session);
-    if (!sess) {
-      sess = {
-        accountKey: acctKey,
-        clientId: cid,
-        session,
+    return group;
+  };
+
+  const ensureThread = (tid, cid, meta = null, sampleItem = null) => {
+    const group = ensureAcct(cid, sampleItem);
+    let thr = group.threadsMap.get(tid);
+    if (!thr) {
+      const srv = meta || serverThreads.get(tid) || null;
+      const createdTs = srv ? (Date.parse(srv.createdAt) || 0) : 0;
+      const updatedTs = srv ? (Date.parse(srv.updatedAt) || 0) : 0;
+      thr = {
+        id: tid,
+        accountKey: group.key,
+        accountLabel: group.label,
+        clientId: group.clientId,
+        rawTitle: srv ? String(srv.title || '') : '',
+        status: srv ? (srv.status === 'archived' ? 'archived' : 'active') : 'active',
+        running: Boolean(srv && srv.running),
+        createdAt: srv ? srv.createdAt : '',
+        updatedAt: srv ? srv.updatedAt : '',
+        newestAt: updatedTs || createdTs,
+        hasLive: Boolean(srv && srv.running),
+        hasFocus: false,
         items: [],
-        newestAt: t,
-        oldestAt: t,
-        hasLive: false,
-        hasFocus: false
+        firstPrompt: ''
       };
-      group.sessionsMap.set(session, sess);
+      group.threadsMap.set(tid, thr);
+      threadIndex.set(tid, thr);
     }
-    sess.items.push(item);
-    if (t > sess.newestAt) sess.newestAt = t;
-    if (t < sess.oldestAt) sess.oldestAt = t;
-    if (isLiveActivity(item)) sess.hasLive = true;
-    if (hasFocusIn(item)) sess.hasFocus = true;
+    return { group, thr };
+  };
+
+  if (includeEmpty && ws) {
+    for (const srv of serverThreads.values()) {
+      const cid = srv.clientId || '';
+      const acctKey = cid ? `c:${cid}` : '__unassigned__';
+      if (state.actClientFilter && state.actClientFilter !== acctKey) continue;
+      const { group, thr } = ensureThread(srv.id, cid, srv);
+      if (thr.newestAt > group.newestAt) group.newestAt = thr.newestAt;
+      if (thr.hasLive) group.hasLive = true;
+    }
+    for (const acc of aggregateAccountSummaries(ws)) {
+      if (state.actClientFilter && state.actClientFilter !== acc.key) continue;
+      if (acc.clientId) ensureAcct(acc.clientId, acc);
+    }
   }
+
+  for (const item of top) {
+    const cid = resolveClientIdOf(item, ws);
+    const tid = threadIdOfItem(item, ws);
+    const t = Date.parse(item.createdAt) || 0;
+    const { group, thr } = ensureThread(tid, cid, serverThreads.get(tid) || null, item);
+    group.topItems.push(item);
+    thr.items.push(item);
+    if (item.userPrompt && !thr.firstPrompt) thr.firstPrompt = item.userPrompt;
+    if (t >= thr.newestAt) {
+      thr.newestAt = t;
+      thr.updatedAt = item.createdAt || thr.updatedAt;
+    }
+    if (!thr.createdAt && item.createdAt) thr.createdAt = item.createdAt;
+    if (t > group.newestAt) group.newestAt = t;
+    if (isLiveActivity(item)) {
+      thr.hasLive = true;
+      thr.running = true;
+      group.hasLive = true;
+    }
+    if (hasFocusIn(item)) {
+      thr.hasFocus = true;
+      group.hasFocus = true;
+    }
+  }
+
   const accountGroups = [...acctMap.values()].map(g => {
-    const sessions = [...g.sessionsMap.values()].sort(
-      (a, b) => (b.hasFocus ? 1 : 0) - (a.hasFocus ? 1 : 0)
-        || (b.hasLive ? 1 : 0) - (a.hasLive ? 1 : 0)
-        || b.newestAt - a.newestAt
+    const threads = [...g.threadsMap.values()].map(thr => {
+      const isRunning = Boolean(thr.running || thr.hasLive);
+      const displayStatus = isRunning ? 'running' : thr.status;
+      const fallbackTitle = thr.rawTitle
+        || thr.firstPrompt
+        || (thr.status === 'active' && ws && ws.taskTitle ? ws.taskTitle : '')
+        || (thr.status === 'archived' ? '历史对话' : '默认对话');
+      return {
+        ...thr,
+        title: fallbackTitle,
+        displayStatus,
+        isRunning
+      };
+    }).sort((a, b) =>
+      (b.isRunning ? 1 : 0) - (a.isRunning ? 1 : 0)
+      || (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1)
+      || b.newestAt - a.newestAt
     );
     const topItemsDesc = [...g.topItems].reverse();
     return {
@@ -1862,17 +2122,19 @@ const buildActivityModel = (list, ws = null) => {
       hasLive: g.hasLive,
       hasFocus: g.hasFocus,
       topItemsDesc,
-      sessions
+      threads
     };
-  }).sort(
-    (a, b) => (b.hasFocus ? 1 : 0) - (a.hasFocus ? 1 : 0)
-      || (b.hasLive ? 1 : 0) - (a.hasLive ? 1 : 0)
-      || (a.clientId ? 0 : 1) - (b.clientId ? 0 : 1)
-      || (ACCOUNT_STATUS_RANK[a.status] ?? 3) - (ACCOUNT_STATUS_RANK[b.status] ?? 3)
-      || b.newestAt - a.newestAt
+  }).sort((a, b) =>
+    (b.hasFocus ? 1 : 0) - (a.hasFocus ? 1 : 0)
+    || (b.hasLive ? 1 : 0) - (a.hasLive ? 1 : 0)
+    || (a.clientId ? 0 : 1) - (b.clientId ? 0 : 1)
+    || (ACCOUNT_STATUS_RANK[a.status] ?? 3) - (ACCOUNT_STATUS_RANK[b.status] ?? 3)
+    || b.newestAt - a.newestAt
   );
-  const chains = accountGroups.flatMap(g => g.sessions);
-  return { items, topDesc, childrenMap, accountGroups, chains };
+
+  const allThreads = accountGroups.flatMap(g => g.threads);
+  const threadsById = new Map(allThreads.map(t => [t.id, t]));
+  return { items, topDesc, childrenMap, accountGroups, allThreads, threadsById };
 };
 
 const filterActivities = (list, ws) => {
@@ -1894,9 +2156,9 @@ const filterActivities = (list, ws) => {
       try { metaText = JSON.stringify(a.meta || {}).slice(0, 4000); } catch {}
       const resolvedAcct = accountLabelOf(a, ws);
       const hay = [
-        a.tool, a.text, a.intent, a.detail,
+        a.tool, a.text, a.intent, a.userPrompt, a.detail,
         a.argsPreview, String(a.outputPreview || '').slice(0, 2000),
-        metaText, a.session, a.clientId, a.clientAlias, resolvedAcct
+        metaText, a.session, a.threadId, a.clientId, a.clientAlias, resolvedAcct
       ].join(' ').toLowerCase();
       if (!hay.includes(query)) return false;
     }
@@ -2216,19 +2478,34 @@ const activityCardDetailHtml = (ws, item, key) => {
   return `<div class="act-detail" data-detail-key="${esc(key)}">${body}${rawIoHtml(item)}</div>`;
 };
 
+const stripToolPrefix = (raw, tool) => {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  const t = String(tool || '').trim();
+  if (t && s.toLowerCase().startsWith(t.toLowerCase())) {
+    s = s.slice(t.length).trim();
+  }
+  s = s.replace(/^(?:read_file|read_slices|quick_outline|edit_file|write_file|apply_edits|batch_search|run_command|run_checks|execute|resume_work|update_plan|save_handoff)\b\s*/i, '').trim();
+  if (/^\([^)]*\)$/.test(s)) s = s.slice(1, -1).trim();
+  return s;
+};
+
 const activityTitleParts = (ws, item) => {
   const kind = activityKindOf(item);
   const meta = item.meta || {};
   const live = isLiveActivity(item);
   let verb = '';
+  let iconName = ACTIVITY_KIND_ICONS[kind] || 'wrench';
   let titleHtml = '';
-  let inlineHintHtml = '';
-  let sideHtml = '';
+  let errPillHtml = '';
   if (kind === 'read') {
-    verb = live ? '正在读取' : '已读取';
+    verb = live ? '正在读取' : '读取';
     const paths = Array.isArray(meta.paths) ? meta.paths : (meta.path ? [meta.path] : []);
     const primary = paths[0] || '';
-    const display = primary ? fileDisplayPath(primary, ws) : (item.text || '文件');
+    const cleanedFallback = stripToolPrefix(item.text, item.tool);
+    const display = primary
+      ? fileDisplayPath(primary, ws)
+      : (cleanedFallback ? fileDisplayPath(cleanedFallback, ws) : '文件内容');
     const more = paths.length > 1 ? `<span class="act-range">等 ${paths.length} 个文件</span>` : '';
     const hasRange = Number.isFinite(Number(meta.startLine)) || Number.isFinite(Number(meta.endLine));
     const start = Number(meta.startLine) || 1;
@@ -2236,57 +2513,63 @@ const activityTitleParts = (ws, item) => {
     const rangeTxt = hasRange ? `<span class="act-range">#L${start}-${end}</span>` : '';
     titleHtml = `<span class="act-file-link" title="${esc(primary || display)}">${esc(display)}</span>${more}${rangeTxt}`;
   } else if (kind === 'edit') {
-    verb = meta.dryRun ? (live ? '正在校验' : '已校验') : (live ? '正在编辑' : '已编辑');
     const files = Array.isArray(meta.files) ? meta.files : [];
     const primary = files[0] || null;
-    const display = primary && primary.path ? fileDisplayPath(primary.path, ws) : (item.text || '文件');
+    const isCreate = primary && primary.mode === 'create';
+    verb = meta.dryRun
+      ? (live ? '正在校验' : '校验')
+      : isCreate
+        ? (live ? '正在新建' : '新建')
+        : (live ? '正在编辑' : '编辑');
+    const cleanedFallback = stripToolPrefix(item.text, item.tool);
+    const display = primary && primary.path
+      ? fileDisplayPath(primary.path, ws)
+      : (cleanedFallback ? fileDisplayPath(cleanedFallback, ws) : '文件');
     const more = files.length > 1 ? `<span class="act-range">等 ${files.length} 个</span>` : '';
     const added = files.reduce((sum, f) => sum + (Number(f.added) || 0), 0);
     const removed = files.reduce((sum, f) => sum + (Number(f.removed) || 0), 0);
     const statInline = files.length ? `<span class="diff-stat"><span class="add">+${added}</span><span class="del">-${removed}</span></span>` : '';
     titleHtml = `<span class="act-file-link" title="${esc((primary && primary.path) || display)}">${esc(display)}</span>${more}${meta.dryRun ? '<span class="act-range">dryRun</span>' : ''}${statInline}`;
   } else if (kind === 'search') {
-    verb = live ? '正在搜索' : '已搜索';
+    verb = live ? '正在搜索' : '搜索文件内容';
     const queries = Array.isArray(meta.queries) ? meta.queries : [];
     const patternStr = queries.map(q => q.pattern).filter(Boolean).slice(0, 3).join(' · ');
-    const display = patternStr || item.text || '工作区';
+    const display = patternStr || stripToolPrefix(item.text, item.tool) || '工作区代码';
     const hitBits = [];
     if (Number.isFinite(Number(meta.matchCount))) hitBits.push(`${Number(meta.matchCount)} 命中`);
     if (Number.isFinite(Number(meta.fileCount))) hitBits.push(`${Number(meta.fileCount)} 文件`);
     titleHtml = `<span class="act-cmd-text" title="${esc(display)}">${esc(display)}</span>${hitBits.length ? `<span class="act-range">${esc(hitBits.join(' · '))}</span>` : ''}`;
   } else if (kind === 'shell') {
+    verb = live ? '正在运行' : '运行命令';
     const summary = String(meta.summary || '').trim();
     const clean = String(meta.cleanCommand || '').trim();
     const raw = String(meta.rawCommand || '');
     const exit = exitCodeOf(item, meta);
     const failed = !live && (Boolean(item.isError) || (exit !== null && exit !== 0));
-    const cmdDisplay = clean || summary || item.text || '命令';
+    const display = summary || clean || stripToolPrefix(item.text, item.tool) || '终端命令';
+    titleHtml = `<span class="act-cmd-text" title="${esc(raw || clean || display)}">${esc(display)}</span>`;
     if (failed) {
-      verb = '命令执行失败';
-      titleHtml = `<span class="act-cmd-text" title="${esc(raw || cmdDisplay)}">（${esc(cmdDisplay)}）</span>`;
-    } else {
-      verb = live ? '正在运行' : '已运行';
-      titleHtml = `<span class="act-cmd-text" title="${esc(raw || cmdDisplay)}">${esc(cmdDisplay)}</span>`;
+      errPillHtml = `<span class="act-err-pill">${exit !== null && exit !== 0 ? `退出码 ${exit}` : '执行失败'}</span>`;
     }
   } else if (kind === 'script') {
-    verb = item.tool === 'poll_execution' ? '已轮询脚本' : item.tool === 'cancel_execution' ? '已取消脚本' : (live ? '正在运行脚本' : '已运行脚本');
-    const execId = meta.executionId ? String(meta.executionId) : '';
-    const mainText = item.intent || (execId ? `Code Mode · ${execId.slice(0, 8)}` : 'Code Mode 批量脚本');
+    verb = item.tool === 'poll_execution' ? '轮询脚本' : item.tool === 'cancel_execution' ? '取消脚本' : (live ? '正在运行脚本' : '批量脚本');
+    const mainText = item.intent || '批量工具调用';
     const childCnt = Number(meta.childCount) || 0;
     titleHtml = `<span class="act-target-text" title="${esc(mainText)}">${esc(mainText)}</span>${childCnt ? `<span class="act-range">${childCnt} 步</span>` : ''}`;
   } else if (kind === 'handoff') {
-    verb = item.tool === 'save_handoff' ? '已保存交接' : item.tool === 'update_plan' ? '已更新计划' : '已读取交接上下文';
+    iconName = item.tool === 'resume_work' ? 'inbox' : 'bookmark';
+    verb = item.tool === 'save_handoff' ? '保存交接' : item.tool === 'update_plan' ? '更新待办' : '上下文注入';
     let handoffTitle = String(meta.title || '').trim();
-    if (!handoffTitle && item.tool !== 'resume_work' && item.text && item.text !== item.tool) {
-      handoffTitle = String(item.text);
-    }
+    if (!handoffTitle && item.tool === 'resume_work') handoffTitle = '工作区共享状态';
+    else if (!handoffTitle && item.tool === 'save_handoff') handoffTitle = '阶段进度';
     const todo = Number.isFinite(Number(meta.todosCount)) ? `<span class="act-range">${Number(meta.doneCount) || 0}/${Number(meta.todosCount)}</span>` : '';
     titleHtml = `${handoffTitle ? `<span class="act-target-text">${esc(handoffTitle)}</span>` : ''}${todo}`;
   } else {
-    verb = live ? '正在调用' : '已调用';
-    titleHtml = `<span class="act-target-text">${esc(item.text || item.tool || '工具')}</span>`;
+    verb = live ? '正在执行' : '工具操作';
+    const fallback = stripToolPrefix(item.text, item.tool) || item.tool || '操作';
+    titleHtml = `<span class="act-target-text">${esc(fallback)}</span>`;
   }
-  return { kind, verb, titleHtml, inlineHintHtml, sideHtml };
+  return { kind, iconName, verb, titleHtml, errPillHtml };
 };
 
 const activityKeyOf = (ws, item) => `${ws.id}:${item.callId || item.id}`;
@@ -2304,23 +2587,21 @@ function activityCardHtml(ws, item, ctx = {}) {
   const title = activityTitleParts(ws, item);
   const acctName = accountLabelOf(item, ws);
   const durText = live ? '执行中…' : fmtDuration(item.durationMs);
-  const showIntent = Boolean(item.intent && kind !== 'script');
-  const intentHtml = showIntent ? `<span class="act-intent" title="${esc(item.intent)}">— ${esc(item.intent)}</span>` : '';
   const headHtml = `
     <div class="act-row-wrap">
       <button class="act-card-head" data-action="toggle-act" data-key="${esc(key)}" data-ws="${esc(ws.id)}" data-act-id="${esc(item.id)}" aria-expanded="${open}" title="${esc(`${item.time || ''} · ${acctName} · 点击展开详情`)}">
-        <span class="act-ic kind-${kind}">${icon(ACTIVITY_KIND_ICONS[kind] || 'wrench')}</span>
+        <span class="act-ic kind-${kind}">${icon(title.iconName)}</span>
         <span class="act-verb">${esc(title.verb)}</span>
+        <span class="act-sep">·</span>
         <span class="act-main">
-          <span class="act-title-line">${title.titleHtml}</span>
-          ${intentHtml}
+          <span class="act-title-line">${title.titleHtml}${title.errPillHtml}</span>
         </span>
         <span class="act-side">
           <span class="act-sub">${esc(durText)}</span>
         </span>
         <span class="act-chev">${icon('chevronRight')}</span>
       </button>
-      ${ctx.compact ? `<button type="button" class="act-jump" data-action="locate-activity" data-call="${esc(item.callId || item.id)}" title="在活动页定位该链路" aria-label="在活动页定位链路">${icon('arrowRight')}</button>` : ''}
+      ${ctx.compact ? `<button type="button" class="act-jump" data-action="locate-activity" data-call="${esc(item.callId || item.id)}" data-thread="${esc(threadIdOfItem(item, ws))}" title="在对话流中定位" aria-label="在对话流中定位">${icon('arrowRight')}</button>` : ''}
     </div>`;
   const detailHtml = open ? activityCardDetailHtml(ws, item, key) : '';
   const childHtml = children.length ? `
@@ -2346,201 +2627,181 @@ function activityCardHtml(ws, item, ctx = {}) {
     </article>`;
 }
 
-const collectChainStats = (items, childrenMap) => {
-  const files = new Set();
-  const counts = { read: 0, edit: 0, shell: 0, search: 0, script: 0, handoff: 0, generic: 0 };
-  let childCount = 0;
-  let errors = 0;
-  let live = false;
+const buildCodexTurns = (items) => {
+  const turns = [];
+  let cur = null;
+  for (const item of items) {
+    const p = (item.userPrompt || '').trim();
+    if (p && (!cur || cur.prompt !== p)) {
+      cur = { prompt: p, promptAt: item.createdAt || '', items: [item] };
+      turns.push(cur);
+    } else if (!cur) {
+      cur = { prompt: '', promptAt: item.createdAt || '', items: [item] };
+      turns.push(cur);
+    } else {
+      cur.items.push(item);
+    }
+  }
+  return turns;
+};
+
+const summarizeTurnVerbs = (items, childrenMap) => {
+  const seen = { shell: false, read: false, edit: false, search: false, script: false, handoff: false };
   let totalMs = 0;
+  let live = false;
   const visit = (item, isTop) => {
     if (!item) return;
     if (isTop) totalMs += Number(item.durationMs) || 0;
     if (isLiveActivity(item)) live = true;
-    if (item.isError || item.state === 'warn') errors += 1;
     const k = activityKindOf(item);
-    if (k in counts) counts[k] += 1;
-    if (k === 'edit' && item.meta && Array.isArray(item.meta.files)) {
-      for (const f of item.meta.files) if (f && f.path) files.add(f.path);
-    }
+    if (k in seen) seen[k] = true;
     const children = (childrenMap && item.callId) ? (childrenMap.get(item.callId) || []) : [];
-    childCount += children.length;
-    for (const child of children) visit(child, false);
+    for (const c of children) visit(c, false);
   };
-  for (const item of items) visit(item, true);
-  return { files, counts, childCount, errors, live, totalMs };
-};
-
-const formatNaturalSummary = (stats, fallbackCount) => {
+  for (const it of items) visit(it, true);
   const parts = [];
-  if (stats.counts.handoff) parts.push(`已同步 ${stats.counts.handoff} 次交接`);
-  if (stats.counts.read) parts.push(`已读取 ${stats.counts.read} 个文件`);
-  if (stats.counts.search) parts.push(`已搜索 ${stats.counts.search} 次`);
-  if (stats.counts.edit) parts.push(`已编辑 ${stats.counts.edit} 个文件`);
-  if (stats.counts.shell) parts.push(`已运行 ${stats.counts.shell} 条命令`);
-  if (stats.counts.script) parts.push(`已执行 ${stats.counts.script} 个脚本`);
-  if (stats.counts.generic) parts.push(`已调用 ${stats.counts.generic} 个工具`);
-  return parts.length ? parts.join('，') : `已执行 ${fallbackCount} 步操作`;
+  if (seen.shell) parts.push('执行了命令');
+  if (seen.read) parts.push('已读取文件');
+  if (seen.edit) parts.push('已修改文件');
+  if (seen.search) parts.push('已搜索代码');
+  if (seen.script) parts.push('已运行脚本');
+  if (seen.handoff && !parts.length) parts.push('已同步上下文');
+  return { text: parts.join('，') || '已执行操作', totalMs, live };
 };
 
-const isFoldableReadStep = (item, childrenMap) => {
-  if (!item || isLiveActivity(item) || item.isError || item.state === 'warn') return false;
-  if (activityKindOf(item) !== 'read') return false;
-  const children = (childrenMap && item.callId) ? (childrenMap.get(item.callId) || []) : [];
-  return children.length === 0;
-};
+const threadBadgeLabel = (status) => status === 'running' ? '进行中' : status === 'archived' ? '已归档' : '对话中';
 
-const readStepShortName = (ws, item) => {
-  const meta = item && item.meta || {};
-  const paths = Array.isArray(meta.paths) ? meta.paths : (meta.path ? [meta.path] : []);
-  if (paths[0]) return fileDisplayPath(paths[0], ws);
-  return item.text || '文件';
-};
-
-const renderChainStepsHtml = (ws, items, childrenMap, chainKey) => {
-  const out = [];
-  let i = 0;
-  while (i < items.length) {
-    if (isFoldableReadStep(items[i], childrenMap)) {
-      let j = i;
-      while (j < items.length && isFoldableReadStep(items[j], childrenMap)) j += 1;
-      const run = items.slice(i, j);
-      if (run.length >= 6) {
-        const batchKey = `${chainKey}:rb:${run[0].callId || run[0].id}`;
-        const hasFocusOrOpen = run.some(it => {
-          const cid = it.callId || it.id;
-          return (state.focusCallId && cid === state.focusCallId) || state.expandedActs.has(activityKeyOf(ws, it));
-        });
-        const expanded = hasFocusOrOpen || state.expandedReadBatches.has(batchKey);
-        const batchMs = run.reduce((s, it) => s + (Number(it.durationMs) || 0), 0);
-        const previewNames = [...new Set(run.map(it => readStepShortName(ws, it)))];
-        const previewTxt = previewNames.slice(0, 3).join('、') + (previewNames.length > 3 ? ` 等 ${previewNames.length} 个` : '');
-        const innerHtml = expanded
-          ? `<div class="read-batch-body">${run.map(item => `<div class="chain-step ok">${activityCardHtml(ws, item, { childrenMap, depth: 0, focus: state.focusCallId === (item.callId || item.id) })}</div>`).join('')}</div>`
-          : '';
-        out.push(`
-          <div class="read-batch-wrap">
-            <button type="button" class="read-batch-btn" data-action="toggle-read-batch" data-key="${esc(batchKey)}" aria-expanded="${expanded}">
-              <span class="act-ic kind-read">${icon('bookOpen')}</span>
-              <span class="act-verb">已读取 ${run.length} 个文件</span>
-              <span class="read-batch-files" title="${esc(previewNames.join(', '))}">${esc(previewTxt)}</span>
-              <span class="act-side"><span class="act-sub">${esc(fmtDuration(batchMs))}</span></span>
-              <span class="act-chev" style="opacity:.7;${expanded ? 'transform:rotate(90deg)' : ''}">${icon('chevronRight')}</span>
-            </button>
-            ${innerHtml}
-          </div>`);
-        i = j;
-        continue;
-      }
-    }
-    const item = items[i];
-    const stepCls = safeState(isLiveActivity(item) ? 'run' : item.state);
-    out.push(`<div class="chain-step ${stepCls}">${activityCardHtml(ws, item, { childrenMap, depth: 0, focus: state.focusCallId === (item.callId || item.id) })}</div>`);
-    i += 1;
-  }
-  return out.join('');
-};
-
-const chainHtml = (ws, chain, childrenMap, idx) => {
-  const first = chain.items[0];
-  const last = chain.items[chain.items.length - 1];
-  const stats = collectChainStats(chain.items, childrenMap);
-  const focus = Boolean(chain.hasFocus);
-  const chainKey = `${ws.id}:${chain.accountKey || 'u'}:${chain.session || idx}`;
-  const collapsed = !focus && !stats.live && state.collapsedChains.has(chainKey);
-  const summarySentence = formatNaturalSummary(stats, chain.items.length);
-  const sessionTitle = sessionLabelOf(ws, chain.session);
-  const timeRange = first && last && first.time && last.time && first.time !== last.time
-    ? `${first.time} – ${last.time}`
-    : ((last && last.time) || (first && first.time) || '');
-  const steps = collapsed ? '' : renderChainStepsHtml(ws, chain.items, childrenMap, chainKey);
+const renderThreadCardHtml = (ws, thr, selected) => {
+  const isReal = !String(thr.id).startsWith('legacy:');
+  const timeStr = fmtCompactTimestamp(thr.updatedAt || thr.createdAt);
   return `
-    <section class="act-chain${focus ? ' focus' : ''}${collapsed ? ' collapsed' : ''}" data-session="${esc(chain.session)}" data-chain-key="${esc(chainKey)}">
-      <div class="chain-meta-line">
-        <span class="chain-session-title">${esc(sessionTitle)}</span>
-        <span>用时 ${esc(fmtDuration(stats.totalMs))}</span>
-        ${stats.files.size ? `<span>改动 ${stats.files.size} 文件</span>` : ''}
-        ${stats.errors > 0 ? `<span class="chain-stat err">${stats.errors} 项失败</span>` : ''}
-        ${timeRange ? `<span class="chain-stat">${esc(timeRange)}</span>` : ''}
-        ${stats.live ? '<span class="chain-live"><i></i>实时</span>' : ''}
+    <div class="conv-card ${thr.displayStatus}${selected ? ' selected' : ''}" role="button" tabindex="0" data-action="open-thread" data-thread="${esc(thr.id)}">
+      <div class="conv-card-top">
+        <span class="conv-dot ${thr.displayStatus}"></span>
+        <span class="conv-title" title="${esc(thr.title)}">${esc(thr.title)}</span>
+        ${isReal ? `<button type="button" class="conv-rename" data-action="open-thread-rename" data-thread="${esc(thr.id)}" title="重命名对话" aria-label="重命名对话">${icon('pencil')}</button>` : ''}
       </div>
-      <button type="button" class="chain-head" data-action="toggle-chain" data-key="${esc(chainKey)}" aria-expanded="${!collapsed}">
-        <span class="chain-head-ic">${icon('wrench')}</span>
-        <span class="chain-summary-sentence">${esc(summarySentence)}</span>
-        <span class="chain-chev">${icon('chevronDown')}</span>
-      </button>
-      ${collapsed ? '' : `<div class="chain-steps">${steps}</div>`}
-    </section>`;
+      <div class="conv-card-foot">
+        <span class="conv-badge ${thr.displayStatus}">${esc(threadBadgeLabel(thr.displayStatus))}</span>
+        <span class="conv-time">${esc(timeStr)}</span>
+      </div>
+    </div>`;
 };
 
-const renderActivityChains = (ws, list, opts = {}) => {
-  const items = Array.isArray(list) ? list.slice(0, MAX_ACTIVITIES) : [];
-  if (!items.length) {
-    return `<div class="card"><div class="empty-line">${opts.filtered ? '无匹配的活动记录' : '向连接器发出第一个任务后实时出现'}</div></div>`;
-  }
-  const model = buildActivityModel(items, ws);
-  return `<div class="act-acct-zones">${model.accountGroups.map(g => {
-    const zoneKey = `${ws.id}:${g.key}`;
-    const allTop = g.sessions.flatMap(s => s.items);
-    const stats = collectChainStats(allTop, model.childrenMap);
-    const collapsed = !g.hasFocus && !stats.live && state.collapsedAccounts.has(zoneKey);
-    const sInfo = accountStatusInfo(g.status);
-    return `
-      <section class="act-acct-zone status-${sInfo.cls}${g.hasFocus ? ' focus' : ''}${collapsed ? ' collapsed' : ''}" data-account-zone="${esc(g.key)}">
-        <div class="acct-zone-bar">
-          <button type="button" class="acct-zone-toggle" data-action="toggle-acct-zone" data-key="${esc(zoneKey)}" aria-expanded="${!collapsed}">
-            <span class="acct-zone-chev">${icon('chevronDown')}</span>
-            <i class="chain-account-dot ${sInfo.cls}"></i>
-            <span class="acct-zone-name">${esc(g.label)}</span>
-            <span class="acct-badge ${sInfo.cls}">${esc(sInfo.label)}</span>
-            <span class="acct-zone-stats">
-              <span>${g.sessions.length} 会话</span>
-              <span>·</span>
-              <span>${allTop.length} 步</span>
-              ${stats.errors > 0 ? `<span>·</span><span style="color:var(--status-error)">${stats.errors} 错</span>` : ''}
-            </span>
-            ${stats.live ? '<span class="chain-live"><i></i>实时</span>' : ''}
-          </button>
+const renderStreamPaneHtml = (ws, thr, childrenMap, hasActiveFilter) => {
+  if (!thr) return `<aside class="stream-pane" id="streamPane" aria-hidden="true"></aside>`;
+  const isReal = !String(thr.id).startsWith('legacy:');
+  const turns = buildCodexTurns(thr.items || []);
+  const statusTxt = thr.isRunning ? '执行中…' : (thr.status === 'archived' ? '已归档' : '进行中对话');
+  const turnsHtml = turns.length
+    ? turns.map(turn => {
+        const meta = summarizeTurnVerbs(turn.items, childrenMap);
+        const promptHtml = turn.prompt ? `
+          <div class="prompt-row">
+            <div class="prompt-bubble">${esc(turn.prompt)}</div>
+            <div class="prompt-meta">
+              <span>${esc(fmtCompactTimestamp(turn.promptAt))}</span>
+              <button type="button" class="prompt-copy" data-action="copy-prompt-text" data-text="${esc(turn.prompt)}" title="复制原话" aria-label="复制原话">${icon('copy')}</button>
+            </div>
+          </div>` : '';
+        return `
+          <div class="turn-block">
+            ${promptHtml}
+            <div class="turn-summary-line">
+              <span>${meta.live ? '正在执行' : `${esc(meta.text)}`}</span>
+              ${!meta.live && meta.totalMs > 0 ? `<span class="turn-dur">用时 ${esc(fmtDuration(meta.totalMs))}</span>` : ''}
+            </div>
+            <div class="turn-steps">
+              ${turn.items.map(item => activityCardHtml(ws, item, { childrenMap, depth: 0, focus: state.focusCallId === (item.callId || item.id) })).join('')}
+            </div>
+          </div>`;
+      }).join('')
+    : `<div class="empty-line">${hasActiveFilter ? '当前筛选条件下该对话无匹配记录' : '新对话已就绪，发起工具调用后将在此实时流式展示'}</div>`;
+  return `
+    <aside class="stream-pane" id="streamPane" aria-label="实时对话链路">
+      <header class="stream-head">
+        <div class="stream-head-left">
+          <span class="stream-acct-pill"><i class="chain-account-dot ${thr.isRunning ? 'running' : accountStatusOf(thr.clientId, ws)}"></i>${esc(thr.accountLabel)}</span>
+          <h2 class="stream-title" title="${esc(thr.title)}">${esc(thr.title)}</h2>
+          ${isReal ? `<button type="button" class="conv-rename" style="opacity:1" data-action="open-thread-rename" data-thread="${esc(thr.id)}" title="重命名对话" aria-label="重命名对话">${icon('pencil')}</button>` : ''}
         </div>
-        ${collapsed ? '' : `<div class="acct-zone-body"><div class="act-chains">${g.sessions.map((chain, idx) => chainHtml(ws, chain, model.childrenMap, idx)).join('')}</div></div>`}
-      </section>`;
-  }).join('')}</div>`;
+        <div class="stream-head-right">
+          <span class="stream-status-text ${thr.isRunning ? 'running' : ''}">${esc(statusTxt)}</span>
+          <button type="button" class="stream-close" data-action="close-thread" title="返回全部会话 (Esc)">${icon('x')}<span>返回全部会话</span></button>
+        </div>
+      </header>
+      <div class="stream-body-wrap">
+        <div class="stream-body" id="streamBody">${turnsHtml}</div>
+        <button type="button" class="stream-scroll-btn" id="streamScrollBtn" data-action="scroll-stream-bottom" title="回到底部" aria-label="回到底部">${icon('arrowDown')}</button>
+      </div>
+    </aside>`;
+};
+
+const renderActivityStage = (ws, list, opts = {}) => {
+  const hasFilter = Boolean(state.actFilterStatus !== 'all' || state.actFilterTool || state.actSessionFilter || state.actFilterQuery.trim());
+  const model = buildThreadModel(list, ws, { includeEmpty: !hasFilter });
+  let selected = state.selectedThreadId ? (model.threadsById.get(state.selectedThreadId) || null) : null;
+  if (!selected && state.selectedThreadId && hasFilter) {
+    const fullModel = buildThreadModel(currentActivityList(ws), ws, { includeEmpty: true });
+    const baseThr = fullModel.threadsById.get(state.selectedThreadId);
+    if (baseThr) selected = { ...baseThr, items: [] };
+  }
+  const isSplit = Boolean(selected);
+  const canCreate = ws && ws.status !== 'stopped' && !state.busy;
+  const sectionsHtml = model.accountGroups.length
+    ? model.accountGroups.map(g => {
+        const sInfo = accountStatusInfo(g.status);
+        const cardsHtml = g.threads.length
+          ? `<div class="conv-grid">${g.threads.map(thr => renderThreadCardHtml(ws, thr, isSplit && selected.id === thr.id)).join('')}</div>`
+          : `<div class="empty-line">暂无对话记录</div>`;
+        return `
+          <section class="conv-acct-section" data-account-zone="${esc(g.key)}">
+            <div class="conv-acct-head">
+              <div class="conv-acct-title">
+                <i class="chain-account-dot ${sInfo.cls}"></i>
+                <span class="conv-acct-name">${esc(g.label)}</span>
+                <span class="acct-badge ${sInfo.cls}">${esc(sInfo.label)}</span>
+              </div>
+              ${g.clientId ? `<button type="button" class="conv-new-btn" data-action="new-thread" data-client="${esc(g.clientId)}" ${canCreate ? '' : 'disabled title="请先启动工作区"'}>${icon('plus')}新对话</button>` : ''}
+            </div>
+            ${cardsHtml}
+          </section>`;
+      }).join('')
+    : `<div class="card"><div class="empty-line">${opts.filtered ? '无匹配的活动记录' : '向连接器发出第一个任务后实时出现'}</div></div>`;
+  return `
+    <div class="act-stage${isSplit ? ' split' : ''}" id="actStage">
+      <div class="conv-pane" id="convPane">${sectionsHtml}</div>
+      ${renderStreamPaneHtml(ws, selected, model.childrenMap, hasFilter)}
+    </div>`;
 };
 
 const recentActivitiesHtml = (ws) => {
-  const model = buildActivityModel(allDisplayActivities(ws), ws);
+  const model = buildThreadModel(allDisplayActivities(ws), ws, { includeEmpty: false });
   if (!model.accountGroups.length) return '<div class="empty-line">向连接器发出第一个任务后实时出现</div>';
-  const PER_ACCOUNT_LIMIT = 5;
-  return `<div class="act-acct-zones">${model.accountGroups.map(g => {
+  const PER_ACCOUNT_LIMIT = 4;
+  return `<div class="home-conv-groups">${model.accountGroups.map(g => {
     const sInfo = accountStatusInfo(g.status);
+    const activeThr = g.threads[0];
     const shown = g.topItemsDesc.slice(0, PER_ACCOUNT_LIMIT);
-    const acctSummary = (ws.accountSummaries || []).find(a => a.clientId && a.clientId === g.clientId);
-    const totalCalls = acctSummary ? acctSummary.calls : g.topItemsDesc.length;
-    const totalErrors = acctSummary ? acctSummary.errors : g.topItemsDesc.filter(i => i.isError || i.state === 'warn').length;
     return `
-      <section class="act-acct-zone status-${sInfo.cls}" data-recent-account="${esc(g.key)}">
-        <div class="acct-zone-bar">
-          <div class="acct-zone-toggle" style="cursor:default">
+      <section class="home-conv-group status-${sInfo.cls}" data-recent-account="${esc(g.key)}">
+        <div class="home-conv-head">
+          <div class="home-conv-head-left">
             <i class="chain-account-dot ${sInfo.cls}"></i>
-            <span class="acct-zone-name">${esc(g.label)}</span>
+            <span class="home-conv-name">${esc(g.label)}</span>
             <span class="acct-badge ${sInfo.cls}">${esc(sInfo.label)}</span>
-            <span class="acct-zone-stats">
-              <span>${totalCalls} 次调用${totalErrors > 0 ? ` · ${totalErrors} 错` : ''}</span>
-            </span>
             ${g.hasLive ? '<span class="chain-live"><i></i>实时</span>' : ''}
           </div>
-          ${g.clientId ? `<div class="acct-zone-actions"><button type="button" class="text-link" data-action="select-account" data-client="${esc(g.key)}">查看全部 ${icon('arrowRight')}</button></div>` : ''}
+          ${activeThr ? `<button type="button" class="text-link" data-action="open-thread" data-thread="${esc(activeThr.id)}">查看对话流 ${icon('arrowRight')}</button>` : ''}
         </div>
-        <div class="acct-zone-body">
-          <div class="recent-act-list">${shown.map(item => activityCardHtml(ws, item, { childrenMap: model.childrenMap, compact: true, showAccount: false })).join('')}</div>
-        </div>
+        <div class="home-conv-steps">${shown.map(item => activityCardHtml(ws, item, { childrenMap: model.childrenMap, compact: true })).join('')}</div>
       </section>`;
   }).join('')}</div>`;
 };
 
 const activityRowsHtml = (ws, list, opts = {}) => {
   if (opts && opts.recent) return recentActivitiesHtml(ws);
-  return renderActivityChains(ws, list, opts);
+  return renderActivityStage(ws, list, opts);
 };
 
 const compactActionText = (text, ws) => {
@@ -2738,14 +2999,16 @@ function renderTopbar(tab, showNav = true) {
     : '';
   return `
     <header class="topbar">
-      <div class="brand"><span class="brand-mark">${icon('orbit')}</span><b>Lite</b></div>
-      <nav class="topnav" aria-label="主导航">${navHtml}</nav>
-      <div class="top-right">
-        <button class="tunnel-pill ${state.tunnel.running ? '' : 'off'}" data-action="set-tab" data-tab="tunnel">
-          <i></i>${state.tunnel.running ? '隧道正常' : '隧道已停'}
-        </button>
-        <button class="top-add" data-action="open-add" ${state.exited ? 'disabled' : ''}>${icon('plus')}新增</button>
-        <button class="icon-circle" data-action="exit-all" title="全部停止并退出" aria-label="全部停止并退出" ${state.exited ? 'disabled' : ''}>${icon('power')}</button>
+      <div class="topbar-inner">
+        <div class="brand"><span class="brand-mark">${icon('orbit')}</span><b>Lite</b></div>
+        <nav class="topnav" aria-label="主导航">${navHtml}</nav>
+        <div class="top-right">
+          <button class="tunnel-pill ${state.tunnel.running ? '' : 'off'}" data-action="set-tab" data-tab="tunnel">
+            <i></i>${state.tunnel.running ? '隧道正常' : '隧道已停'}
+          </button>
+          <button class="top-add" data-action="open-add" ${state.exited ? 'disabled' : ''}>${icon('plus')}新增</button>
+          <button class="icon-circle" data-action="exit-all" title="全部停止并退出" aria-label="全部停止并退出" ${state.exited ? 'disabled' : ''}>${icon('power')}</button>
+        </div>
       </div>
     </header>
   `;
@@ -2787,7 +3050,7 @@ function renderTunnelView() {
   `;
 }
 
-const SCROLL_SELECTORS = ['.tunnel-log'];
+const SCROLL_SELECTORS = ['.conv-pane', '.stream-body', '.tunnel-log'];
 
 function captureViewState(root) {
   const active = document.activeElement;
@@ -2845,7 +3108,10 @@ function restoreViewState(root, snap) {
 function render() {
   const appEl = document.getElementById('app');
   const viewSnap = captureViewState(appEl);
-  const finishRender = () => restoreViewState(appEl, viewSnap);
+  const finishRender = () => {
+    restoreViewState(appEl, viewSnap);
+    if (state.tab === 'activity') bindStreamScrollTracking();
+  };
 
   if (state.exited) {
     appEl.innerHTML = `
@@ -3104,8 +3370,8 @@ function render() {
       <div class="subview">
         <div class="subhead">
           <div>
-            <h1>${esc(ws.name)} · 全部活动</h1>
-            <p>按账户分区与「账户 + 会话」唯一分组展示主流 Agent 执行链路；点击单行展开红绿 Diff 与输出详情，最多保留最近 ${MAX_ACTIVITIES} 条。</p>
+            <h1>${esc(ws.name)} · 对话活动</h1>
+            <p>同一账户的网页对话自动归并展示；点击任意会话卡片展开右侧实时流式链路。</p>
           </div>
           <div class="subhead-actions">
             <span class="pill-count" id="actCountPill">${esc(countText)}</span>
@@ -3120,7 +3386,7 @@ function render() {
                 const statusInfo = accountStatusInfo(a.status);
                 const label = a.label || accountLabelOf(a, ws);
                 return `
-                  <button type="button" class="session-pill ${statusInfo.cls} ${on ? 'on' : ''}" data-action="set-act-client" data-client="${esc(a.key)}" aria-pressed="${on}" title="${esc(`${a.clientId || '未知账号'} · ${statusInfo.label} · 最近：${a.lastAt || '—'} · 点击按账号筛选`)}">
+                  <button type="button" class="session-pill ${statusInfo.cls} ${on ? 'on' : ''}" data-action="set-act-client" data-client="${esc(a.key)}" aria-pressed="${on}" title="${esc(`${a.clientId || '未知账号'} · ${statusInfo.label} · 点击按账号筛选`)}">
                     <i class="s-dot ${statusInfo.cls}"></i>
                     <span>${esc(label)}</span>
                     <span class="s-cnt">${a.calls} 次</span>
@@ -3134,12 +3400,12 @@ function render() {
               <button class="filter-pill ${state.actFilterStatus === 'ok' ? 'on' : ''}" data-action="set-act-status" data-status="ok">成功</button>
               <button class="filter-pill ${state.actFilterStatus === 'err' ? 'on' : ''}" data-action="set-act-status" data-status="err">失败</button>
             </div>
-            ${state.actSessionFilter ? `<button type="button" class="filter-chip" data-action="clear-act-session" title="清除会话筛选">会话：${esc(sessionLabelOf(ws, state.actSessionFilter))} ${icon('x')}</button>` : ''}
+            ${state.actSessionFilter ? `<button type="button" class="filter-chip" data-action="clear-act-session" title="清除会话筛选">连接：${esc(sessionLabelOf(ws, state.actSessionFilter))} ${icon('x')}</button>` : ''}
             <select class="filter-select" id="actToolSelect" aria-label="按工具筛选">
               <option value="">全部工具</option>
               ${tools.map(t => `<option value="${esc(t)}" ${state.actFilterTool === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
             </select>
-            <input class="filter-input" id="actSearchInput" type="search" value="${esc(state.actFilterQuery)}" placeholder="搜索工具、摘要或输出…" autocomplete="off" aria-label="搜索活动">
+            <input class="filter-input" id="actSearchInput" type="search" value="${esc(state.actFilterQuery)}" placeholder="搜索原话、路径、命令或输出…" autocomplete="off" aria-label="搜索活动">
           </div>
         </div>
         ${jobBarHtml(ws)}
@@ -3339,12 +3605,23 @@ function renderOverlay() {
     const label = hit ? hit.label : `会话 · ${sessionShortId(sid) || sid}`;
     const manual = hit && hit.labelSource === 'manual' ? hit.label : '';
     html = modalShell(
-      '重命名会话',
+      '重命名连接会话',
       `为 ${esc(label)}（${esc(sid)}）设置本地显示名称；留空则恢复默认名称。`,
       `<div class="ov-field"><label for="sessionAliasInput">会话名称</label><input id="sessionAliasInput" type="text" maxlength="24" value="${esc(manual)}" placeholder="例如 后端检索" autocomplete="off"></div>`,
       `<button class="btn-ghost" data-action="close-overlay">取消</button><button class="btn-primary" data-action="save-session-alias">${icon('check')}保存</button>`
     );
     focusId = 'sessionAliasInput';
+  } else if (state.overlay === 'edit-thread-title' && ws) {
+    const tid = state.editingThreadId || '';
+    const hit = (ws.threads || []).find(t => t.id === tid);
+    const current = hit ? hit.title : '';
+    html = modalShell(
+      '重命名对话',
+      '设置一个便于识别的对话标题；留空将自动使用首条原话或当前任务名。',
+      `<div class="ov-field"><label for="threadTitleInput">对话标题</label><input id="threadTitleInput" type="text" maxlength="80" value="${esc(current)}" placeholder="例如 权限隔离排查" autocomplete="off"></div>`,
+      `<button class="btn-ghost" data-action="close-overlay">取消</button><button class="btn-primary" data-action="save-thread-title">${icon('check')}保存</button>`
+    );
+    focusId = 'threadTitleInput';
   } else if (state.overlay === 'ws-actions' && ws) {
     html = modalShell(
       esc(ws.name),
@@ -3465,7 +3742,7 @@ function handleSseEvent(raw) {
         state: 'run',
         id: `live:${item.callId}`
       });
-      refreshActivitySurfaces();
+      refreshActivitySurfaces({ stickBottom: true });
       return;
     }
     if (item.callId) state.liveActivities.delete(`${workspaceId}:${item.callId}`);
@@ -3486,7 +3763,7 @@ function handleSseEvent(raw) {
       }
     }
     const cur = activeWs();
-    if (cur && cur.id === workspaceId) refreshActivitySurfaces();
+    if (cur && cur.id === workspaceId) refreshActivitySurfaces({ stickBottom: true });
   } else if (type === 'job' && workspaceId && payload) {
     const ws = state.workspaces.find(w => w.id === workspaceId);
     if (!ws) return;
@@ -3603,6 +3880,7 @@ async function saveWorkspace(editing) {
       showToast(`已创建 ${name}`);
     }
     state.overlay = null;
+    state.busy = false;
     render();
     renderOverlay();
   } catch (err) {
@@ -3634,8 +3912,40 @@ async function openHistoryDrawer() {
   }
 }
 
+function bindStreamScrollTracking() {
+  const body = document.getElementById('streamBody');
+  const btn = document.getElementById('streamScrollBtn');
+  if (!body || !btn) return;
+  const sync = () => {
+    const gap = body.scrollHeight - body.scrollTop - body.clientHeight;
+    state.streamStickBottom = gap <= 48;
+    btn.classList.toggle('show', gap > 96);
+  };
+  body.addEventListener('scroll', sync, { passive: true });
+  sync();
+}
+
+function scrollStreamToBottom(smooth = true) {
+  const body = document.getElementById('streamBody');
+  if (!body) return;
+  state.streamStickBottom = true;
+  try {
+    body.scrollTo({ top: body.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+  } catch {
+    body.scrollTop = body.scrollHeight;
+  }
+  const btn = document.getElementById('streamScrollBtn');
+  if (btn) btn.classList.remove('show');
+}
+
 function scrollToFocusedActivity() {
-  if (!state.focusCallId || state.tab !== 'activity') return;
+  bindStreamScrollTracking();
+  if (!state.focusCallId || state.tab !== 'activity') {
+    if (state.tab === 'activity' && state.selectedThreadId && state.streamStickBottom) {
+      requestAnimationFrame(() => scrollStreamToBottom(false));
+    }
+    return;
+  }
   const target = Array.from(document.querySelectorAll('[data-call-id]'))
     .find(el => el.dataset.callId === state.focusCallId);
   if (target) {
@@ -3645,16 +3955,24 @@ function scrollToFocusedActivity() {
   }
 }
 
-function refreshActivitySurfaces() {
+function refreshActivitySurfaces(opts = {}) {
   const ws = activeWs();
   if (!ws) return;
-  if (state.tab === 'activity') updateFilteredActivityDom();
+  if (state.tab === 'activity') updateFilteredActivityDom(opts);
   else if (state.tab === 'workspace') updateRecentActivityDom(ws);
 }
 
-function updateFilteredActivityDom() {
+function updateFilteredActivityDom(opts = {}) {
   const ws = activeWs();
   if (!ws || state.tab !== 'activity' || !activityLogReady(ws)) return;
+  const prevStream = document.getElementById('streamBody');
+  const prevConv = document.getElementById('convPane');
+  const prevStreamTop = prevStream ? prevStream.scrollTop : 0;
+  const prevConvTop = prevConv ? prevConv.scrollTop : 0;
+  const wasStickBottom = prevStream
+    ? (prevStream.scrollHeight - prevStream.scrollTop - prevStream.clientHeight <= 48)
+    : state.streamStickBottom;
+
   const source = currentActivityList(ws);
   const tools = [...new Set(source.map(a => a.tool).filter(Boolean))].sort();
   const selectEl = document.getElementById('actToolSelect');
@@ -3674,7 +3992,19 @@ function updateFilteredActivityDom() {
   const countEl = document.getElementById('actCountPill');
   if (listEl) listEl.innerHTML = activityRowsHtml(ws, filtered, { filtered: source.length > 0 });
   if (countEl) countEl.textContent = `${filtered.length} / ${source.length} 条`;
-  scrollToFocusedActivity();
+
+  const nextConv = document.getElementById('convPane');
+  if (nextConv) nextConv.scrollTop = prevConvTop;
+  const nextStream = document.getElementById('streamBody');
+  if (nextStream) {
+    if (opts.stickBottom && wasStickBottom && !state.focusCallId) {
+      nextStream.scrollTop = nextStream.scrollHeight;
+    } else {
+      nextStream.scrollTop = prevStreamTop;
+    }
+  }
+  bindStreamScrollTracking();
+  if (state.focusCallId) scrollToFocusedActivity();
 }
 
 function updateRecentActivityDom(ws) {
@@ -3748,6 +4078,7 @@ async function saveClientAlias() {
     upsertWorkspace(updated);
     state.overlay = null;
     state.editingClientId = null;
+    state.busy = false;
     render();
     renderOverlay();
     showToast(alias ? `已更新别名为「${alias}」` : '已清除别名');
@@ -3773,6 +4104,7 @@ async function saveSessionAlias() {
     upsertWorkspace(updated);
     state.overlay = null;
     state.editingSessionId = null;
+    state.busy = false;
     render();
     renderOverlay();
     showToast(alias ? `会话已重命名为「${alias}」` : '已恢复默认会话名称');
@@ -3783,10 +4115,61 @@ async function saveSessionAlias() {
   }
 }
 
+async function saveThreadTitle() {
+  const ws = activeWs();
+  const threadId = state.editingThreadId;
+  if (!ws || !threadId) return;
+  const title = document.getElementById('threadTitleInput')?.value.trim() || '';
+  const errEl = document.getElementById('ovError');
+  state.busy = true;
+  try {
+    const res = await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}/threads/${encodeURIComponent(threadId)}/rename`, {
+      method: 'POST',
+      body: JSON.stringify({ title })
+    });
+    if (res && res.workspace) upsertWorkspace(res.workspace);
+    state.overlay = null;
+    state.editingThreadId = null;
+    state.busy = false;
+    render();
+    renderOverlay();
+    showToast(title ? `已重命名为「${title}」` : '已恢复默认对话标题');
+  } catch (err) {
+    if (errEl) errEl.textContent = err instanceof Error ? err.message : '重命名对话失败';
+  } finally {
+    state.busy = false;
+  }
+}
+
+async function createNewThreadForClient(clientId) {
+  const ws = activeWs();
+  if (!ws || state.busy) return;
+  state.busy = true;
+  render();
+  try {
+    const res = await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}/threads/new`, {
+      method: 'POST',
+      body: JSON.stringify({ clientId: clientId || '' })
+    });
+    if (res && res.workspace) upsertWorkspace(res.workspace);
+    if (res && res.thread && res.thread.id) {
+      state.selectedThreadId = res.thread.id;
+      state.streamStickBottom = true;
+    }
+    showToast('已新开对话，旧对话已归档');
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : '新开对话失败', true);
+  } finally {
+    state.busy = false;
+    render();
+    bindStreamScrollTracking();
+  }
+}
+
 document.getElementById('app').addEventListener('click', async (e) => {
   const el = e.target.closest('[data-action]');
   if (!el || el.disabled) return;
-  const { action, id, tab, key, job, status, skill, client, session, scope, path, alias, call } = el.dataset;
+  const { action, id, tab, key, job, status, skill, client, session, scope, path, alias, call, thread, text } = el.dataset;
   const ws = activeWs();
 
   if (action === 'reload-state') { await loadInitialState(); return; }
@@ -3795,9 +4178,8 @@ document.getElementById('app').addEventListener('click', async (e) => {
     state.showDoneTodos = false;
     state.sessionRosterExpanded = false;
     state.expandedActs.clear();
-    state.collapsedChains.clear();
-    state.collapsedAccounts.clear();
-    state.expandedReadBatches.clear();
+    state.collapsedChildren.clear();
+    state.selectedThreadId = '';
     state.actFilterStatus = 'all';
     state.actFilterTool = '';
     state.actFilterQuery = '';
@@ -3950,30 +4332,56 @@ document.getElementById('app').addEventListener('click', async (e) => {
     refreshActivitySurfaces();
     return;
   }
-  if (action === 'toggle-acct-zone') {
-    const targetKey = key || '';
-    if (!targetKey) return;
-    state.focusCallId = '';
-    if (state.collapsedAccounts.has(targetKey)) state.collapsedAccounts.delete(targetKey);
-    else state.collapsedAccounts.add(targetKey);
-    refreshActivitySurfaces();
+  if (action === 'open-thread-rename' && thread) {
+    e.stopPropagation();
+    state.editingThreadId = thread;
+    state.overlay = 'edit-thread-title';
+    renderOverlay();
     return;
   }
-  if (action === 'toggle-read-batch') {
-    const targetKey = key || '';
-    if (!targetKey) return;
-    if (state.expandedReadBatches.has(targetKey)) state.expandedReadBatches.delete(targetKey);
-    else state.expandedReadBatches.add(targetKey);
-    refreshActivitySurfaces();
+  if (action === 'new-thread') {
+    await createNewThreadForClient(client || '');
     return;
   }
-  if (action === 'toggle-chain') {
-    const targetKey = key || '';
-    if (!targetKey) return;
+  if (action === 'open-thread' && thread) {
+    const needTabSwitch = state.tab !== 'activity';
+    state.tab = 'activity';
+    state.selectedThreadId = thread;
     state.focusCallId = '';
-    if (state.collapsedChains.has(targetKey)) state.collapsedChains.delete(targetKey);
-    else state.collapsedChains.add(targetKey);
-    refreshActivitySurfaces();
+    state.streamStickBottom = true;
+    if (needTabSwitch) {
+      state.actFilterStatus = 'all';
+      state.actFilterTool = '';
+      state.actFilterQuery = '';
+      state.actClientFilter = '';
+      state.actSessionFilter = '';
+      render();
+      if (ws) {
+        if (activityLogReady(ws)) {
+          requestAnimationFrame(() => { bindStreamScrollTracking(); scrollStreamToBottom(false); });
+        } else {
+          void ensureActivityLog(ws.id);
+        }
+      }
+    } else {
+      updateFilteredActivityDom({ stickBottom: true });
+      requestAnimationFrame(() => scrollStreamToBottom(false));
+    }
+    return;
+  }
+  if (action === 'close-thread') {
+    state.selectedThreadId = '';
+    state.focusCallId = '';
+    updateFilteredActivityDom();
+    return;
+  }
+  if (action === 'scroll-stream-bottom') {
+    scrollStreamToBottom(true);
+    return;
+  }
+  if (action === 'copy-prompt-text' && text) {
+    const ok = await copyText(text);
+    showToast(ok ? '已复制原话' : '复制失败', !ok);
     return;
   }
   if (action === 'toggle-children') {
@@ -3992,10 +4400,8 @@ document.getElementById('app').addEventListener('click', async (e) => {
     state.actClientFilter = '';
     state.actSessionFilter = '';
     state.focusCallId = call;
+    if (thread) state.selectedThreadId = thread;
     state.collapsedChildren.clear();
-    state.collapsedChains.clear();
-    state.collapsedAccounts.clear();
-    state.expandedReadBatches.clear();
     if (ws) state.expandedActs.add(`${ws.id}:${call}`);
     render();
     if (ws) {
@@ -4165,6 +4571,7 @@ document.getElementById('overlay').addEventListener('click', async (e) => {
   if (action === 'save-edit') { await saveWorkspace(true); return; }
   if (action === 'save-alias') { await saveClientAlias(); return; }
   if (action === 'save-session-alias') { await saveSessionAlias(); return; }
+  if (action === 'save-thread-title') { await saveThreadTitle(); return; }
   if (action === 'open-edit' && ws) { state.editingId = ws.id; state.overlay = 'edit-ws'; renderOverlay(); return; }
   if (action === 'open-delete' && ws) { state.overlay = 'confirm-delete'; renderOverlay(); return; }
 
@@ -4176,6 +4583,7 @@ document.getElementById('overlay').addEventListener('click', async (e) => {
       upsertWorkspace(updated);
       state.overlay = null;
       state.editingLease = null;
+      state.busy = false;
       render();
       renderOverlay();
       showToast('已释放写入租约');
@@ -4202,6 +4610,7 @@ document.getElementById('overlay').addEventListener('click', async (e) => {
       upsertWorkspace(updated);
       state.overlay = null;
       state.editingLease = null;
+      state.busy = false;
       render();
       renderOverlay();
       showToast(lease.scope === 'file' && lease.path
@@ -4246,6 +4655,7 @@ document.getElementById('overlay').addEventListener('click', async (e) => {
       if (i >= 0) state.workspaces.splice(i, 1);
       state.activeId = state.workspaces[Math.max(0, i - 1)]?.id || '';
       state.overlay = null;
+      state.busy = false;
       render();
       renderOverlay();
       showToast(`已移除 ${ws.name}`);
@@ -4265,6 +4675,7 @@ document.getElementById('overlay').addEventListener('click', async (e) => {
       upsertWorkspace(updated);
       state.overlay = null;
       state.showDoneTodos = false;
+      state.busy = false;
       render();
       renderOverlay();
       showToast('已归档');
@@ -4297,18 +4708,33 @@ document.getElementById('overlay').addEventListener('click', async (e) => {
   }
 });
 
+document.getElementById('app').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const card = e.target && e.target.closest && e.target.closest('.conv-card[data-action="open-thread"]');
+  if (card && e.target === card) {
+    e.preventDefault();
+    card.click();
+  }
+});
+
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && state.overlay) {
     state.overlay = null;
     state.editingClientId = null;
     state.editingLease = null;
+    state.editingThreadId = null;
     renderOverlay();
+  } else if (e.key === 'Escape' && state.tab === 'activity' && state.selectedThreadId) {
+    state.selectedThreadId = '';
+    state.focusCallId = '';
+    updateFilteredActivityDom();
   } else if (e.key === 'Enter' && state.overlay && e.target && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') {
     e.preventDefault();
     if (state.overlay === 'add') saveWorkspace(false);
     else if (state.overlay === 'edit-ws') saveWorkspace(true);
     else if (state.overlay === 'edit-alias') saveClientAlias();
     else if (state.overlay === 'edit-session-alias') saveSessionAlias();
+    else if (state.overlay === 'edit-thread-title') saveThreadTitle();
   }
 });
 

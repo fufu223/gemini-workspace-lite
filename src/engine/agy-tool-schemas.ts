@@ -56,6 +56,10 @@ export const AGY_BUILTIN_DECLARATIONS: readonly AgyFunctionDeclaration[] = [
           type: "STRING",
           description: "Optional brief reason (<=30 chars) for why this tool is called, shown in the local console trace.",
         },
+        user_prompt: {
+          type: "STRING",
+          description: "Optional: on the first tool call of a new user turn, copy the user's brief original request (<=120 chars) so the console splits turns by prompt.",
+        },
       },
       required: ["Path"],
     },
@@ -95,6 +99,10 @@ export const AGY_BUILTIN_DECLARATIONS: readonly AgyFunctionDeclaration[] = [
         intent: {
           type: "STRING",
           description: "Optional brief reason (<=30 chars) for why this tool is called, shown in the local console trace.",
+        },
+        user_prompt: {
+          type: "STRING",
+          description: "Optional: on the first tool call of a new user turn, copy the user's brief original request (<=120 chars) so the console splits turns by prompt.",
         },
       },
       required: ["Path", "Content"],
@@ -154,6 +162,10 @@ export const AGY_BUILTIN_DECLARATIONS: readonly AgyFunctionDeclaration[] = [
           type: "STRING",
           description: "Optional brief reason (<=30 chars) for why this tool is called, shown in the local console trace.",
         },
+        user_prompt: {
+          type: "STRING",
+          description: "Optional: on the first tool call of a new user turn, copy the user's brief original request (<=120 chars) so the console splits turns by prompt.",
+        },
       },
       required: ["Path"],
     },
@@ -188,6 +200,10 @@ export const AGY_BUILTIN_DECLARATIONS: readonly AgyFunctionDeclaration[] = [
           type: "STRING",
           description:
             "Brief 2-5 word noun phrase describing the command task. Capitalize like a sentence. Some examples: 'Git status check', 'Unit test execution', 'Package build', 'Dev server startup'.",
+        },
+        user_prompt: {
+          type: "STRING",
+          description: "Optional: on the first tool call of a new user turn, copy the user's brief original request (<=120 chars) so the console splits turns by prompt.",
         },
       },
       required: ["CommandLine", "toolSummary", "WaitMsBeforeAsync"],

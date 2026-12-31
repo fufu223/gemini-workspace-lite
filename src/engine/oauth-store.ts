@@ -26,6 +26,13 @@ export interface PersistedTokenPair {
   refreshToken: PersistedRefreshTokenRecord;
 }
 
+export interface RegisteredOAuthClientRecord {
+  clientId: string;
+  clientName?: string;
+  issuedAt: string;
+  hasValidToken: boolean;
+}
+
 function redirectHostAllowed(redirectUri: string, allowedHosts: string[]): boolean {
   let parsed: URL;
 
@@ -47,6 +54,7 @@ export class SqliteOAuthStore {
   private readonly getRefreshTokenStmt: StatementSync;
   private readonly deleteAccessTokenStmt: StatementSync;
   private readonly deleteRefreshTokenStmt: StatementSync;
+  private readonly listClientsStmt: StatementSync;
 
   constructor(stateDir: string, private readonly refreshTokenGraceSeconds = 0) {
     this.database = openDatabase(stateDir);
@@ -65,6 +73,16 @@ export class SqliteOAuthStore {
     this.deleteRefreshTokenStmt = this.database.sqlite.prepare(
       "delete from oauth_refresh_tokens where token_hash = ?",
     );
+    this.listClientsStmt = this.database.sqlite.prepare(
+      `select
+         c.client_id,
+         c.client_json,
+         c.issued_at,
+         exists(select 1 from oauth_access_tokens a where a.client_id = c.client_id and a.expires_at >= ?) as has_access,
+         exists(select 1 from oauth_refresh_tokens r where r.client_id = c.client_id and r.expires_at >= ?) as has_refresh
+       from oauth_clients c
+       order by c.issued_at desc, c.client_id asc`,
+    );
     this.deleteExpiredTokens(Math.floor(Date.now() / 1000));
   }
 
@@ -74,6 +92,38 @@ export class SqliteOAuthStore {
 
     // SAFETY: The surrounding checks or construction already match this type.
     return row ? (JSON.parse(row.client_json) as OAuthClientInformationFull) : undefined;
+  }
+
+  /** Read-only directory of registered OAuth clients for the multi-account dashboard. */
+  listRegisteredClients(nowSec = Math.floor(Date.now() / 1000)): RegisteredOAuthClientRecord[] {
+    const rows = this.listClientsStmt.all(nowSec, nowSec) as Array<{
+      client_id: string;
+      client_json: string;
+      issued_at: number;
+      has_access: number;
+      has_refresh: number;
+    }>;
+    return rows.map((row) => {
+      let clientName: string | undefined;
+      try {
+        const parsed = JSON.parse(row.client_json) as { client_name?: unknown };
+        if (typeof parsed?.client_name === "string" && parsed.client_name.trim()) {
+          clientName = parsed.client_name.trim();
+        }
+      } catch {
+        // Ignore malformed legacy client metadata; keep the client listed by id.
+      }
+      const issuedSec = Number(row.issued_at);
+      const issuedAt = Number.isFinite(issuedSec) && issuedSec > 0
+        ? new Date(issuedSec * 1000).toISOString()
+        : "";
+      return {
+        clientId: String(row.client_id ?? ""),
+        ...(clientName ? { clientName } : {}),
+        issuedAt,
+        hasValidToken: Number(row.has_access) !== 0 || Number(row.has_refresh) !== 0,
+      };
+    });
   }
 
   registerClient(

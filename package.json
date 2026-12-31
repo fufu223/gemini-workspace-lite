@@ -30,7 +30,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node --import ./bin/silence-sqlite-warning.js dist/console/main.js",
-    "test": "node --import ./bin/silence-sqlite-warning.js --test dist/tests/*.test.js"
+    "test": "node --import ./bin/silence-sqlite-warning.js --test dist/tests/lite.test.js dist/tests/ops.test.js dist/tests/security.test.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",

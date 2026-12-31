@@ -1,16 +1,32 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { createConsoleServer, type ConsoleServerHandle } from "../console/console-server.js";
+import { openDatabase } from "../engine/db/client.js";
+import { openSqlite } from "../engine/db/sqlite.js";
+import { buildActivityMeta } from "../engine/activity-meta.js";
+import { shortClientId } from "../engine/client-id.js";
+import {
+  ActivityStore,
+  MAX_ARGS_CHARS,
+  buildSessionLabel,
+  stripCommandBoilerplate,
+  summarizeActionDetail,
+  summarizeActivityText,
+} from "../engine/activity-store.js";
+import { classifyCommand } from "../state/command-intent.js";
+import { planToolLease } from "../state/tool-lease.js";
+import { WriteLeaseManager } from "../state/write-lease.js";
 import { ConfigStore } from "../runtime/config-store.js";
 import { McpGateway } from "../runtime/mcp-gateway.js";
 import { TunnelManager } from "../runtime/tunnel-manager.js";
-import type { ConsoleSseEvent, ConsoleStateResponse, WorkspaceSnapshot } from "../types.js";
+import { WorkspaceRuntime } from "../runtime/workspace-runtime.js";
+import type { ActivityItem, ConsoleSseEvent, ConsoleStateResponse, WorkspaceConfig, WorkspaceSnapshot, WriteLeaseEntry } from "../types.js";
 
 function httpReq(
   port: number,
@@ -72,6 +88,8 @@ async function authorizeOAuthClient(
   host: string,
   ownerToken: string,
   clientName: string,
+  accountLabel?: string,
+  inspectForm?: (status: number, html: string) => void,
 ): Promise<{ clientId: string; accessToken: string }> {
   const resource = `https://${host}/mcp`;
   const redirectUri = "https://gemini.google.com/oauth/callback";
@@ -104,14 +122,34 @@ async function authorizeOAuthClient(
     state: "st-" + clientName,
     resource,
     owner_token: ownerToken,
-  }).toString();
+  });
+  if (accountLabel !== undefined) form.set("account_label", accountLabel);
+
+  if (inspectForm) {
+    const query = new URLSearchParams({
+      response_type: "code",
+      client_id: client.client_id,
+      redirect_uri: redirectUri,
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+      scope: "gemini-workspace",
+      state: "st-" + clientName,
+      resource,
+    });
+    const page = await httpReq(mcpPort, {
+      method: "GET",
+      path: `/authorize?${query.toString()}`,
+      host,
+    });
+    inspectForm(page.status, page.body);
+  }
 
   const authRes = await httpReq(mcpPort, {
     method: "POST",
     path: "/authorize",
     host,
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: form,
+    body: form.toString(),
   });
   assert.equal(authRes.status, 302, `Authorize failed: ${authRes.status} ${authRes.body}`);
   const location = authRes.headers.location;
@@ -359,6 +397,14 @@ describe("Gemini Workspace Lite Phase 1 end-to-end", () => {
       assert.ok(!schemaText.includes('"$schema"'), `${tool.name} contains $schema`);
       assert.ok(!schemaText.includes('"$defs"'), `${tool.name} contains $defs`);
       assert.ok(!schemaText.includes('"additionalProperties"'), `${tool.name} contains additionalProperties`);
+    }
+
+    for (const name of ["read_file", "write_file", "edit_file", "apply_edits", "batch_search", "read_slices", "quick_outline", "execute"]) {
+      const tool = tools.find((t) => t.name === name);
+      assert.ok(tool, `Missing tool schema: ${name}`);
+      const schema = tool!.inputSchema as { properties?: Record<string, unknown>; required?: string[] };
+      assert.ok(schema.properties && "intent" in schema.properties, `${name} schema must expose optional intent`);
+      assert.ok(!(schema.required ?? []).includes("intent"), `${name} intent must be optional`);
     }
   });
 
@@ -608,6 +654,80 @@ describe("Gemini Workspace Lite Phase 1 end-to-end", () => {
     });
     assert.equal(aliasRes.status, 200);
 
+    // Activity history endpoint: full recent list with timestamps and resolved client aliases
+    const actsRes = await httpReq(consolePort, { path: `/api/workspaces/${ws1Id}/activities?limit=300` });
+    assert.equal(actsRes.status, 200);
+    const { activities: acts } = JSON.parse(actsRes.body) as {
+      activities: Array<{ id: string; time: string; text: string; clientId?: string; clientAlias?: string }>;
+    };
+    assert.ok(acts.length > 0, "Expected activity history for running workspace");
+    assert.ok(acts.every((a) => typeof a.time === "string" && a.time.length > 0 && typeof a.text === "string"));
+    assert.ok(
+      acts.some((a) => a.clientId === accountA.clientId && a.clientAlias === "主号 Pro"),
+      "Expected client alias to be attached to Account A activities",
+    );
+    const missingActs = await httpReq(consolePort, { path: "/api/workspaces/does-not-exist/activities" });
+    assert.equal(missingActs.status, 404);
+    const stateForTotals = JSON.parse((await httpReq(consolePort, { path: "/api/state" })).body) as ConsoleStateResponse;
+    const ws1Snap = stateForTotals.workspaces.find((w) => w.id === ws1Id)!;
+    assert.ok(ws1Snap.activityTotal >= ws1Snap.activities.length, "Snapshot must expose activityTotal");
+
+    // Session roster: labelled entries with status/last action; active sessions and jobs are separate counters
+    assert.ok(typeof ws1Snap.activeSessions === "number" && typeof ws1Snap.runningJobs === "number");
+    assert.ok(ws1Snap.sessionSummaries.length >= 2, "Expected session roster entries");
+    assert.ok(
+      ws1Snap.sessionSummaries.every((s) =>
+        typeof s.label === "string"
+        && s.label.length > 0
+        && ["running", "recent", "connected", "idle"].includes(s.status)
+        && Array.isArray(s.currentTools)),
+      "Each roster entry must expose label, status and currentTools",
+    );
+    const withCalls = ws1Snap.sessionSummaries.filter((s) => s.calls > 0 && s.lastTool.length > 0);
+    assert.ok(withCalls.length > 0, "Expected roster entries with lastTool/lastText");
+    assert.ok(withCalls.every((s) => s.lastText.length > 0), "Expected last action summary from toolSummary/args");
+
+    const targetSession = [...ws1Snap.sessionSummaries].sort((a, b) => b.calls - a.calls)[0]!;
+    const renameRes = await httpReq(consolePort, {
+      method: "POST",
+      path: `/api/workspaces/${ws1Id}/session-alias`,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sessionId: targetSession.sessionId, alias: "  后端检索  " }),
+    });
+    assert.equal(renameRes.status, 200);
+    const renamedSnap = JSON.parse(renameRes.body) as WorkspaceSnapshot;
+    const renamedItem = renamedSnap.sessionSummaries.find((s) => s.sessionId === targetSession.sessionId);
+    assert.equal(renamedItem?.label, "后端检索");
+    assert.equal(renamedItem?.labelSource, "manual");
+    assert.ok(gateway.isRunning(ws1Id), "Renaming a session must not restart the workspace runtime");
+
+    const clearRes = await httpReq(consolePort, {
+      method: "POST",
+      path: `/api/workspaces/${ws1Id}/session-alias`,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sessionId: targetSession.sessionId, alias: "" }),
+    });
+    assert.equal(clearRes.status, 200);
+    const clearedSnap = JSON.parse(clearRes.body) as WorkspaceSnapshot;
+    const clearedItem = clearedSnap.sessionSummaries.find((s) => s.sessionId === targetSession.sessionId);
+    assert.equal(clearedItem?.labelSource, "auto");
+    assert.ok(clearedItem?.label.startsWith("会话"), clearedItem?.label);
+
+    const missingSession = await httpReq(consolePort, {
+      method: "POST",
+      path: `/api/workspaces/${ws1Id}/session-alias`,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ alias: "x" }),
+    });
+    assert.equal(missingSession.status, 400);
+    const statelessAlias = await httpReq(consolePort, {
+      method: "POST",
+      path: `/api/workspaces/${ws1Id}/session-alias`,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sessionId: "stateless", alias: "x" }),
+    });
+    assert.equal(statelessAlias.status, 400);
+
     const badAdd = await httpReq(consolePort, {
       method: "POST",
       path: "/api/workspaces",
@@ -636,5 +756,855 @@ describe("Gemini Workspace Lite Phase 1 end-to-end", () => {
     const pwRes = await httpReq(consolePort, { path: `/api/workspaces/${ws1Id}/owner-password` });
     const { ownerToken } = JSON.parse(pwRes.body) as { ownerToken: string };
     assert.ok(!diagRes.body.includes(ownerToken), "Diagnostics must not leak actual owner password");
+  });
+});
+
+describe("Gemini Workspace Lite activity presentation", () => {
+  it("strips PowerShell wrappers and encoding preambles from command summaries", () => {
+    const raw = `powershell -NoProfile -Command "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $root = 'D:\\project\\demo'; Write-Output '=== section ==='; Get-Content -Encoding UTF8 \\"$root\\a.txt\\""`;
+    const cleaned = stripCommandBoilerplate(raw);
+    assert.ok(cleaned.startsWith("$root = 'D:\\project\\demo';"), `unexpected cleaned command: ${cleaned}`);
+    assert.ok(!cleaned.includes("[Console]::OutputEncoding"));
+    assert.ok(!cleaned.toLowerCase().startsWith("powershell"));
+    assert.ok(cleaned.includes('Get-Content -Encoding UTF8 "$root\\a.txt"'), `unexpected quotes: ${cleaned}`);
+
+    const summary = summarizeActivityText("run_command", JSON.stringify({ CommandLine: raw }));
+    assert.ok(summary.startsWith("run_command $root = "), summary);
+    assert.ok(!summary.includes("[Console]::OutputEncoding"));
+  });
+
+  it("keeps plain commands intact and handles cmd wrappers", () => {
+    assert.equal(stripCommandBoilerplate("git status --short"), "git status --short");
+    assert.equal(stripCommandBoilerplate('cmd /c "npm run build"'), "npm run build");
+    const summary = summarizeActivityText("run_command", JSON.stringify({ CommandLine: "npm test" }));
+    assert.equal(summary, "run_command npm test");
+    const pathSummary = summarizeActivityText("read_file", JSON.stringify({ Path: "src/index.ts" }));
+    assert.equal(pathSummary, "read_file src/index.ts");
+  });
+
+  it("prefers toolSummary for session actions and builds session labels", () => {
+    assert.equal(
+      summarizeActionDetail(
+        "run_command",
+        JSON.stringify({ toolSummary: "Check repositories…", CommandLine: "powershell -NoProfile -Command ..." }),
+      ),
+      "Check repositories…",
+    );
+    assert.equal(summarizeActionDetail("read_file", JSON.stringify({ Path: "src/index.ts" })), "src/index.ts");
+    const sid = "f900a58d-1111-2222-3333-444455556666";
+    assert.deepEqual(buildSessionLabel(sid, undefined, 2), { label: "会话 2 · f900", labelSource: "auto" });
+    assert.deepEqual(buildSessionLabel(sid, undefined), { label: "会话 · f900", labelSource: "auto" });
+    assert.deepEqual(buildSessionLabel(sid, " 后端检索 ", 2), { label: "后端检索", labelSource: "manual" });
+    assert.deepEqual(buildSessionLabel("stateless"), { label: "无会话 ID", labelSource: "auto" });
+  });
+});
+
+describe("Gemini Workspace Lite stopped workspace snapshots", () => {
+  it("maps leftover RUNNING background jobs to CANCELED in stopped snapshots", () => {
+    const rootDir = mkdtempSync(join(tmpdir(), "gw-lite-stopped-"));
+    try {
+      const stateDir = join(rootDir, "data");
+      const workspaceDir = join(rootDir, "workspace");
+      mkdirSync(workspaceDir, { recursive: true });
+      const handle = openDatabase(stateDir);
+      try {
+        const insert = handle.sqlite.prepare(
+          `insert into lite_jobs (id, command, tool_summary, status, exit_code, started_at, ended_at, log_path, output_tail)
+           values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        );
+        insert.run("leftover-running", "node long.js", "Leftover job", "RUNNING", null, "2026-12-29T00:00:00.000Z", null, "", "");
+        insert.run("finished-done", "echo ok", "Finished job", "DONE", 0, "2026-12-29T00:00:00.000Z", "2026-12-29T00:00:01.000Z", "", "");
+        insert.run("finished-canceled", "node slow.js", "Canceled job", "CANCELED", null, "2026-12-29T00:00:00.000Z", "2026-12-29T00:00:02.000Z", "", "");
+        handle.sqlite.prepare(
+          "insert into oauth_clients (client_id, client_json, issued_at) values (?, ?, ?)",
+        ).run("gemini-workspace-offline-1", JSON.stringify({ client_id: "gemini-workspace-offline-1", client_name: "Offline CLI" }), 1_780_000_000);
+        handle.sqlite.prepare("insert into oauth_clients (client_id, client_json, issued_at) values (?, ?, ?)").run(
+          "gemini-workspace-a3f2c1d4-1111-4222-8333-444455556666",
+          JSON.stringify({ client_id: "gemini-workspace-a3f2c1d4-1111-4222-8333-444455556666", client_name: "Auto CLI" }),
+          1_780_000_001,
+        );
+        handle.sqlite.prepare(
+          `insert into mcp_activity_calls
+            (created_at, mcp_session_id, client_id, tool, args_json, output_preview, duration_ms, is_error, call_id, parent_call_id, intent, meta_json)
+           values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(
+          "2026-12-29T00:00:05.000Z",
+          "offline-session",
+          "gemini-workspace-offline-1",
+          "read_file",
+          JSON.stringify({ Path: join(workspaceDir, "a.txt") }),
+          "Showing lines 1-2 of 2",
+          8,
+          0,
+          "historical-call-1",
+          null,
+          "离线历史调用",
+          null,
+        );
+      } finally {
+        handle.close();
+      }
+
+      const cfg: WorkspaceConfig = {
+        id: "stopped-test",
+        name: "stopped-test",
+        path: workspaceDir,
+        host: "stopped.example.com",
+        skillPaths: [],
+        clientAliases: { "gemini-workspace-offline-1": "离线账号" },
+        createdAt: new Date().toISOString(),
+      };
+      const snap = WorkspaceRuntime.readStoppedSnapshot(cfg, stateDir);
+      const leftover = snap.jobs.find((j) => j.id === "leftover-running");
+      assert.ok(leftover, "Expected leftover job in stopped snapshot");
+      assert.equal(leftover!.running, false);
+      assert.equal(leftover!.status, "CANCELED", "Leftover RUNNING rows must map to CANCELED like the live runtime");
+      assert.equal(snap.jobs.find((j) => j.id === "finished-done")?.status, "DONE");
+      assert.equal(snap.jobs.find((j) => j.id === "finished-canceled")?.status, "CANCELED");
+      assert.deepEqual(snap.writeLeases, []);
+      const offlineManual = snap.accountSummaries.find((a) => a.clientId === "gemini-workspace-offline-1");
+      assert.ok(offlineManual, "Stopped snapshot must include registered historical accounts");
+      assert.equal(offlineManual!.label, "离线账号");
+      assert.equal(offlineManual!.labelSource, "manual");
+      assert.equal(offlineManual!.status, "offline");
+      assert.equal(offlineManual!.calls, 1);
+      assert.equal(offlineManual!.lastTool, "read_file");
+      assert.equal(offlineManual!.sessions.length, 1);
+      assert.deepEqual(offlineManual!.heldLeases, []);
+      const offlineAuto = snap.accountSummaries.find((a) => a.clientId === "gemini-workspace-a3f2c1d4-1111-4222-8333-444455556666");
+      assert.ok(offlineAuto, "Registered client without alias must also appear offline");
+      assert.equal(offlineAuto!.label, "#a3f2c1");
+      assert.equal(offlineAuto!.labelSource, "auto");
+      assert.equal(offlineAuto!.status, "offline");
+      assert.equal(snap.activities[0]?.callId, "historical-call-1");
+      assert.equal(snap.activities[0]?.meta.kind, "read");
+    } finally {
+      rmSync(rootDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Gemini Workspace Lite activity argument storage", () => {
+  it("stores oversized tool args as valid bounded JSON without losing metadata fields", () => {
+    const stateDir = mkdtempSync(join(tmpdir(), "gw-lite-args-"));
+    try {
+      const store = new ActivityStore(stateDir, 500);
+      try {
+        const bigContent = "x".repeat(12_000);
+        const targetPath = "D:\\project\\demo\\large-file.txt";
+        const args: Record<string, unknown> = { Content: bigContent, Path: targetPath, Overwrite: true };
+        assert.deepEqual(Object.keys(args), ["Content", "Path", "Overwrite"]);
+
+        const item = store.recordCall({
+          mcpSessionId: "session-big-args",
+          clientId: "client-1",
+          tool: "write_file",
+          args,
+          outputText: "written",
+          durationMs: 5,
+          isError: false,
+        });
+        assert.ok(item.text.includes(targetPath), `Activity text must keep the path, got: ${item.text}`);
+
+        const calls = store.listCalls({ limit: 1 });
+        assert.equal(calls.length, 1);
+        const storedJson = calls[0]!.argsJson;
+        assert.ok(storedJson.length <= MAX_ARGS_CHARS, `argsJson too long: ${storedJson.length}`);
+        const parsed = JSON.parse(storedJson) as Record<string, unknown>;
+        assert.equal(parsed.Path, targetPath);
+        assert.equal(parsed.Overwrite, true);
+        assert.equal(typeof parsed.Content, "string");
+        assert.ok((parsed.Content as string).length < bigContent.length, "Content must be truncated");
+        assert.ok((parsed.Content as string).includes("truncated"), "Truncated content must carry an omitted-length marker");
+
+        const summary = store
+          .getSessionSummaries({}, new Set(["session-big-args"]))
+          .find((s) => s.sessionId === "session-big-args");
+        assert.ok(summary, "Expected a session summary for the big-args session");
+        assert.equal(summary!.lastText, targetPath);
+      } finally {
+        store.close();
+      }
+    } finally {
+      rmSync(stateDir, { recursive: true, force: true });
+    }
+  });
+
+  it("salvages summaries from legacy hard-truncated argsJson", () => {
+    const legacyPath = "D:\\project\\demo\\legacy.txt";
+    const legacyWrite = '{"Path":"D:\\\\project\\\\demo\\\\legacy.txt","Content":"' + "y".repeat(500);
+    assert.equal(summarizeActivityText("write_file", legacyWrite), `write_file ${legacyPath}`);
+
+    const legacyCmd = '{"toolSummary":"检查旧记录","CommandLine":"powershell -NoProfile -Command "' + "z".repeat(200);
+    assert.equal(summarizeActionDetail("run_command", legacyCmd), "检查旧记录");
+  });
+});
+
+describe("Gemini Workspace Lite P0/P1/P2 leases, accounts and traces", () => {
+  let rootDir = "";
+  let dataDir = "";
+  let wsDir = "";
+  let configStore: ConfigStore;
+  let gateway: McpGateway;
+  let tunnel: TunnelManager;
+  let consoleHandle: ConsoleServerHandle;
+  let consoleServer: http.Server;
+  let mcpPort = 0;
+  let consolePort = 0;
+  let wsId = "";
+  let ownerToken = "";
+  const host = "lease.example.com";
+  let accountA: { clientId: string; accessToken: string };
+  let accountB: { clientId: string; accessToken: string };
+  let sidA = "";
+  let sidB = "";
+  let rpcSeq = 1;
+  const sseEvents: ConsoleSseEvent[] = [];
+
+  const getState = async (): Promise<ConsoleStateResponse> =>
+    JSON.parse((await httpReq(consolePort, { path: "/api/state" })).body) as ConsoleStateResponse;
+  const getSnap = async (): Promise<WorkspaceSnapshot> => {
+    const state = await getState();
+    const snap = state.workspaces.find((w) => w.id === wsId);
+    assert.ok(snap, "workspace snapshot must exist");
+    return snap!;
+  };
+  const releaseAll = async (): Promise<void> => {
+    const res = await httpReq(consolePort, {
+      method: "POST",
+      path: `/api/workspaces/${encodeURIComponent(wsId)}/lease/release`,
+    });
+    assert.equal(res.status, 200);
+  };
+  const callTool = async (
+    account: { clientId: string; accessToken: string },
+    sessionId: string | undefined,
+    name: string,
+    args: Record<string, unknown>,
+  ): Promise<{ isError: boolean; text: string; raw: Record<string, unknown> }> => {
+    const res = await mcpRpc(
+      mcpPort,
+      host,
+      account.accessToken,
+      { jsonrpc: "2.0", id: rpcSeq++, method: "tools/call", params: { name, arguments: args } },
+      sessionId,
+    );
+    const result = res.json.result as { isError?: boolean; content?: Array<{ text?: string }> } | undefined;
+    const text = (result?.content ?? []).map((c) => c?.text ?? "").join("\n");
+    return { isError: Boolean(result?.isError), text, raw: (result ?? {}) as Record<string, unknown> };
+  };
+
+  before(async () => {
+    rootDir = mkdtempSync(join(tmpdir(), "gw-lite-p012-"));
+    dataDir = join(rootDir, "data");
+    wsDir = join(rootDir, "workspace");
+    mkdirSync(wsDir, { recursive: true });
+    writeFileSync(join(wsDir, "seed.txt"), "alpha\nbeta\ngamma\n", "utf8");
+    writeFileSync(join(wsDir, "notes.txt"), "line one\nline two\n", "utf8");
+
+    configStore = new ConfigStore(dataDir);
+    const ws = configStore.addWorkspace({
+      name: "lease-ws",
+      path: wsDir,
+      host,
+      readOnly: false,
+      pathJail: true,
+      codeMode: true,
+    });
+    wsId = ws.id;
+
+    gateway = new McpGateway({
+      configStore,
+      onEvent: (ev) => {
+        sseEvents.push(ev);
+        consoleHandle?.broadcast(ev);
+      },
+    });
+    await gateway.listen(0, "127.0.0.1");
+    mcpPort = gateway.getPort();
+    configStore.setPorts(mcpPort, 0);
+
+    tunnel = new TunnelManager({
+      configPath: join(rootDir, "missing-tunnel.yml"),
+      binPath: join(rootDir, "missing-cloudflared.exe"),
+    });
+    consoleHandle = createConsoleServer({
+      configStore,
+      gateway,
+      tunnel,
+      publicDir: join(process.cwd(), "public"),
+      onExitAll: () => {},
+    });
+    await new Promise<void>((resolve) => {
+      consoleServer = consoleHandle.app.listen(0, "127.0.0.1", () => resolve());
+    });
+    consolePort = (consoleServer.address() as AddressInfo).port;
+    configStore.setPorts(mcpPort, consolePort);
+
+    await gateway.startWorkspace(configStore.getWorkspace(wsId)!);
+    ownerToken = configStore.getOwnerToken(wsId);
+    accountA = await authorizeOAuthClient(mcpPort, host, ownerToken, "Lease-A");
+    accountB = await authorizeOAuthClient(mcpPort, host, ownerToken, "Lease-B");
+    const initA = await mcpRpc(mcpPort, host, accountA.accessToken, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "a", version: "1" } },
+    });
+    assert.ok(initA.sessionId);
+    sidA = initA.sessionId!;
+    const initB = await mcpRpc(mcpPort, host, accountB.accessToken, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "b", version: "1" } },
+    });
+    assert.ok(initB.sessionId);
+    sidB = initB.sessionId!;
+  });
+
+  after(async () => {
+    consoleHandle?.closeSseClients();
+    if (consoleServer) {
+      await new Promise<void>((resolve) => consoleServer.close(() => resolve()));
+    }
+    await gateway?.close();
+    await tunnel?.stop();
+    if (rootDir) rmSync(rootDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
+  });
+
+  it("classifies command intent and enforces path-level multi-lease rules", async () => {
+    // Unit: write lease manager
+    const manager = new WriteLeaseManager({ ttlMs: 120 });
+    const defaultManager = new WriteLeaseManager();
+    assert.ok(defaultManager.protectTtlMs >= 20_000 && defaultManager.protectTtlMs <= 30_000);
+    assert.equal(manager.protectTtlMs, 120);
+    const fileX = join(wsDir, "x.txt");
+    const fileY = join(wsDir, "y.txt");
+    const fileZ = join(wsDir, "z.txt");
+    const a1 = manager.acquireMany("client-a", "A", [{ scope: "file", path: fileX }]);
+    assert.ok(a1.ok);
+    const b1 = manager.acquireMany("client-b", "B", [{ scope: "file", path: fileY }]);
+    assert.ok(b1.ok, "Different accounts editing different files must coexist");
+    const bConflict = manager.acquireMany("client-b", "B", [{ scope: "file", path: fileX }]);
+    assert.equal(bConflict.ok, false);
+    if (!bConflict.ok) {
+      assert.equal(bConflict.conflict.holderAlias, "A");
+      assert.ok(bConflict.conflict.remainingMs > 0);
+    }
+    const wsConflict = manager.acquireMany("client-a", "A", [{ scope: "workspace" }]);
+    assert.equal(wsConflict.ok, false, "Workspace target must conflict with another account's file lease");
+    if (!wsConflict.ok) assert.equal(wsConflict.conflict.reason, "workspace-target");
+    assert.equal(manager.releaseByClient("client-b"), 1);
+    const wsA = manager.acquireMany("client-a", "A", [{ scope: "workspace" }]);
+    assert.ok(wsA.ok, "Same account can hold file and workspace leases together once no other account holds a lease");
+    const cConflict = manager.acquireMany("client-c", "C", [{ scope: "file", path: fileZ }]);
+    assert.equal(cConflict.ok, false, "Another account's workspace lease blocks file writes");
+    if (!cConflict.ok) assert.equal(cConflict.conflict.reason, "workspace-holder");
+    const aAgain = manager.acquireMany("client-a", "A", [{ scope: "file", path: fileX }]);
+    assert.ok(aAgain.ok, "Same account re-entry refreshes its lease");
+    if (a1.ok) a1.leases[0]?.release();
+    let xEntry = manager.getLeases().find((l) => l.path === fileX);
+    assert.equal(xEntry?.inFlight, true, "Second concurrent handle keeps lease inFlight");
+    if (aAgain.ok) aAgain.leases[0]?.release();
+    xEntry = manager.getLeases().find((l) => l.path === fileX);
+    assert.equal(xEntry?.inFlight, false, "Released tool enters short protection window");
+    await new Promise((r) => setTimeout(r, 160));
+    assert.ok(!manager.getLeases().some((l) => l.path === fileX), "Protection window expires");
+    assert.equal(manager.releaseByKey("workspace"), 1);
+    assert.ok(manager.acquireMany("client-c", "C", [{ scope: "file", path: fileZ }]).ok);
+
+    // Unit: command intent classification
+    const cwd = wsDir;
+    assert.equal(classifyCommand("git status --short", cwd).kind, "read");
+    assert.equal(classifyCommand("git log --oneline -5", cwd).kind, "read");
+    assert.equal(classifyCommand("git diff --stat", cwd).kind, "read");
+    assert.equal(classifyCommand("tsc --noEmit", cwd).kind, "read");
+    assert.equal(classifyCommand("npx tsc --noEmit", cwd).kind, "read");
+    assert.equal(classifyCommand("eslint src", cwd).kind, "read");
+    assert.equal(classifyCommand("node -v", cwd).kind, "read");
+    assert.equal(classifyCommand("npm --version", cwd).kind, "read");
+    assert.equal(classifyCommand("cat seed.txt | grep beta", cwd).kind, "read");
+    assert.equal(classifyCommand('powershell -NoProfile -Command "git status"', cwd).kind, "read");
+    assert.equal(classifyCommand("cd sub && git status", cwd).kind, "read");
+    assert.equal(classifyCommand("git branch -a", cwd).kind, "read");
+
+    const redirect = classifyCommand("echo hello > out.txt", cwd);
+    assert.equal(redirect.kind, "file_write");
+    assert.ok(redirect.paths[0]?.endsWith("out.txt"));
+    const redirectPs = classifyCommand(
+      `powershell -NoProfile -Command "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Write-Output 'ok' > out2.txt"`,
+      cwd,
+    );
+    assert.equal(redirectPs.kind, "file_write");
+    assert.ok(redirectPs.paths[0]?.endsWith("out2.txt"));
+    const multiRedirect = classifyCommand("echo a > one.txt && echo b > two.txt", cwd);
+    assert.equal(multiRedirect.kind, "file_write");
+    assert.equal(multiRedirect.paths.length, 2);
+    const cdWrite = classifyCommand("cd sub && echo hi > rel.txt", cwd);
+    assert.equal(cdWrite.kind, "file_write");
+    assert.ok(cdWrite.paths[0]?.toLowerCase().endsWith(join("sub", "rel.txt").toLowerCase()));
+    assert.equal(classifyCommand("cat a.txt | tee b.txt", cwd).kind, "file_write");
+    assert.equal(classifyCommand("Get-Content a.txt | Set-Content -Path b.txt", cwd).kind, "file_write");
+
+    for (const writeCmd of [
+      "git checkout main",
+      "git reset --hard",
+      "git switch -c feature",
+      "git branch feature",
+      "git branch --set-upstream-to=origin/main",
+      "git stash",
+      "git archive -o out.zip HEAD",
+      "git diff --output=patch.diff",
+      "npm install",
+      "pnpm add left-pad",
+      "env rm -rf foo",
+      "env FOO=1 npm install",
+      "rm -rf dist",
+      "sed --in-place=.bak s/a/b/ file.txt",
+      "sort -oout.txt file.txt",
+      "cat <(rm -rf foo)",
+      "echo hi >(rm -rf foo)",
+      "echo ok\nrm -rf foo",
+      `git status ${"x".repeat(5000)} && rm -rf foo`,
+      "tsc --noEmit false",
+      "eslint --fix src",
+      "node script.js",
+      "git status && npm install",
+      "some-unknown-tool --flag",
+    ]) {
+      assert.equal(classifyCommand(writeCmd, cwd).kind, "workspace_write", `Expected workspace_write for: ${writeCmd.slice(0, 80)}`);
+    }
+    assert.equal(classifyCommand("env git status", cwd).kind, "read");
+    assert.equal(classifyCommand("env -i node -v", cwd).kind, "read");
+    assert.equal(classifyCommand("tsc --noEmit --pretty false", cwd).kind, "read");
+    const spacedPath = classifyCommand('echo hi > "a  b.txt"', cwd);
+    assert.equal(spacedPath.kind, "file_write");
+    assert.ok(spacedPath.paths[0]?.endsWith("a  b.txt"), "Quoted redirection path must keep internal whitespace");
+
+    // Unit: tool lease plans
+    assert.equal(planToolLease("read_file", { Path: join(wsDir, "seed.txt") }, wsDir), null);
+    assert.equal(
+      planToolLease("apply_edits", { cwd: wsDir, edits: [{ path: "notes.txt", hunks: [{ target: "one", replacement: "1" }] }], dryRun: true }, wsDir),
+      null,
+    );
+    const applyPlan = planToolLease("apply_edits", { cwd: wsDir, edits: [{ path: "notes.txt", hunks: [{ target: "one", replacement: "1" }] }] }, wsDir);
+    assert.ok(applyPlan?.targets.some((t) => t.scope === "file" && t.path?.endsWith("notes.txt")));
+    const verifyPlan = planToolLease("apply_edits", { cwd: wsDir, edits: [{ path: "notes.txt", hunks: [{ target: "one", replacement: "1" }] }], verify: "npm test" }, wsDir);
+    assert.ok(verifyPlan?.targets.some((t) => t.scope === "workspace"));
+    assert.equal(planToolLease("run_checks", { cwd: wsDir, commands: [{ command: "node -v" }, { command: "tsc --noEmit" }] }, wsDir), null);
+    assert.ok(planToolLease("run_checks", { cwd: wsDir, commands: [{ command: "node -v" }, { command: "npm test" }] }, wsDir)?.targets.some((t) => t.scope === "workspace"));
+    assert.equal(planToolLease("execute", { code: "return 1;" }, wsDir), null);
+  });
+
+  it("strips fixed prefixes in shortClientId so UUID clients never collide", () => {
+    const a = "gemini-workspace-a3f2c1d4-1111-4222-8333-444455556666";
+    const b = "gemini-workspace-b9e8d7c6-1111-4222-8333-444455556666";
+    assert.equal(shortClientId(a), "#a3f2c1");
+    assert.equal(shortClientId(b), "#b9e8d7");
+    assert.notEqual(shortClientId(a), shortClientId(b));
+    assert.match(shortClientId(accountA.clientId), /^#[0-9a-f]{6}$/);
+    assert.match(shortClientId(accountB.clientId), /^#[0-9a-f]{6}$/);
+    assert.notEqual(shortClientId(accountA.clientId), shortClientId(accountB.clientId));
+  });
+
+  it("binds account_label from the OAuth form and hot-updates aliases without restart", async () => {
+    let formStatus = 0;
+    let formHtml = "";
+    const label = "主号 Pro · alice@gmail.com";
+    const labeled = await authorizeOAuthClient(mcpPort, host, ownerToken, "Account-Labeled", label, (status, html) => {
+      formStatus = status;
+      formHtml = html;
+    });
+    assert.equal(formStatus, 200);
+    assert.ok(formHtml.includes('name="account_label"'), "OAuth form must include account_label");
+    assert.ok(formHtml.includes("账号名称 / 备注（可选，用于在控制台区分多账号）"), "OAuth form label text missing");
+    assert.ok(formHtml.includes("例如：主号 Pro · alice@gmail.com"), "OAuth form placeholder missing");
+    assert.ok(!formHtml.includes("name=\"account_label\" type=\"password\""));
+
+    assert.equal(configStore.getWorkspace(wsId)?.clientAliases?.[labeled.clientId], label, "account_label must persist to config");
+    const snap = await getSnap();
+    const account = snap.accountSummaries.find((a) => a.clientId === labeled.clientId);
+    assert.ok(account, "Registered client must appear in accountSummaries");
+    assert.equal(account!.label, label);
+    assert.equal(account!.labelSource, "manual");
+    assert.equal(account!.status, "offline");
+    assert.ok(gateway.isRunning(wsId), "OAuth label must not restart the workspace runtime");
+  });
+
+  it("does not acquire leases for read-only commands, dryRun edits or read-only execute", async () => {
+    await releaseAll();
+    assert.deepEqual((await getSnap()).writeLeases, []);
+    const readCmd = await callTool(accountA, sidA, "run_command", {
+      CommandLine: "node -v",
+      toolSummary: "Node version check",
+      WaitMsBeforeAsync: 3000,
+    });
+    assert.equal(readCmd.isError, false, readCmd.text);
+    const readChecks = await callTool(accountA, sidA, "run_checks", {
+      cwd: wsDir,
+      commands: [{ name: "node", command: "node -v" }, { name: "npm", command: "npm --version" }],
+    });
+    assert.equal(readChecks.isError, false, readChecks.text);
+    const dryRun = await callTool(accountA, sidA, "apply_edits", {
+      cwd: wsDir,
+      edits: [{ path: "notes.txt", hunks: [{ target: "line two", replacement: "line 2" }] }],
+      dryRun: true,
+    });
+    assert.equal(dryRun.isError, false, dryRun.text);
+    const executeRead = await callTool(accountA, sidA, "execute", {
+      code: `const r = await tools.read_file({ Path: ${JSON.stringify(join(wsDir, "seed.txt"))}, intent: "读取种子" }); return { ok: !r.isError };`,
+    });
+    assert.equal(executeRead.isError, false, executeRead.text);
+    assert.deepEqual((await getSnap()).writeLeases, [], "Read-only tools must not take any write lease");
+    assert.equal(readFileSync(join(wsDir, "notes.txt"), "utf8"), "line one\nline two\n");
+  });
+
+  it("acquires per-file leases inside execute, persists child calls and streams start/finish SSE events", async () => {
+    await releaseAll();
+    const targetFile = join(wsDir, "exec-target.txt");
+    const outerIntent = "串联读写验证";
+    const code = [
+      `const r = await tools.read_file({ Path: ${JSON.stringify(join(wsDir, "seed.txt"))}, StartLine: 1, EndLine: 2, intent: "读取种子行" });`,
+      `const w = await tools.write_file({ Path: ${JSON.stringify(targetFile)}, Content: "hello\\nworld\\n", Overwrite: true, intent: "创建目标文件" });`,
+      `const e = await tools.edit_file({ Path: ${JSON.stringify(targetFile)}, Target: "world", Replacement: "gemini", intent: "替换关键字" });`,
+      `return { readOk: !r.isError, writeOk: !w.isError, editOk: !e.isError };`,
+    ].join("\n");
+    const exec = await callTool(accountA, sidA, "execute", { code, intent: outerIntent });
+    assert.equal(exec.isError, false, exec.text);
+    assert.ok(exec.text.includes('"editOk": true'), exec.text);
+    assert.ok(readFileSync(targetFile, "utf8").includes("gemini\n"));
+
+    const snap = await getSnap();
+    const execLeases = snap.writeLeases.filter((l) => l.holderClientId === accountA.clientId);
+    assert.ok(execLeases.length >= 1, "execute write children must acquire real file leases");
+    assert.ok(execLeases.every((l) => l.scope === "file" && l.path?.endsWith("exec-target.txt")));
+    assert.ok(execLeases.every((l) => l.inFlight === false), "Leases release into protection window after child tool ends");
+    assert.ok(!execLeases.some((l) => l.path?.endsWith("seed.txt")), "Read-only child must not acquire a lease");
+
+    const actsRes = await httpReq(consolePort, { path: `/api/workspaces/${wsId}/activities?limit=100` });
+    assert.equal(actsRes.status, 200);
+    const { activities } = JSON.parse(actsRes.body) as { activities: ActivityItem[] };
+    const outer = activities.find((a) => a.tool === "execute" && a.intent === outerIntent);
+    assert.ok(outer, "Outer execute activity must persist intent");
+    assert.ok(outer!.callId, "Outer execute must persist callId");
+    assert.equal(outer!.meta.kind, "script");
+    if (outer!.meta.kind === "script") assert.ok(outer!.meta.childCount >= 3, `childCount=${outer!.meta.childCount}`);
+    assert.ok(typeof outer!.argsPreview === "string" && outer!.argsPreview.length > 0);
+    assert.ok(typeof outer!.outputPreview === "string" && outer!.outputPreview.length > 0);
+    assert.ok(outer!.argsPreview !== outer!.outputPreview, "argsPreview and outputPreview must not overwrite each other");
+
+    const children = activities.filter((a) => a.parentCallId === outer!.callId);
+    assert.ok(children.length >= 3, `Expected child calls, got ${children.length}`);
+    const readChild = children.find((c) => c.tool === "read_file");
+    const writeChild = children.find((c) => c.tool === "write_file");
+    const editChild = children.find((c) => c.tool === "edit_file");
+    assert.ok(readChild && writeChild && editChild);
+    assert.equal(readChild!.intent, "读取种子行");
+    assert.equal(readChild!.meta.kind, "read");
+    if (readChild!.meta.kind === "read") {
+      assert.equal(readChild!.meta.startLine, 1);
+      assert.equal(readChild!.meta.endLine, 2);
+      assert.equal(readChild!.meta.totalLines, 3);
+    }
+    assert.equal(writeChild!.meta.kind, "edit");
+    if (writeChild!.meta.kind === "edit") {
+      assert.equal(writeChild!.meta.files[0]?.mode, "overwrite");
+      assert.equal(writeChild!.meta.files[0]?.added, 2);
+    }
+    assert.equal(editChild!.meta.kind, "edit");
+    if (editChild!.meta.kind === "edit") {
+      const file = editChild!.meta.files[0]!;
+      assert.equal(file.added, 1);
+      assert.equal(file.removed, 1);
+      assert.ok(file.diffLines.some((l) => l.type === "del" && l.text.includes("world")));
+      assert.ok(file.diffLines.some((l) => l.type === "add" && l.text.includes("gemini")));
+    }
+
+    const events = sseEvents
+      .filter((e) => e.type === "activity" && e.workspaceId === wsId)
+      .map((e) => e.payload as ActivityItem);
+    const outerStart = events.find((a) => a.callId === outer!.callId && a.phase === "start");
+    const outerFinish = events.find((a) => a.callId === outer!.callId && a.phase === "finish");
+    assert.ok(outerStart, "SSE must include execute start phase");
+    assert.ok(outerFinish, "SSE must include execute finish phase");
+    assert.equal(outerStart!.id, `live:${outer!.callId}`);
+    assert.equal(outerStart!.state, "run");
+    assert.equal(outerStart!.meta.kind, "script");
+    assert.equal(outerFinish!.id, outer!.id);
+    assert.equal(outerFinish!.durationMs >= 0, true);
+    for (const child of children) {
+      const cs = events.find((a) => a.callId === child.callId && a.phase === "start");
+      const cf = events.find((a) => a.callId === child.callId && a.phase === "finish");
+      assert.ok(cs, `Missing start SSE for child ${child.tool}`);
+      assert.ok(cf, `Missing finish SSE for child ${child.tool}`);
+      assert.equal(cs!.parentCallId, outer!.callId);
+      assert.equal(cf!.id, child.id);
+    }
+    await releaseAll();
+  });
+
+  it("aggregates live account status, current tools, leases, and supports alias rename for any clientId", async () => {
+    await releaseAll();
+    const slowSummary = "慢任务";
+    const slowPromise = callTool(accountA, sidA, "run_command", {
+      CommandLine: `node -e "setTimeout(() => console.log('slow-done'), 900)"`,
+      toolSummary: slowSummary,
+      WaitMsBeforeAsync: 5000,
+    });
+    await new Promise((r) => setTimeout(r, 240));
+    const runningSnap = await getSnap();
+    const runningA = runningSnap.accountSummaries.find((a) => a.clientId === accountA.clientId);
+    assert.ok(runningA, "Account A summary missing");
+    assert.equal(runningA!.status, "running");
+    assert.ok(
+      runningA!.currentTools.some((t) => t.tool === "run_command" && t.summary === slowSummary),
+      `Expected currentTools to contain running command, got ${JSON.stringify(runningA!.currentTools)}`,
+    );
+    assert.ok(runningA!.heldLeases.some((l) => l.scope === "workspace"), "Running CLI command must hold a workspace lease");
+    const runningB = runningSnap.accountSummaries.find((a) => a.clientId === accountB.clientId);
+    assert.ok(runningB);
+    assert.equal(runningB!.status, "connected");
+    assert.equal(runningB!.openSessions, 1);
+    assert.equal(runningSnap.accountSummaries.find((a) => a.clientId === accountB.clientId)!.labelSource, "auto");
+    assert.match(runningB!.label, /^#[0-9a-f]{6}$/);
+
+    const slowRes = await slowPromise;
+    assert.equal(slowRes.isError, false, slowRes.text);
+    const afterSlow = await getSnap();
+    const aAfter = afterSlow.accountSummaries.find((a) => a.clientId === accountA.clientId)!;
+    assert.equal(aAfter.status, "recent");
+    assert.equal(aAfter.currentTools.length, 0);
+    assert.equal(aAfter.lastTool, "run_command");
+    assert.equal(aAfter.lastText, slowSummary);
+    assert.ok(aAfter.calls > 0);
+    assert.ok(aAfter.heldLeases.some((l) => l.scope === "workspace"), "Short protection window must retain lease after finish");
+
+    const handoff = await callTool(accountA, sidA, "save_handoff", {
+      title: "租约阶段完成",
+      summary: "测试 save_handoff 自动释放租约",
+      plan: [{ text: "执行命令", status: "done" }, { text: "验证释放", status: "doing" }],
+    });
+    assert.equal(handoff.isError, false, handoff.text);
+    const afterHandoff = await getSnap();
+    assert.ok(
+      afterHandoff.writeLeases.every((l) => l.holderClientId !== accountA.clientId),
+      "save_handoff must release every lease held by the calling account",
+    );
+    const aHandoff = afterHandoff.accountSummaries.find((a) => a.clientId === accountA.clientId)!;
+    assert.equal(aHandoff.heldLeases.length, 0);
+    assert.ok(aHandoff.sessions.length >= 1);
+
+    // Rename any clientId (not only ws.lastClient) through the hot-update endpoint.
+    const renameB = await httpReq(consolePort, {
+      method: "POST",
+      path: `/api/workspaces/${wsId}/client-alias`,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ clientId: accountB.clientId, alias: "备号 Pro" }),
+    });
+    assert.equal(renameB.status, 200);
+    const renamed = JSON.parse(renameB.body) as WorkspaceSnapshot;
+    const renamedB = renamed.accountSummaries.find((a) => a.clientId === accountB.clientId)!;
+    assert.equal(renamedB.label, "备号 Pro");
+    assert.equal(renamedB.labelSource, "manual");
+    assert.equal(configStore.getWorkspace(wsId)?.clientAliases?.[accountB.clientId], "备号 Pro");
+    assert.ok(gateway.isRunning(wsId), "Renaming any clientId must not restart the workspace");
+  });
+
+  it("conflicts on apply_edits target paths, releases on save_handoff and when the last session closes", async () => {
+    await releaseAll();
+    const conflictFile = join(wsDir, "conflict.txt");
+    const applied = await callTool(accountA, sidA, "apply_edits", {
+      cwd: wsDir,
+      edits: [{ path: "conflict.txt", create: "one\ntwo\n" }],
+      intent: "创建冲突测试文件",
+    });
+    assert.equal(applied.isError, false, applied.text);
+    let snap = await getSnap();
+    assert.ok(
+      snap.writeLeases.some((l) => l.holderClientId === accountA.clientId && l.scope === "file" && l.path?.endsWith("conflict.txt") && !l.inFlight),
+      "apply_edits must acquire a file-scope lease for each target",
+    );
+
+    const blockedEdit = await callTool(accountB, sidB, "edit_file", {
+      Path: conflictFile,
+      Target: "one",
+      Replacement: "ONE",
+    });
+    assert.equal(blockedEdit.isError, true, "B must not edit a file leased by A");
+    assert.ok(blockedEdit.text.includes(accountA.clientId), blockedEdit.text);
+    assert.ok(blockedEdit.text.includes("释放"), blockedEdit.text);
+    assert.ok(readFileSync(conflictFile, "utf8").includes("one\ntwo"));
+
+    const bOwn = await callTool(accountB, sidB, "apply_edits", {
+      cwd: wsDir,
+      edits: [{ path: "b-own.txt", create: "b-only\n" }],
+      intent: "创建 B 自己的文件",
+    });
+    assert.equal(bOwn.isError, false, "Different file must be writable by B");
+    assert.equal(readFileSync(join(wsDir, "b-own.txt"), "utf8"), "b-only\n");
+
+    const handoff = await callTool(accountA, sidA, "save_handoff", {
+      title: "释放冲突文件",
+      summary: "阶段交接完成，释放 A 的租约",
+    });
+    assert.equal(handoff.isError, false, handoff.text);
+    snap = await getSnap();
+    assert.ok(snap.writeLeases.every((l) => l.holderClientId !== accountA.clientId));
+
+    const bAfterRelease = await callTool(accountB, sidB, "edit_file", {
+      Path: conflictFile,
+      Target: "two",
+      Replacement: "TWO",
+    });
+    assert.equal(bAfterRelease.isError, false, bAfterRelease.text);
+    assert.ok(readFileSync(conflictFile, "utf8").includes("TWO"));
+
+    // Closing B's only MCP session releases all of B's remaining leases.
+    snap = await getSnap();
+    assert.ok(snap.writeLeases.some((l) => l.holderClientId === accountB.clientId), "B should still hold protection leases");
+    const del = await httpReq(mcpPort, {
+      method: "DELETE",
+      path: "/mcp",
+      host,
+      headers: {
+        authorization: `Bearer ${accountB.accessToken}`,
+        "mcp-session-id": sidB,
+      },
+    });
+    assert.ok(del.status >= 200 && del.status < 300, `DELETE session returned ${del.status}: ${del.body}`);
+    await new Promise((r) => setTimeout(r, 80));
+    snap = await getSnap();
+    assert.ok(
+      snap.writeLeases.every((l) => l.holderClientId !== accountB.clientId),
+      "Closing all MCP sessions of an account must release its leases",
+    );
+    await releaseAll();
+  });
+
+  it("redacts secrets and computes compact red/green diff metadata", () => {
+    const meta = buildActivityMeta(
+      "edit_file",
+      {
+        Path: join(wsDir, "secret.txt"),
+        Target: "password = 'old'\nkeep = 1",
+        Replacement: "password = 'new'\nkeep = 1\nAuthorization: Bearer super-secret-token-123456",
+      },
+      "Made 1 replacement",
+      false,
+    );
+    assert.equal(meta.kind, "edit");
+    if (meta.kind === "edit") {
+      const file = meta.files[0]!;
+      assert.equal(file.removed, 1);
+      assert.equal(file.added, 2);
+      assert.ok(file.diffLines.some((l) => l.type === "del"));
+      assert.ok(file.diffLines.some((l) => l.type === "add"));
+      const serialized = JSON.stringify(meta);
+      assert.ok(!serialized.includes("super-secret-token-123456"), "Diff metadata must redact Bearer tokens");
+      assert.ok(serialized.includes("[REDACTED]"));
+    }
+    const appliedMeta = buildActivityMeta(
+      "apply_edits",
+      {
+        cwd: wsDir,
+        edits: [
+          { path: "new.txt", create: "a\nb\n" },
+          { path: "edit.txt", hunks: [{ target: "x", replacement: "y\nz" }] },
+        ],
+      },
+      "Applied",
+      false,
+    );
+    assert.equal(appliedMeta.kind, "edit");
+    if (appliedMeta.kind === "edit") {
+      assert.equal(appliedMeta.files.length, 2);
+      assert.equal(appliedMeta.files[0]?.mode, "create");
+      assert.equal(appliedMeta.files[0]?.added, 2);
+      assert.equal(appliedMeta.files[1]?.added, 2);
+      assert.equal(appliedMeta.files[1]?.removed, 1);
+    }
+
+    // Multi-line PEM blocks must be redacted before diff-line splitting/truncation.
+    const pem = `-----BEGIN RSA PRIVATE KEY-----\n${"A".repeat(700)}\n-----END RSA PRIVATE KEY-----`;
+    const pemWrite = buildActivityMeta("write_file", { Path: join(wsDir, "key.pem"), Content: pem, Overwrite: true }, "", false);
+    assert.ok(!JSON.stringify(pemWrite).includes("AAAA"), "PEM block must not leak in write_file meta");
+    assert.ok(JSON.stringify(pemWrite).includes("[REDACTED_PRIVATE_KEY]"));
+    const pemEdit = buildActivityMeta("edit_file", { Path: join(wsDir, "key.pem"), Target: "old", Replacement: `new\n${pem}` }, "", false);
+    assert.ok(!JSON.stringify(pemEdit).includes("AAAA"), "PEM block must not leak in edit_file diff meta");
+    assert.ok(JSON.stringify(pemEdit).includes("[REDACTED_PRIVATE_KEY]"));
+  });
+});
+
+describe("Gemini Workspace Lite activity schema migration", () => {
+  it("migrates a legacy mcp_activity_calls table without losing rows and recomputes meta", () => {
+    const rootDir = mkdtempSync(join(tmpdir(), "gw-lite-migrate-"));
+    try {
+      const stateDir = join(rootDir, "state");
+      mkdirSync(stateDir, { recursive: true });
+      const dbFile = join(stateDir, "gemini-workspace.sqlite");
+      const raw = openSqlite(dbFile);
+      raw.exec(`
+        create table mcp_activity_calls (
+          id integer primary key autoincrement,
+          created_at text not null,
+          mcp_session_id text not null,
+          tool text not null,
+          args_json text not null,
+          output_preview text not null,
+          duration_ms integer not null,
+          is_error integer not null default 0
+        );
+      `);
+      raw.prepare(
+        `insert into mcp_activity_calls
+          (created_at, mcp_session_id, tool, args_json, output_preview, duration_ms, is_error)
+         values (?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        "2026-12-29T10:00:00.000Z",
+        "legacy-session",
+        "edit_file",
+        JSON.stringify({ Path: join(rootDir, "legacy.txt"), Target: "old line", Replacement: "new line" }),
+        "Made 1 replacement",
+        12,
+        0,
+      );
+      raw.close();
+
+      // First open runs idempotent ALTER TABLE migrations.
+      const migrated = openDatabase(stateDir);
+      const cols = (migrated.sqlite.prepare("pragma table_info(mcp_activity_calls)").all() as Array<{ name?: string }>)
+        .map((c) => c.name);
+      for (const name of ["call_id", "parent_call_id", "intent", "meta_json", "client_id"]) {
+        assert.ok(cols.includes(name), `Missing migrated column ${name}`);
+      }
+      const rowCount = migrated.sqlite.prepare("select count(*) as n from mcp_activity_calls").get() as { n?: number };
+      assert.equal(Number(rowCount.n), 1, "Legacy row must survive migration");
+      migrated.close();
+
+      // Second open is idempotent.
+      const reopened = openDatabase(stateDir);
+      reopened.close();
+
+      const store = new ActivityStore(stateDir, 500);
+      try {
+        const items = store.toActivityItems(10);
+        assert.equal(items.length, 1);
+        const item = items[0]!;
+        assert.equal(item.tool, "edit_file");
+        assert.ok(item.callId, "Legacy row gets a fallback callId");
+        assert.equal(item.meta.kind, "edit");
+        if (item.meta.kind === "edit") {
+          assert.equal(item.meta.files[0]?.added, 1);
+          assert.equal(item.meta.files[0]?.removed, 1);
+        }
+        assert.ok(typeof item.argsPreview === "string" && item.argsPreview.length > 0);
+        assert.ok(typeof item.outputPreview === "string" && item.outputPreview.length > 0);
+      } finally {
+        store.close();
+      }
+    } finally {
+      rmSync(rootDir, { recursive: true, force: true });
+    }
   });
 });

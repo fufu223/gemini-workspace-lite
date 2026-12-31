@@ -667,15 +667,22 @@ export class HandoffStore {
       merged.set(liveJob.id, liveJob);
     }
 
+    const liveJobIds = new Set(merged.keys());
     const dbRows = this.listJobsStmt.all(MAX_JOB_ROWS * 2) as Array<Record<string, unknown>>;
     for (const row of dbRows) {
       const id = String(row.id);
       if (merged.has(id)) continue;
       const statusRaw = String(row.status);
+      // A RUNNING row without a live task-registry entry belongs to a previous process
+      // that exited before the job finished; treat it as interrupted instead of running.
       const status: JobRecord["status"] =
-        statusRaw === "RUNNING" || statusRaw === "DONE" || statusRaw === "CANCELED"
-          ? statusRaw
-          : "DONE";
+        statusRaw === "RUNNING"
+          ? liveJobIds.has(id)
+            ? "RUNNING"
+            : "CANCELED"
+          : statusRaw === "DONE" || statusRaw === "CANCELED"
+            ? statusRaw
+            : "DONE";
       const startedAt = String(row.started_at);
       const endedAt = typeof row.ended_at === "string" && row.ended_at ? row.ended_at : null;
       const exitCode =
@@ -849,7 +856,7 @@ export class HandoffStore {
       const callLines: string[] = [`## Recent Tool Calls (${recentCalls.length})`];
       for (const call of recentCalls) {
         const flag = call.isError ? "ERR" : "OK";
-        const detail = truncateLine(call.text || call.detail || call.meta, 120);
+        const detail = truncateLine(call.text || call.detail || "", 120);
         callLines.push(`- [${call.time}] \`${call.tool}\` (${flag}, ${call.durationMs}ms) ${detail}`);
       }
       sections.push(callLines.join("\n"));

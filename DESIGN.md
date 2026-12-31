@@ -1,6 +1,6 @@
 # Gemini Workspace Lite — DESIGN.md（设计契约）
 
-> 版本：v1.0.0 · 完整安全与协作控制台版 · 2026-12-28  
+> 版本：v1.0.0 · 细粒度租约 / 多账户看板 / 反重力风格调用链路 · 2026-12-30  
 > 使用与部署文档：[README.md](README.md) · [English](README.en.md)  
 > 拍板预览：[B 方案定稿预览](docs/ui-redesign/preview/design-preview.html)  
 > 定稿方向：**B · 柔光工坊（Lumen Atelier）**。A / C 仅保留作历史参考，不进入正式实现。
@@ -14,7 +14,7 @@
 - **本地控制台与安全防护**：仅监听 `http://127.0.0.1:17890`；静态资源 + HTTP API + SSE。
   - **Host / Origin 防护**（防 DNS Rebinding 与 CSRF）：所有请求校验 `Host` 主机名必须属于 `{"127.0.0.1", "localhost", "[::1]"}`，否则返回 `403`；`/api/*` 若携带 `Origin` 头，必须解析为同回环主机名集合，否则返回 `403 { error: "拒绝跨站请求。" }`。
   - **可选访问令牌保护（`LITE_CONSOLE_AUTH=1`）**：默认本机免登录直达；开启后启动时随机生成 `consoleAuthToken`（32 字节 `base64url`），仅在终端启动横幅打印一次性本地登录链接 `http://127.0.0.1:<port>/?token=<token>`（不落盘、不写日志）。`GET /?token=<match>` 使用 `timingSafeEqual` 校验成功后下发 `lite_console_session=<token>; HttpOnly; SameSite=Strict; Path=/` 并 `302` 重定向至 `/`；`/api/*` 与 `/` 校验 Cookie、`x-lite-token` 或 `Authorization: Bearer <token>`，失败返回 `401`（HTML 登录提示页或 `{ error: "需要控制台访问令牌。" }`）。
-- **MCP 统一入口**：所有工作区共享 `127.0.0.1:7676` 一个本地端口，由请求 `Host`（支持主域 `host` 与多个别名子域 `aliasHosts`）分发到各自的 `WorkspaceRuntime`；每个工作区独立 `auth.json`、`gemini-workspace.sqlite`、技能与任务状态。
+- **MCP 统一入口**：所有工作区共享 `127.0.0.1:7676` 一个本地端口，由请求 `Host`（支持主域 `host` 与多个别名子域 `aliasHosts`）分发到各自的 `WorkspaceRuntime`；每个工作区独立 `auth.json`、`gemini-workspace.sqlite`、技能与任务状态。OAuth 授权表单在 `Owner password` 下方提供可选 `account_label`（label：`账号名称 / 备注（可选，用于在控制台区分多账号）`，placeholder：`例如：主号 Pro · alice@gmail.com`）；密码校验通过且填写时，服务端自动持久化到 `client_aliases` 并热更新运行时与 SSE，不重启工作区。
 - **控制台状态流**：前端通过 SSE 接收 `state` / `workspace` / `activity` / `job` / `tunnel` 增量事件；活动流到达前端目标 ≤ 50ms，DOM 只保留最近 300 条。修改或启停操作遵循“请求成功 → 服务端广播 → 界面更新”；乐观反馈只在必要时使用，失败要回滚并显示中文原因。
 - **端口规则**：工作区没有独立端口字段；新增 / 编辑 / 启停工作区都只变动 Host 路由实例，**不重启 cloudflared，不打断其他工作区中的 Gemini Task**。
 - **状态真相**：服务端无法读取 Google 额度、无法知道用户何时切换 Google 账号；界面只显示可观测状态：`运行中`、`待续接`、`已停止`。
@@ -24,7 +24,7 @@ v1.0.0 控制台 API 契约：
 
 | 方法 | 路径 | 语义 |
 |---|---|---|
-| GET | `/api/state` | 返回全局配置（不含 Owner Password 明文）、工作区快照（含 `aliasHosts`、`readOnly`、`pathJail`、`codeMode`、`writeLease`、`archivedCount`、`sessionSummaries`）、隧道状态、版本 `1.0.0` |
+| GET | `/api/state` | 返回全局配置（不含 Owner Password 明文）、工作区快照（含 `aliasHosts`、`readOnly`、`pathJail`、`codeMode`、`writeLease`、`writeLeases`、`accountSummaries`、`archivedCount`、`sessionSummaries`）、隧道状态、版本 `1.0.0` |
 | GET | `/api/workspaces/:id/owner-password` | 仅本地回环按需读取指定工作区 Owner Password（供点击显示或一键复制使用，不入日志） |
 | GET | `/api/events` | SSE：实时推送状态与活动增量（`state` / `workspace` / `activity` / `job` / `tunnel`） |
 | POST | `/api/workspaces` | 新增工作区：`name`、`path`、`host`（可选 `aliasHosts`、`skillPaths`、`disabledSkills`、`readOnly`、`pathJail`、`codeMode`、`writeLeaseTtlMs`）；本地端口恒为 `mcpPort` |
@@ -33,10 +33,12 @@ v1.0.0 控制台 API 契约：
 | POST | `/api/workspaces/:id/start` · `/stop` | 挂载 / 卸载该工作区的 Host 路由与运行时；停止时终止该工作区后台任务 |
 | POST | `/api/workspaces/:id/archive` | 归档当前任务：清空当前交接摘要与待办，归档记录入历史表，历史活动保留 |
 | GET | `/api/workspaces/:id/tasks` | 读取工作区历史归档任务列表 `{ archived: ArchivedTaskItem[] }`（支持可选 `?limit=`） |
+| GET | `/api/workspaces/:id/activities` | 读取工作区最近活动历史 `{ activities: ActivityItem[] }`（支持可选 `?limit=`，默认 300、上限 500；活动页进入时懒加载，快照仅内嵌最近 40 条与 `activityTotal`） |
 | POST | `/api/workspaces/:id/tasks/:taskId/restore` | 恢复指定历史归档任务至当前活跃状态（任务不存在返回 `404`，工作区已停返回 `409`） |
-| POST | `/api/workspaces/:id/lease/release` | 手动释放当前工作区的 `clientId` 作用域写入租约（工作区已停返回 `409`） |
+| POST | `/api/workspaces/:id/lease/release` | 释放写入租约（工作区已停返回 `409`）。请求体可选：`{ clientId?: string, path?: string, scope?: "file" \| "workspace" }`；传 `path` 精准释放该路径文件租约，传 `clientId` 释放该账号全部租约，传 `scope: "workspace"` 仅释放工作区级租约；空请求体保留「释放该工作区全部租约」语义 |
 | POST | `/api/workspaces/:id/jobs/:jobId/terminate` | 终止指定的跨会话后台命令 |
-| POST | `/api/workspaces/:id/client-alias` | 设置指定 `clientId` 的本地别名 |
+| POST | `/api/workspaces/:id/client-alias` | 设置任意指定 `clientId` 的本地别名（最长 60 字，空值恢复自动短标识）；仅改配置并热更新运行时与 SSE，不重启工作区 |
+| POST | `/api/workspaces/:id/session-alias` | 设置指定 MCP 会话（`sessionId`）的本地显示名（最长 24 字，空值清除；上限 200 条；`stateless` 拒绝）；仅改配置不重启工作区 |
 | GET | `/api/diagnostics` | 返回脱敏诊断 JSON（`version`、`mcpPort`、`consolePort`、`platform`、`nodeVersion`、`uptimeSec`、`tunnel` 摘要、`gateway` 诊断）；传 `?download=1` 附加 `Content-Disposition: attachment; filename="lite-diagnostics.json"`，绝不包含 `ownerToken` 或任何凭据 |
 | POST | `/api/tunnel/start` · `/stop` | 启动 / 停止 Lite 托管的 cloudflared 子进程并记录末尾日志 |
 | POST | `/api/exit-all` | 停止全部工作区与后台任务、停止隧道并释放实例锁后退出 Lite |
@@ -51,19 +53,28 @@ v1.0.0 控制台 API 契约：
 
 **工作区（服务端 model，前端镜像）**
 
-`id, name, path, host, aliasHosts[], status('running'|'idle'|'stopped'), sessions, subagents, updated, lastClient, clientAlias, lastTool, autoState, branch, progress(0..1), progressText, taskTitle, handoff, todos[], jobs[], skills[], activities[], readOnly, pathJail, codeMode, writeLease, archivedCount, sessionSummaries[]`
+`id, name, path, host, aliasHosts[], status('running'|'idle'|'stopped'), sessions, subagents（兼容字段，等于 activeSessions）, activeSessions, runningJobs, updated, lastClient, clientAlias, lastTool, autoState, branch, progress(0..1), progressText, taskTitle, handoff, todos[], jobs[], skills[], activities[], activityTotal, readOnly, pathJail, codeMode, writeLease, writeLeases[], archivedCount, sessionSummaries[], accountSummaries[]`
 
-- `writeLease`：`null` 或 `{ holderClientId, holderAlias, acquiredAt, expiresAt }`（按 `clientId` 作用域加锁，支持控制台手动确认释放）
-- `sessionSummaries[]`：`{ sessionId, clientId, clientAlias, calls, errors, lastAt, active }`
+- `sessions`：仍处于打开状态的 MCP 连接数；`activeSessions`：正在执行工具或近 45 秒内调用过工具的 MCP 会话数；`runningJobs`：运行中的后台任务数（与 `activeSessions` 分开统计，不再取 `max` 混算）
+- `writeLease`（兼容字段）：`null` 或 `{ holderClientId, holderAlias, acquiredAt, expiresAt }`，取当前最高优先级（workspace 优先、其次 inFlight、再按到期时间）的一条租约
+- `writeLeases[]`：`{ scope('file'|'workspace'), path?, holderClientId, holderAlias, acquiredAt, expiresAt, inFlight }`；文件租约按 `path.resolve` 规范化（Windows key 统一小写）；`inFlight=true` 表示正在执行写入工具，结束后自动转为短保护窗口（默认 25 秒，工作区 `writeLeaseTtlMs` 可覆盖），窗口内仍阻止其他账号写入相同路径；同一账号可重入并刷新
+- `sessionSummaries[]`：`{ sessionId, clientId, clientAlias, calls, errors, lastAt, active（running|recent）, label, labelSource('manual'|'auto'), status('running'|'recent'|'connected'|'idle'), inFlight, currentTools[{tool, summary, startedAt}], lastTool, lastText, clientName?, clientVersion? }`；名称优先级：手动别名 > `会话 N · 短ID`（N 为运行时内初始化序号）> `会话 · 短ID`，`stateless` 显示「无会话 ID」；`lastText` 优先取 `run_command.toolSummary`
+- `accountSummaries[]`：按 `clientId` 合并已注册 OAuth 客户端、在线 MCP 会话、`sessionActivity` 实时调用、历史活动统计与 `writeLeases`；字段：`{ clientId, label, labelSource('manual'|'auto'), clientName?, status('running'|'recent'|'connected'|'offline'), openSessions, activeSessions, calls, errors, lastAt, currentTools[], lastTool, lastText, heldLeases[{ scope, path?, expiresAt }], sessions[] }`
+  - 状态定义：`running` = 有工具执行中；`recent` = 45 秒内有工具调用但当前空闲；`connected` = 有打开的 MCP 会话但近 45 秒无调用；`offline` = 无打开会话且无近期调用（含已授权未连接账号与历史账号）。仅建立空会话不算 `recent`
+  - 标签来源：`config.clientAliases[clientId]`（手动/OAuth 授权填写）> `shortClientId(clientId)`；短 ID 会剥离 `gemini-workspace-` 等固定前缀并取 UUID 前 6 位（如 `#a3f2c1`），不再截断成相同前缀
+  - `readStoppedSnapshot` 同步基于 `oauth_clients` 与历史活动聚合 `accountSummaries`，所有账号状态为 `offline`，`writeLeases=[]`
 - `skills[]`：`{ name, description, path, source?, enabled? }`
-- `activities[]`：`id, time, createdAt, tool, icon, session, clientId?, text, state('ok'|'warn'|'run'), meta, detail, durationMs, isError`
+- `activities[]`：`{ id, callId?, parentCallId?, intent?, time, createdAt, tool, icon, session, clientId?, clientAlias?, text, state('ok'|'warn'|'run'), meta, detail, argsPreview?, outputPreview?, durationMs, isError, phase? }`
+  - `meta` 为脱敏且限长的结构化对象，按 `kind` 区分：`read`（`path`/`paths`、`startLine`、`endLine`、`totalLines`、`lineCount`）、`edit`（`files[{ path, mode('edit'|'create'|'overwrite'|'append'), added, removed, diffLines[{type:'ctx'|'add'|'del', text}], diffTruncated? }]`，单文件最多 60 行 Diff、行宽 260 字，整包 JSON 上限约 20KB）、`search`（`cwd`、`queries[{type, pattern}]`、`matchCount?`、`fileCount?`）、`shell`（`summary`、`cleanCommand`、`rawCommand`、`exitCode?`、`isBackground?`）、`script`（`executionId?`、`childCount`、`logsPreview?`）、`handoff`（`title?`、`todosCount?`、`doneCount?`）或 `generic`
+  - `argsPreview` 与 `outputPreview` 独立保留（均经 `redactSecrets`），不再互相覆盖；`intent` 为工具可选参数（≤30 字建议，存储限长 80 字）
+  - 实时 SSE `type:"activity"` 负载：`phase:"start"` 携带 `id:"live:<callId>"`、`callId`、`parentCallId?`、`state:"run"`、`meta`；完成时 `phase:"finish"` 携带最终 `id`、`durationMs`、`state`、`meta`、`detail`；前端按 `callId` 原地合并，不产生重复行
 - `jobs[]`：`id, command, toolSummary, running, status, startedAt, elapsed, exitCode, logPath, outputTail?`
 - `todos[]`：`text, status('done'|'doing'|'todo')`
-- 持久化：`data/workspaces.json`（工作区清单与全局选项）；`data/workspaces/<id>/auth.json`、`data/workspaces/<id>/gemini-workspace.sqlite`、`logs/`、`data/.lite-instance.lock`；**Owner Password 与 `consoleAuthToken` 只留在本地敏感文件或当前启动终端横幅，不写入本契约、诊断包或续接指令**。
+- 持久化：`data/workspaces.json`（工作区清单、全局选项、`clientAliases`、`sessionAliases`）；`data/workspaces/<id>/auth.json`、`data/workspaces/<id>/gemini-workspace.sqlite`、`logs/`、`data/.lite.lock`；SQLite `mcp_activity_calls` 通过幂等 `ALTER TABLE` 增量增加 `call_id`、`parent_call_id`、`intent`、`meta_json` 列，兼容旧库存量行（缺失时按 `args_json`/`output_preview` 重新推导 `meta`）；**Owner Password 与 `consoleAuthToken` 只留在本地敏感文件或当前启动终端横幅，不写入本契约、诊断包或续接指令**。
 
 **全局 UI 状态（仅前端）**
 
-`theme='daylight'`（锁定 B）、`activeId`、`tab('workspace'|'activity'|'skills'|'tunnel')`、`overlay(null|'prompt'|'history'|'add'|'edit-ws'|'edit-alias'|'ws-actions'|'confirm-delete'|'confirm-exit'|'confirm-archive'|'confirm-release-lease')`、`showDoneTodos(false)`、`actFilterStatus('all'|'ok'|'err')`、`actFilterTool('')`、`actFilterQuery('')`、`archivedTasks[]`、`expandedActs(Set)`、`revealedOwners(Map)`、`tunnel`、`workspaces[]`。
+`theme='daylight'`（锁定 B）、`activeId`、`tab('workspace'|'activity'|'skills'|'tunnel')`、`overlay(null|'prompt'|'history'|'add'|'edit-ws'|'edit-alias'|'edit-session-alias'|'ws-actions'|'confirm-delete'|'confirm-exit'|'confirm-archive'|'confirm-release-lease'|'confirm-release-path-lease')`、`editingClientId`、`editingLease`、`showDoneTodos(false)`、`actFilterStatus('all'|'ok'|'err')`、`actFilterTool('')`、`actFilterQuery('')`、`actClientFilter('')`、`actSessionFilter('')`、`focusCallId('')`、`liveActivities(Map)`、`collapsedChildren(Set)`、`activityLog`、`archivedTasks[]`、`expandedActs(Set)`、`revealedOwners(Map)`、`tunnel`、`workspaces[]`。
 
 ### 0.3 必须保留的业务入口（DOM `data-action` / 操作契约）
 
@@ -80,14 +91,17 @@ v1.0.0 控制台 API 契约：
 | 隧道状态胶囊 | `set-tab` 到 `tunnel` | 顶部点击进入隧道页：状态、启动 / 停止、最后日志；离线时胶囊有明确 off 状态 |
 | 全部停止并退出 | `exit-all` → `confirm-exit` | 低调图标按钮；弹出确认；确认后全部工作区停止、后台任务终止、隧道停止 |
 | 工作区操作菜单 | `open-ws-actions` → `open-edit` / `open-delete` | Hero 右上角 `···`；编辑表单与新增共用校验；删除前确认，至少保留一个工作区 |
-| 活动展开 | `toggle-act` | 点击单条活动展开参数 / 输出尾段 / exit code；`aria-expanded` 同步；支持键盘 Enter / Space |
+| 活动展开与富媒体预览 | `toggle-act`、`toggle-children`、`locate-activity` | 点击调用卡片展开分型预览：读取（文件图标 + 行号胶囊 + 带行号代码）、编辑（路径 + `+N/-M` 徽章 + 红绿 Unified Diff）、搜索（查询胶囊 + 命中/文件统计 + 关键词高亮）、命令（摘要 + 剥离 PowerShell 样板后的 `cleanCommand` + exit 徽章 + 深色终端，可展开原始命令行）、交接（任务标题/待办进度）与脚本日志；`execute` 卡片下方缩进嵌套子调用并可一键折叠；同一会话相邻 ≤30 秒调用自动串联为左侧时间轴调用链，链头显示账号真实名称、会话标签、步数、总耗时与改动文件数；`intent` 在卡片顶部显示为柔光气泡 |
+| 首页最近调用 | `toggle-act`、`locate-activity` | 展示最近 5 条调用（含实时执行中步骤、分型徽章、Diff 统计与 exit 徽章）；点击卡片展开预览，“在活动页定位链路”跳转活动页、自动展开并高亮该调用 |
+| 在线账户看板 | `select-account`、`open-account-alias` → `save-alias`、`open-release-path-lease` → `confirm-release-path-lease` | 工作区主列展示「在线账户」；头部显示「在线 X / 共 Y 个账号 · N 个执行中」；每卡含状态呼吸灯与中文徽章（执行中 / 刚活跃 / 在线待命 / 离线）、真实名称（手动别名或 `#xxxxxx`）、实时动作摘要（执行中显示 `正在执行 <tool> · <摘要>`，空闲显示最近动作与相对时间）、持有写入锁胶囊（悬浮完整路径，点击二次确认单独释放）及编辑名称按钮（支持任意 `clientId`，不限于 `ws.lastClient`）；点击账户卡片跳活动页并按该账号筛选 |
 | 终止后台任务 | `terminate-job` | 有一段运行中后台任务时置顶状态条；点击「终止」后更新任务状态、追加一条活动并 toast |
 | 归档 / 历史任务恢复 | `archive-task` → `confirm-archive`；`open-history` → `restore-task` | 交接卡右上角并列「历史（含计数）」与「归档」；历史抽屉读取 `GET /api/workspaces/:id/tasks`，支持点击「恢复」调用 `POST /api/workspaces/:id/tasks/:taskId/restore`（已停止时禁用恢复） |
-| 写入租约释放 | `open-release-lease` → `confirm-release-lease` | 存在 `writeLease` 时在 Hero 操作组显示 `写入：<别名/短ID>` 胶囊，点击弹二次确认后调用 `POST /api/workspaces/:id/lease/release` |
+| 写入租约释放 | `open-release-lease` → `confirm-release-lease`；`open-release-path-lease` → `confirm-release-path-lease` | Hero 操作组在存在租约时显示 `写入：<主持有者> 等 N 项` 胶囊，点击弹二次确认后调用 `POST /api/workspaces/:id/lease/release`（空体释放全部）；在线账户卡内每个锁胶囊可精准释放单条文件/工作区租约 |
 | 只读 / 路径边界 / Code Mode | `wsReadOnly`、`wsPathJail`、`wsCodeMode` | 新增 / 编辑弹窗提供紧凑开关组；`pathJail` 默认开启；开启 `readOnly` 时自动取消并禁用 `codeMode` 并显示中文提示；Hero 状态旁显示 `只读` 标签 |
 | 别名子域与附加技能目录 | `wsAliasHosts`、`wsSkillPaths` | 新增 / 编辑弹窗可选逗号分隔填写；隧道页同时列出主 `host` 与全部 `aliasHosts`（附「别名」标识）映射至 `:${mcpPort}` |
 | 技能启停 | `toggle-skill` | 技能页每张卡片展示来源徽章（`workspace` / `custom` 等）与启停按钮，调用 `PATCH /api/workspaces/:id` 更新 `disabledSkills` |
-| 活动筛选与诊断导出 | `set-act-status`、`#actToolSelect`、`#actSearchInput`、`export-diagnostics` | 活动页顶部提供会话摘要胶囊（别名、调用次数、错误数、活跃点）、单行筛选栏（全部/成功/失败 + 工具下拉 + 关键词搜索）及右上「导出诊断」按钮 |
+| 活动筛选与诊断导出 | `set-act-status`、`#actToolSelect`、`#actSearchInput`、`export-diagnostics`、`set-act-client` | 活动页顶部提供账号胶囊（真实名称 + 4 级状态点 + 调用/错误计数，点击筛选）、单行筛选栏（全部/成功/失败 + 工具下拉 + 关键词搜索）及右上「导出诊断」按钮；卡片副行显示 `时间 · 账号 · 会话名 · 耗时`，展开后可查看参数/输出原文（`argsPreview` / `outputPreview` 分栏） |
+| 会话名册与按会话筛选 | `toggle-session-roster`、`select-session`、`open-session-alias` → `save-session-alias`、`clear-act-session` | 环卡下方列出会话名册：名称 = 手动别名 > `会话 N · 短ID`；状态点区分执行中（inFlight）/ 刚活跃（45 秒窗口）/ 已连接·空闲 / 历史会话；显示账号、当前或最近工具 + 摘要、调用次数与相对时间；点击行切到活动页并按该 `sessionId` 筛选（筛选栏出现可清除的会话 chip）；铅笔按钮弹出重命名弹窗调用 `POST /api/workspaces/:id/session-alias`；默认展示全部执行中 / 刚活跃会话，其余补足到最多 3 条（活跃会话超过 3 条时全部保留），`.roster-list` 限高约 200px 内部滚动（展开态放宽至约 264px），其余折叠为「展开其余 N 个会话」/「收起」，保证首屏不被名册挤出「交接」与「连接」卡片 |
 | 新增工作区 | `open-add` → `add-workspace` | 表单无端口字段；必填名称、Windows 绝对路径、主公网子域；校验 `host` 与 `aliasHosts` 格式、跨工作区重复与路径重复 |
 | 编辑工作区 | `save-edit` | 同新增校验；路径 / 主域 / 别名子域不得与其他工作区冲突 |
 | 删除工作区 | `confirm-delete` | 二次确认；移除配置与路由；不删除业务仓库文件 |
@@ -100,18 +114,47 @@ v1.0.0 控制台 API 契约：
 - 不出现按工作区分端口 / 输入端口 / 端口冲突校验；统一动态显示 `:${mcpPort}`。
 - 续接指令模板必须完整点名 `resume_work`、`update_plan`、`save_handoff` 三个真实交接工具。
 - 诊断包与任何 API（除本地回环按需读取的 `/api/workspaces/:id/owner-password` 外）不得包含 `ownerToken`、`consoleAuthToken` 或任何凭据。
-- THINKING ORBIT 圆环必须由 `progress` 驱动，环心显示活跃子代理数，环底显示服务端自动兜底摘要。
+- THINKING ORBIT 圆环必须由 `progress` 驱动，环心显示活跃会话数，环底显示服务端自动兜底摘要；运行中的后台任务单独显示「后台任务 N 个运行中」，不与活跃会话混算。
 
-### 0.4 回归验证命令与当前证据（v1.0.0 · 2026-12-28）
+### 0.4 回归验证命令与当前证据（v1.0.0 · 2026-12-30）
 
-- **正式实现验证（本次发布前复跑，Node `v24.22.3`）**：
-  - `node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit` → 通过（exit 0）。
-  - `node node_modules/typescript/bin/tsc -p tsconfig.json` → 构建通过（exit 0）。
-  - `node --import ./bin/silence-sqlite-warning.js --test dist/tests/lite.test.js dist/tests/ops.test.js dist/tests/security.test.js` → **10 pass / 0 fail / 3 suites**。
-  - 测试覆盖：Host 路由与 `/web` 阻断、双 OAuth client 与 16 工具 schema、中文输出与后台任务接管、工作区别名校验与 CRUD、SSE 初始状态、Path Jail / 只读 / Code Mode 去 `fetch` / `clientId` 写入租约、脱敏、单实例锁与隧道槽位脚本 dry-run。
+- **正式实现验证（本轮改造后复跑，Node `v22.23.4`）**：
+  - `npm run typecheck`（`tsc -p tsconfig.json --noEmit`）→ 通过（exit 0）。
+  - `npm run build`（`tsc -p tsconfig.json`）→ 构建通过（exit 0）。
+  - `npm test` → **26 pass / 0 fail / 8 suites**。
+  - 测试覆盖（在原有 17 项基础上新增 P0/P1/P2 验收）：Host 路由与 `/web` 阻断、16 工具 schema（含 8 个工具的 `intent` 可选字段）、中文输出与后台任务接管、工作区别名 / 会话名册与别名、CRUD 校验、SSE 初始状态与双阶段 `start`/`finish` 事件、活动摘要与活动历史、大参数结构化截断与历史脏数据兜底、已停工作区遗留 `RUNNING` 任务映射、已停快照历史 `accountSummaries`、Path Jail（含 agy-fast spill 目录）/ 只读 / Code Mode 去 `fetch`、路径级多租约（不同文件并发、同文件冲突文案、workspace 互斥、单路径/clientId/全量释放、`save_handoff` 与末会话关闭自动释放、只读命令/dryRun/只读 execute 不抢锁、execute 写文件按路径抢锁）、命令意图分类、OAuth `account_label` 持久化与热更新、`shortClientId` 防撞名、多账户状态/实时工具/持有租约聚合、任意 `clientId` 改名不重启、结构化 Diff 脱敏、Code Mode 子调用 `parentCallId` 落库、旧 SQLite 幂等迁移、脱敏、单实例锁与隧道槽位脚本 dry-run。
+- **浏览器验证（Headless Chrome 159，真实 SSE 服务）**：
+  - 桌面 1440×900 与移动端 390×844：工作区首页、活动页、账户看板、编辑 Diff 展开均无横向溢出；控制台无 JS 报错/异常。
+  - 真实 SSE：`run_command` 运行期间账户卡实时显示 `执行中`、`正在执行 run_command · <摘要>`、"工作区级写入锁"胶囊与头部执行中人数；活动页即时插入 `live` 脉冲卡片，完成后按 `callId` 原地更新为 `exit 0` 终态且无重复行。
+  - 交互：任意账号重命名（不重启）、账号卡路径锁胶囊二次确认单条释放、点击账户跳转并筛选活动、首页“在活动页定位链路”自动展开并高亮、Code Mode 子调用折叠/展开、读取/搜索/命令/交接/编辑 Diff 分型展开均通过。
 - **预览阶段（历史证据，设计文件保留在 `docs/ui-redesign/preview/`）**：
   - `node --check` 通过；1440×900 与 390×844 真实渲染截图均无横向溢出；Headless Chrome 业务交互回归通过。
   - 已知环境限制：无头 Chrome 对 `file://` 剪贴板写入返回拒绝；正式 v1.0.0 控制台的复制入口由真实浏览器验证（见 CHANGELOG 的真实环境 E2E 记录）。
+
+### 0.5 细粒度租约、多账户看板与反重力风格调用链路（2026-12-30）
+
+**P0 · 路径级写入租约**
+
+- `WriteLeaseManager`（`src/state/write-lease.ts`）由单槽独占锁升级为路径级多租约：`scope:"file"` 按 `path.resolve` 规范化（Windows key 统一小写），`scope:"workspace"` 仅用于高危/未知全局命令。同一 `clientId` 可重入并刷新；不同账号修改不同文件完全放行；目标路径重叠、任一方为工作区级租约、或请求工作区级而存在其他账号任意租约时拒绝。冲突文本包含持有者别名与 `clientId`、冲突路径/作用域、剩余保护时间与释放提示。
+- 工具执行期间租约 `inFlight=true`；结束后自动降为短保护窗口（默认 25 秒；若配置了 `writeLeaseTtlMs` 则使用该值）。`save_handoff` 成功、该账号在当前工作区的最后一个活跃 MCP 会话关闭、控制台手动释放或保护窗口到期时释放；`releaseByClient` / `releaseByKey` / `releaseLeases(filter)` 均可用。
+- 命令意图分类（`src/state/command-intent.ts`）剥离 `powershell -Command` / `cmd /c` 与编码/区域设置样板后分类：
+  - `read`（不抢租约）：`git status/log/diff/show/branch`（只读参数）、`ls/dir/pwd/tree/which/where`、`cat/type/head/tail/wc/rg/grep/findstr`、`node -v`、`npm -v`、`tsc --noEmit`、不带 `--fix` 的 `eslint` 等，且无输出重定向、命令替换或未知分段。
+  - `file_write`（按解析出的绝对路径申请文件租约）：只读命令配合可静态解析的输出重定向（`>`/`>>`）、`tee`、`Set-Content`/`Out-File` 等；多条安全输出重定向可一次性原子申请多个路径。无法解析的目标回落为 `workspace_write`。
+  - `workspace_write`：`git checkout/switch/reset/rebase/merge/pull/stash/clean`、包管理器 `install/add/remove/update`、`rm/mv/cp` 等删除移动、`node script.js` / 脚本执行、`&&`/`||`/`;` 中包含未知命令或其他写入命令等。
+- 工具接入：`write_file`/`edit_file` 按 `args.Path` 文件租约；`apply_edits` 的 `dryRun:true` 不抢锁，否则批量原子申请 `args.edits[].path` 并按命令分类追加 `args.verify` 的租约；`run_command`/`run_checks` 按命令分类申请；`execute` 顶层不再一刀切抢锁，改由 `CodeModeManager` 的 `beforeToolCall(clientId, toolName, toolArgs)` 守卫在每个 `tools.*` 子调用前按实际工具/路径申请、调用后释放。只读模式下不产生任何租约。
+
+**P1 · 多账户真实命名与在线看板**
+
+- 前后端统一 `shortClientId()`：剥离 `gemini-workspace-`、`devspace-`、`gemini-`、`client-` 等固定前缀后取 UUID 前 6 位（如 `#a3f2c1`）；若两个自动短标识碰撞，后端 `accountSummaries` 会确定性延长到 8/12/16 位。
+- OAuth `/authorize` 表单新增可选 `account_label`；`SingleUserOAuthProvider` 的 `onClientAuthorized(clientId, accountLabel)` 在 Owner Password 校验通过且名称非空时触发，经 `WorkspaceRuntime` → `ConfigStore.setClientAlias` 持久化并热更新运行时别名、交接摘要与 SSE，不重启工作区。`SqliteOAuthStore.listRegisteredClients()` 提供只读注册目录（含 `clientName`、`issuedAt`、`hasValidToken`）。
+- `accountSummaries` 合并注册客户端、实时会话、`sessionActivity`、历史统计与租约；空会话（未调用工具）视为 `connected` 而非 `recent`；`running` 携带 `currentTools` 与 `heldLeases`。已停快照同样输出离线 `accountSummaries`。
+
+**P2 · 反重力风格调用链路与实时状态流**
+
+- 8 个核心工具（`read_file`、`write_file`、`edit_file`、`apply_edits`、`batch_search`、`read_slices`、`quick_outline`、`execute`）新增可选 `intent`；`buildServerInstructions` 提示模型可填写 ≤30 字意图。
+- SQLite `mcp_activity_calls` 幂等增量加列 `call_id` / `parent_call_id` / `intent` / `meta_json`，旧库老行保留并在读取时按 `args_json`/`output_preview` 推导 `meta`。`meta` 按 `kind` 结构化并脱敏限长；`argsPreview` 与 `outputPreview` 独立保留。
+- `CodeModeManager` 新增 `onChildToolStart` / `onChildToolFinish` 钩子：脚本内每次 `tools.*` 调用都生成独立 `callId`、携带 `parentCallId`（外层 `execute` 的 `callId`）落库并广播 SSE，同时复用统一租约守卫。
+- 工具开始时广播 `phase:"start"`（`id:"live:<callId>"`、`state:"run"`、`meta`），结束时广播 `phase:"finish"`（最终 `id`、`durationMs`、`exitCode` 等）；前端收到 `start` 立即插入脉冲卡片，收到同 `callId` 的 `finish` 原地替换，不重复。前端把同一 `session` 且相邻间隔 ≤30 秒的调用串联为带左侧时间轴竖线的链块，`execute` 子调用缩进嵌套且可折叠；`intent` 以柔光气泡显示。
 
 ## 1. 风格定位与来源
 
@@ -133,9 +176,9 @@ v1.0.0 控制台 API 契约：
 |---|---|---|---|
 | **1. 导航与上下文** | Docker / 命令行需记多个端口与进程；上游 `/web/` 没有全局视图 | 64px 顶栏：品牌 + 四个可点页签（工作区 / 活动 / 技能 / 隧道）+ 可点击隧道状态胶囊「已连接 / 已停止」+ 新增工作区 + 低调电源图标「全部停止并退出」；工作区切换用横向可滚动胶囊 | 保留全部入口；顶部非内容区（顶栏 + 胶囊 ≤ 118px）不超过 160px；页签真实切换子视图 |
 | **2. 空态设计** | 无工作区 / 已停止 / 无活动时没有引导，复制按钮失效原因不清 | 已停止时 Hero 显示明确「已停止」标签 + 主按钮变「启动工作区」；无活跃任务时 Handoff 卡片给单一引导文案，禁用复制并给出 tooltip 原因；活动为空显示“向连接器发出第一个任务后实时出现”；无技能给兜底卡片 | 保留全部空态、禁用态与原因说明；归档后自动回到“等待新任务”空态，历史活动不丢 |
-| **3. 加载 / 思考态** | 上游仅工具日志，网页只显示一句话；圆环容易沦为装饰 | **THINKING ORBIT**：conic-gradient 圆环由 `progress` 驱动（3/4=75%）；环心显示活跃子代理数 + 最后工具名；环底显示服务端自动兜底摘要（如 `Git 已改 2 文件 · 上次测试 exit 1`）；LIVE TRACE 右侧状态文字由 SSE 阶段驱动并支持点击演示 | 进度来自服务端任务完成度，不伪造百分比；阶段文案与副标题可切换；无数据时显示 `0` 与 `—`；强制尊重 `prefers-reduced-motion` |
+| **3. 加载 / 思考态** | 上游仅工具日志，网页只显示一句话；圆环容易沦为装饰 | **THINKING ORBIT**：conic-gradient 圆环由 `progress` 驱动（3/4=75%）；环心显示活跃会话数（执行中或近 45 秒内有工具调用的 MCP 会话）；环底显示服务端自动兜底摘要（如 `Git 已改 2 文件 · 上次测试 exit 1`）；环卡下方为**会话名册**（每行：状态点 + 名称 + 账号别名 + 当前/最近工具与一行摘要 + 调用次数与相对时间，可重命名、点击按会话筛选活动页），后台任务单独成条；主列「在线账户」看板展示每个账号的 4 级状态、实时动作与持有路径锁，活动页用双阶段 SSE 先插入执行中脉冲卡片再原地更新，并把同会话相邻调用串成左侧时间轴调用链，`execute` 子调用缩进嵌套；LIVE TRACE 右侧状态文字由 SSE 阶段驱动并支持点击演示 | 进度来自服务端任务完成度，不伪造百分比；不宣称协议不可知的“子代理名称”，会话名只能是手动别名或派生默认名；阶段文案与副标题可切换；无数据时显示 `0` 与 `—`；强制尊重 `prefers-reduced-motion` |
 | **4. 列表 / 索引** | 无工作区主从列表，多工作区只能靠端口号辨认 | 顶栏下 1 行圆角胶囊（**`工作区 / 活动 / 技能` 三个页签均保留显示**，仅 `隧道` 全局页隐藏），选中态发光浮起 + 状态圆点；横向可滚动（不撑破页面）；保留键盘 focus 环 | 保留名称、状态、运行中会话数；选中切换 active workspace 并刷新全部上下文 |
-| **5. 核心数据 / 差异** | 看不到已完成步骤、待办、Git 分支、改动与报错；换号不知从哪继续 | **极简低噪声布局（v0.2.1）**：去掉所有英文全大写 Kicker 与科普 `<small>` 注释；Hero 精简为 3 行（标题+状态+`···` / 路径+分支 / 主次按钮+`上次：别名`）；**待办默认折叠已完成项**（`▸ 已完成 N 项`）；**交接摘要限 2 行**；**连接卡只留 URL 与密码两行**（技能移至顶栏独立「技能」页签）；活动点击展开详情 | 保留全部字段与真实数据；归档仅清当前任务，不删历史活动与运行中后台任务；圆环旋转仅在 `status==='running' && subagents>0` 时触发 |
+| **5. 核心数据 / 差异** | 看不到已完成步骤、待办、Git 分支、改动与报错；换号不知从哪继续 | **极简低噪声布局（v0.2.1）**：去掉所有英文全大写 Kicker 与科普 `<small>` 注释；Hero 精简为 3 行（标题+状态+`···` / 路径+分支 / 主次按钮+`上次：别名`）；**待办默认折叠已完成项**（`▸ 已完成 N 项`）；**交接摘要限 2 行**；**连接卡只留 URL 与密码两行**（技能移至顶栏独立「技能」页签）；调用卡片按 `meta.kind` 分型呈现：读取带行号预览、编辑展示红绿 Unified Diff 与 `+N/-M` 徽章、搜索高亮命中、命令剥离 PowerShell 样板并展示 exit 徽章与深色终端、交接显示任务标题/待办进度；`intent` 以柔光气泡置于卡片顶部；活动点击展开参数/输出原文（分栏保留 `argsPreview` / `outputPreview`） | 保留全部字段与真实数据；归档仅清当前任务，不删历史活动与运行中后台任务；圆环旋转仅在 `status==='running' && subagents>0` 时触发 |
 | **6. 抽屉 / 弹层 / 浮层** | 续接靠手工复制模板；新增 / 编辑 / 删除靠改配置文件 | 续接指令抽屉从右滑入（280ms `cubic-bezier(.2,.8,.2,1)`，遮罩淡入）；新增 / 编辑工作区居中弹窗（240ms 缩放进场）；`···` 工作区操作菜单；删除 / 全部退出 / 归档确认弹窗；所有弹层支持遮罩、关闭按钮、`Esc`、焦点落点（新增表单自动聚焦名称） | 保留原有动作结果与校验；复制 / 新增 / 编辑 / 删除后 toast 回执；关闭后回到工作区，不丢当前页签与展开状态 |
 | **7. 按钮 / 表单 / 微反馈** | 启停 / 新增依赖命令行，操作后无统一反馈 | 按钮统一高 38–40px：森林绿主 CTA、浅绿 ghost、珊瑚色 destructive；Hover 上浮 1px、Active 按压缩放；禁用态透明度 + `cursor:not-allowed`；新增表单去掉端口字段（仅名称 / 路径 / 子域），错误信息中文置底；复制后 toast；活动行、胶囊、圆环 hover / focus 清晰 | 保留必填、Windows 绝对路径、host 格式、host / 路径重复校验；至少保留一个工作区；确认弹窗防止误删；删除与退出不误删业务仓库文件 |
 
@@ -177,7 +220,7 @@ v1.0.0 控制台 API 契约：
 | `body` | 13px / 1.6 | 400–500 | 0 | 待办、交接正文、活动文本、按钮 |
 | `meta` | 12px / 1.5 | 400–500 | 0 | 路径、分支、状态胶囊、密码、代码 |
 | `caption` | 11.5px / 1.4 | 400–500 | 0 | 胶囊副标、耗时、小标签（最低底线） |
-| `orbit-number` | 32px / 1 | 600 | -0.03em | 圆环内活跃子代理纯数字 |
+| `orbit-number` | 32px / 1 | 600 | -0.03em | 圆环内活跃会话纯数字 |
 
 ## 5. 间距、圆角与阴影
 

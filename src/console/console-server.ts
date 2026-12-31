@@ -434,6 +434,8 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
         status: "stopped",
         sessions: 0,
         subagents: 0,
+        activeSessions: 0,
+        runningJobs: 0,
         updated: "刚刚",
         lastClient: "",
         clientAlias: "",
@@ -446,14 +448,17 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
         jobs: [],
         skills: [],
         activities: [],
+        activityTotal: 0,
         progress: 0,
         progressText: "0 / 0",
         readOnly: Boolean(created.readOnly),
         pathJail: created.pathJail !== false,
         codeMode: Boolean(created.codeMode),
         writeLease: null,
+        writeLeases: [],
         archivedCount: 0,
         sessionSummaries: [],
+        accountSummaries: [],
       } satisfies WorkspaceSnapshot);
     } catch (err) {
       const status = isClientValidationError(err) ? 400 : 500;
@@ -575,6 +580,26 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
     }
   });
 
+  app.get("/api/workspaces/:id/activities", (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    if (!configStore.getWorkspace(id)) {
+      sendError(res, 404, `未找到工作区：“${id}”。`);
+      return;
+    }
+    try {
+      const rawLimit = typeof req.query.limit === "string" ? Number(req.query.limit) : undefined;
+      const limit =
+        rawLimit !== undefined && Number.isInteger(rawLimit) && rawLimit > 0
+          ? Math.min(rawLimit, 500)
+          : 300;
+      const activities = gateway.getActivities(id, limit) ?? [];
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ activities });
+    } catch (err) {
+      sendError(res, isNotFoundError(err) ? 404 : 500, getErrorMessage(err, "读取活动记录失败。"));
+    }
+  });
+
   app.get("/api/workspaces/:id/tasks", (req: Request, res: Response) => {
     const id = getParam(req.params.id);
     if (!configStore.getWorkspace(id)) {
@@ -635,7 +660,23 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
       return;
     }
     try {
-      const snapshot = gateway.releaseWriteLease(id);
+      const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : {};
+      const filter: { clientId?: string; path?: string; scope?: "file" | "workspace" } = {};
+      if (typeof body.clientId === "string" && body.clientId.trim()) {
+        filter.clientId = body.clientId.trim();
+      }
+      if (typeof body.path === "string" && body.path.trim()) {
+        filter.path = body.path.trim();
+      }
+      if (body.scope === "file" || body.scope === "workspace") {
+        filter.scope = body.scope;
+      }
+      const snapshot = gateway.releaseWriteLease(
+        id,
+        Object.keys(filter).length > 0 ? filter : undefined,
+      );
       if (!snapshot) {
         sendError(res, 409, "请先启动工作区后再释放写入租约。");
         return;
@@ -716,6 +757,25 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
     } catch (err) {
       const status = isNotFoundError(err) ? 404 : isClientValidationError(err) ? 400 : 500;
       sendError(res, status, getErrorMessage(err, "更新客户端别名失败。"));
+    }
+  });
+
+  app.post("/api/workspaces/:id/session-alias", async (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    const body = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : null;
+    if (!body || typeof body.sessionId !== "string" || typeof body.alias !== "string") {
+      sendError(res, 400, "请提供 sessionId 和 alias 字符串。");
+      return;
+    }
+    try {
+      const updated = configStore.setSessionAlias(id, body.sessionId, body.alias);
+      await gateway.restartIfRunning(updated);
+      const snapshot = gateway.getWorkspaceSnapshot(updated);
+      broadcastWorkspace(snapshot);
+      res.json(snapshot);
+    } catch (err) {
+      const status = isNotFoundError(err) ? 404 : isClientValidationError(err) ? 400 : 500;
+      sendError(res, status, getErrorMessage(err, "更新会话别名失败。"));
     }
   });
 

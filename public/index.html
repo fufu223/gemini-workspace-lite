@@ -30,20 +30,22 @@
     --status-error-bg:#ffe7db;
     --sans:"Segoe UI Variable Text","Noto Sans SC","Microsoft YaHei UI",sans-serif;
     --mono:"Cascadia Code","Cascadia Mono","Noto Sans SC",monospace;
-    --radius-sm:10px;
-    --radius-md:14px;
-    --radius-lg:20px;
-    --radius-xl:24px;
+    --radius-sm:9px;
+    --radius-md:12px;
+    --radius-lg:16px;
+    --radius-xl:18px;
     --radius-pill:999px;
-    --shadow-hero:0 16px 44px rgba(92,72,44,.06);
-    --shadow-card:0 10px 28px rgba(92,72,44,.035);
-    --shadow-cta:0 8px 20px rgba(31,107,84,.18);
+    --shadow-hero:0 10px 28px rgba(92,72,44,.05);
+    --shadow-card:0 4px 16px rgba(92,72,44,.03);
+    --shadow-cta:0 6px 16px rgba(31,107,84,.16);
     --ease:cubic-bezier(.2,.8,.2,1);
   }
 
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%}
+  html{margin:0;min-height:100%;overflow-y:scroll}
   body{
+    margin:0;
+    min-height:100vh;
     font-family:var(--sans);
     font-size:13px;
     line-height:1.6;
@@ -52,8 +54,9 @@
       radial-gradient(1000px 600px at 8% -10%,#ffe6d5 0%,rgba(255,230,213,0) 60%),
       radial-gradient(900px 580px at 104% 6%,#dcefe5 0%,rgba(220,239,229,0) 56%),
       var(--bg-canvas);
+    background-attachment:fixed;
     -webkit-font-smoothing:antialiased;
-    overflow:hidden;
+    overflow-x:clip;
   }
   button,input,select{font:inherit;color:inherit}
   button{border:0;background:none;padding:0;cursor:pointer}
@@ -70,17 +73,21 @@
   }
 
   .app{
-    height:100vh;
+    min-height:100vh;
     display:flex;
     flex-direction:column;
-    overflow:hidden;
   }
 
-  /* ---------- Top Bar (60px) ---------- */
+  /* ---------- Top Bar (58px Sticky) ---------- */
   .topbar{
-    height:60px;flex:none;
+    position:sticky;top:0;z-index:40;
+    height:58px;flex:none;
     display:flex;align-items:center;gap:20px;
     padding:0 28px;
+    background:rgba(245,241,234,.88);
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+    border-bottom:1px solid rgba(28,42,37,.06);
   }
   .brand{display:flex;align-items:center;gap:9px;flex:none}
   .brand-mark{
@@ -142,9 +149,9 @@
 
   /* ---------- Content Container ---------- */
   .content{
-    flex:1;min-height:0;
+    flex:1;
     display:flex;flex-direction:column;gap:14px;
-    padding:0 28px 20px;
+    padding:12px 28px 36px;
     max-width:1440px;width:100%;margin:0 auto;
   }
 
@@ -158,19 +165,19 @@
   .chips::-webkit-scrollbar{display:none}
   .chip{
     flex:none;display:flex;align-items:center;gap:10px;
-    padding:8px 14px 8px 10px;border-radius:18px;
-    background:rgba(255,253,248,.62);border:1px solid var(--border-default);
+    padding:7px 13px 7px 9px;border-radius:15px;
+    background:rgba(255,253,248,.68);border:1px solid var(--border-default);
     text-align:left;color:var(--text-primary);
     transition:background .2s var(--ease),box-shadow .2s var(--ease),transform .16s var(--ease),border-color .2s var(--ease);
   }
-  .chip:hover{transform:translateY(-1px);background:rgba(255,253,248,.9)}
+  .chip:hover{transform:translateY(-1px);background:rgba(255,253,248,.94)}
   .chip.on{
     background:var(--bg-surface);
-    border-color:rgba(31,107,84,.22);
-    box-shadow:0 8px 22px rgba(84,66,42,.08);
+    border-color:rgba(31,107,84,.24);
+    box-shadow:0 6px 18px rgba(84,66,42,.07);
   }
   .chip-dot{
-    width:28px;height:28px;border-radius:50%;flex:none;
+    width:26px;height:26px;border-radius:50%;flex:none;
     display:grid;place-items:center;
     background:#efe9df;color:var(--text-muted);
   }
@@ -181,26 +188,20 @@
   .chip small{display:block;font-size:11.5px;color:var(--text-muted);line-height:1.3;margin-top:1px;white-space:nowrap}
   .chip-add{
     border-style:dashed;background:transparent;color:var(--text-muted);
-    padding:10px 14px;font-size:12.5px;font-weight:500;gap:6px;
+    padding:9px 13px;font-size:12.5px;font-weight:500;gap:6px;
   }
   .chip-add:hover{color:var(--accent-primary);border-color:rgba(31,107,84,.32);background:rgba(255,253,248,.48)}
 
-  /* ---------- Main Grid ---------- */
+  /* ---------- Main Grid (Natural Document Scroll) ---------- */
   .grid{
-    flex:1;min-height:0;
     display:grid;
-    grid-template-columns:minmax(0,1.5fr) minmax(290px,.68fr);
-    gap:14px;
+    grid-template-columns:minmax(0,1.56fr) minmax(300px,.64fr);
+    gap:16px;
+    align-items:start;
   }
   .maincol,.rail{
     display:flex;flex-direction:column;gap:14px;
-    min-height:0;overflow:auto;padding-right:2px;
-    scrollbar-width:thin;
-    scrollbar-color:rgba(28,42,37,.12) transparent;
-  }
-  .maincol::-webkit-scrollbar,.rail::-webkit-scrollbar,.subview::-webkit-scrollbar{width:5px}
-  .maincol::-webkit-scrollbar-thumb,.rail::-webkit-scrollbar-thumb,.subview::-webkit-scrollbar-thumb{
-    background:rgba(28,42,37,.14);border-radius:99px;
+    min-width:0;
   }
 
   /* ---------- Cards ---------- */
@@ -397,93 +398,515 @@
     white-space:nowrap;
   }
 
-  /* ---------- Activity Rows ---------- */
-  .act-row{
-    width:100%;display:flex;align-items:center;gap:10px;
-    padding:9px 6px;border-top:1px solid rgba(28,42,37,.06);
-    border-radius:var(--radius-sm);text-align:left;
-    transition:background .16s var(--ease);
-  }
-  .act-row:first-of-type{border-top:0}
-  .act-row:hover{background:rgba(31,107,84,.045)}
-  .act-ic{
-    width:26px;height:26px;border-radius:8px;flex:none;
-    display:grid;place-items:center;
-    background:var(--bg-subtle);color:var(--text-secondary);
-  }
-  .act-main{
-    flex:1;min-width:0;font-size:13px;color:var(--text-primary);
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  }
-  .act-side{
-    flex:none;font-family:var(--mono);font-size:11.5px;color:var(--text-muted);
-    white-space:nowrap;
-  }
-  .act-side.ok{color:var(--status-success)}
-  .act-side.warn{color:var(--status-error)}
-  .act-side.run{color:var(--accent-primary)}
-  .act-chev{color:#a89b8d;display:grid;place-items:center;flex:none;transition:transform .2s var(--ease)}
-  .act-chev svg{width:14px;height:14px}
-  .act-row.open .act-chev{transform:rotate(90deg);color:var(--accent-primary)}
-  .act-detail{
-    margin:0 0 8px 36px;padding:11px 14px;border-radius:12px;
-    background:#f6f1e8;border:1px solid var(--border-default);
-    animation:fadeSlide .2s var(--ease);
-  }
-  .act-detail-head{
-    display:flex;justify-content:space-between;gap:10px;
-    font-family:var(--mono);font-size:11.5px;color:var(--text-muted);
-    margin-bottom:6px;flex-wrap:wrap;
-  }
-  .act-detail pre{
-    margin:0;white-space:pre-wrap;word-break:break-word;
-    font-size:12px;line-height:1.65;color:#4a3d33;
-    max-height:190px;overflow:auto;
-  }
   @keyframes fadeSlide{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 
-  /* ---------- Right Rail ---------- */
+  /* ---------- Account Dashboard ---------- */
+  .acct-board{padding-bottom:14px}
+  .acct-head{align-items:flex-start;gap:10px;margin-bottom:10px}
+  .acct-head-main{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;min-width:0}
+  .acct-summary{font-size:12px;color:var(--text-secondary);line-height:1.5}
+  .acct-summary b{color:var(--accent-primary);font-weight:600}
+  .acct-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));
+    gap:9px;
+  }
+  .acct-card{
+    position:relative;min-width:0;
+    display:flex;flex-direction:column;gap:7px;
+    padding:10px 11px 9px;border-radius:16px;
+    background:var(--bg-surface);border:1px solid var(--border-default);
+    box-shadow:0 6px 16px rgba(92,72,44,.035);
+    transition:border-color .18s var(--ease),box-shadow .18s var(--ease),transform .16s var(--ease);
+  }
+  .acct-card:hover{border-color:rgba(31,107,84,.2);box-shadow:0 10px 22px rgba(92,72,44,.07);transform:translateY(-1px)}
+  .acct-card.status-running{border-color:rgba(240,122,90,.3);background:linear-gradient(135deg,#fffdf8 55%,#fff2e9)}
+  .acct-top{display:flex;align-items:flex-start;gap:8px;min-width:0}
+  .acct-main{
+    flex:1;min-width:0;display:flex;align-items:flex-start;gap:9px;
+    text-align:left;border-radius:12px;padding:1px 2px;
+  }
+  .acct-main:hover .acct-name{color:var(--accent-primary)}
+  .acct-dot{
+    width:9px;height:9px;border-radius:50%;flex:none;margin-top:5px;background:#c2b8aa;
+  }
+  .acct-dot.running{background:var(--accent-coral);box-shadow:0 0 0 4px rgba(240,122,90,.16);animation:acctPulse 1.5s ease-in-out infinite}
+  .acct-dot.recent{background:#3c9d7a;box-shadow:0 0 0 3px rgba(60,157,122,.14)}
+  .acct-dot.connected{background:#6fa58d;box-shadow:0 0 0 3px rgba(111,165,141,.13)}
+  .acct-dot.offline{background:#c9bfb1}
+  @keyframes acctPulse{0%,100%{box-shadow:0 0 0 3px rgba(240,122,90,.12)}50%{box-shadow:0 0 0 7px rgba(240,122,90,.05)}}
+  .acct-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .acct-name-row{display:flex;align-items:flex-start;gap:6px;min-width:0}
+  .acct-name{font-size:13px;font-weight:600;line-height:1.35;color:var(--text-heading);overflow-wrap:anywhere;min-width:0}
+  .acct-badge{
+    flex:none;display:inline-flex;align-items:center;height:20px;padding:0 7px;
+    border-radius:var(--radius-pill);font-size:11.5px;font-weight:500;white-space:nowrap;
+  }
+  .acct-badge.running{background:var(--status-warning-bg);color:var(--accent-coral-text)}
+  .acct-badge.recent{background:var(--status-success-bg);color:var(--status-success)}
+  .acct-badge.connected{background:#e8f0ec;color:#3f6f5e}
+  .acct-badge.offline{background:#efe9df;color:var(--text-muted)}
+  .acct-id{font-family:var(--mono);font-size:11.5px;line-height:1.35;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .acct-id .acct-extra{font-family:var(--sans);color:#928779}
+  .acct-act{
+    font-size:12px;line-height:1.45;color:var(--text-secondary);
+    overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
+  .acct-card.status-running .acct-act{color:var(--accent-coral-text);font-weight:500}
+  .acct-meta{
+    display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+    font-family:var(--mono);font-size:11.5px;line-height:1.35;color:var(--text-muted);
+  }
+  .acct-rename{
+    width:27px;height:27px;flex:none;border-radius:9px;
+    display:grid;place-items:center;color:var(--text-muted);
+    background:rgba(255,253,248,.7);border:1px solid transparent;
+    transition:background .16s var(--ease),color .16s var(--ease),border-color .16s var(--ease);
+  }
+  .acct-rename:hover{background:var(--bg-subtle);color:var(--accent-primary);border-color:var(--border-default)}
+  .acct-rename svg{width:13px;height:13px}
+  .acct-leases{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
+  .acct-lease{
+    display:inline-flex;align-items:center;gap:4px;max-width:100%;
+    height:23px;padding:0 8px;border-radius:var(--radius-pill);
+    background:var(--status-warning-bg);color:var(--accent-coral-text);
+    border:1px solid rgba(179,76,45,.16);
+    font-size:11.5px;font-weight:500;min-width:0;
+    transition:background .16s var(--ease),border-color .16s var(--ease),transform .16s var(--ease);
+  }
+  .acct-lease:hover{background:#ffd7c5;border-color:rgba(179,76,45,.32);transform:translateY(-1px)}
+  .acct-lease svg{width:11px;height:11px;flex:none}
+  .acct-lease span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .acct-empty{font-size:12px;color:var(--text-muted);padding:2px 0}
+
+  /* ---------- Minimalist Agent Trace (Account Zones + Hairline Tree) ---------- */
+  .act-list-root{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .act-acct-zones{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .act-acct-zone{
+    min-width:0;
+    background:var(--bg-surface);
+    border:1px solid var(--border-default);
+    border-radius:var(--radius-lg);
+    box-shadow:var(--shadow-card);
+    overflow:hidden;
+  }
+  .act-acct-zone.status-running{
+    border-color:rgba(240,122,90,.28);
+  }
+  .act-acct-zone.focus{border-color:rgba(31,107,84,.34)}
+  .acct-zone-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    padding:10px 16px;
+    background:transparent;
+    border-bottom:1px solid rgba(28,42,37,.06);
+  }
+  .act-acct-zone.status-running .acct-zone-bar{background:rgba(255,235,224,.32)}
+  .act-acct-zone.collapsed .acct-zone-bar{border-bottom:0}
+  .acct-zone-toggle{
+    flex:1;min-width:0;
+    display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;
+    text-align:left;padding:1px 0;
+  }
+  .acct-zone-toggle:hover .acct-zone-name{color:var(--accent-primary)}
+  .acct-zone-chev{
+    display:grid;place-items:center;color:var(--text-muted);flex:none;
+    transition:transform .18s var(--ease);
+  }
+  .acct-zone-chev svg{width:14px;height:14px}
+  .act-acct-zone.collapsed .acct-zone-chev{transform:rotate(-90deg)}
+  .acct-zone-name{
+    font-size:13.5px;font-weight:600;color:var(--text-heading);
+    min-width:0;overflow-wrap:anywhere;
+  }
+  .acct-zone-stats{
+    display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;
+    font-size:12px;color:var(--text-muted);
+  }
+  .acct-zone-actions{display:inline-flex;align-items:center;gap:8px;flex:none}
+  .acct-zone-body{
+    display:flex;flex-direction:column;gap:12px;
+    padding:10px 16px 14px;min-width:0;
+  }
+  .act-chains{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .recent-act-list{
+    display:flex;flex-direction:column;gap:1px;min-width:0;
+    margin-left:5px;padding-left:14px;
+    border-left:1px solid rgba(28,42,37,.11);
+  }
+  .act-chain{position:relative;min-width:0}
+  .act-chain + .act-chain{padding-top:12px;border-top:1px solid rgba(28,42,37,.055)}
+  .act-chain.focus{border-radius:8px;background:rgba(31,107,84,.025);padding:4px 6px}
+  .chain-meta-line{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    padding:0 2px 3px;font-size:11.5px;color:var(--text-muted);
+  }
+  .chain-meta-line .chain-session-title{font-weight:500;color:var(--text-secondary)}
+  .chain-head{
+    display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
+    gap:7px;flex-wrap:wrap;
+    width:100%;padding:3px 2px 5px;margin:0;border-radius:6px;
+    font-size:12.5px;line-height:1.45;color:var(--text-secondary);text-align:left;
+    transition:color .14s var(--ease);
+  }
+  .chain-head:hover{color:var(--text-heading)}
+  .chain-head-ic{
+    width:15px;height:15px;flex:none;display:inline-grid;place-items:center;
+    color:var(--text-muted);
+  }
+  .chain-head-ic svg{width:14px;height:14px}
+  .chain-summary-sentence{
+    font-size:12.5px;font-weight:400;color:var(--text-secondary);
+  }
+  .chain-head:hover .chain-summary-sentence{color:var(--text-heading)}
+  .chain-chev{display:inline-grid;place-items:center;color:var(--text-muted);transition:transform .18s var(--ease);flex:none}
+  .chain-chev svg{width:13px;height:13px}
+  .act-chain.collapsed .chain-chev{transform:rotate(-90deg)}
+  .chain-account-dot{width:7px;height:7px;border-radius:50%;flex:none;background:#8ab4a3}
+  .chain-account-dot.running{background:var(--accent-coral);animation:blink 1.4s ease-in-out infinite}
+  .chain-account-dot.recent{background:#3c9d7a}
+  .chain-account-dot.connected{background:#6fa58d}
+  .chain-account-dot.offline{background:#c5bbb0}
+  .chain-stat{font-family:var(--mono);font-size:11.5px;color:var(--text-muted);white-space:nowrap}
+  .chain-stat.err{color:var(--status-error);font-weight:500}
+  .chain-live{
+    display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:500;color:var(--accent-coral-text);
+  }
+  .chain-live i{width:6px;height:6px;border-radius:50%;background:var(--accent-coral);animation:blink 1.2s ease-in-out infinite}
+  .chain-steps{
+    position:relative;display:flex;flex-direction:column;gap:1px;
+    margin-left:9px;margin-top:2px;padding-left:15px;min-width:0;
+    border-left:1px solid rgba(28,42,37,.12);
+  }
+  .chain-step{position:relative;min-width:0}
+  .read-batch-wrap{min-width:0}
+  .read-batch-btn{
+    width:100%;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
+    gap:7px;min-height:28px;padding:3px 6px;border-radius:6px;text-align:left;
+    font-size:12.5px;color:var(--text-secondary);
+    transition:background .14s var(--ease),color .14s var(--ease);
+  }
+  .read-batch-btn:hover{background:rgba(28,42,37,.04);color:var(--text-heading)}
+  .read-batch-files{
+    flex:1;min-width:0;font-size:12.5px;color:var(--text-muted);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .read-batch-body{
+    display:flex;flex-direction:column;gap:1px;
+    margin:1px 0 3px 7px;padding-left:13px;
+    border-left:1px solid rgba(28,42,37,.1);
+  }
+  .act-card{
+    position:relative;min-width:0;
+    background:transparent;border:0;border-radius:6px;
+    transition:background .14s var(--ease);
+  }
+  .act-card.open{background:rgba(243,238,229,.45);margin:3px 0;padding-bottom:2px}
+  .act-card.live{background:rgba(240,122,90,.07)}
+  .act-card.focus{background:rgba(31,107,84,.065)}
+  .act-row-wrap{display:flex;flex-direction:row;align-items:center;gap:2px;min-width:0}
+  .act-card-head{
+    flex:1;min-width:0;
+    display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
+    gap:7px;min-height:28px;padding:3px 6px;border-radius:6px;text-align:left;line-height:1.45;
+    white-space:nowrap;overflow:hidden;
+    transition:background .14s var(--ease);
+  }
+  .act-card-head:hover{background:rgba(28,42,37,.042)}
+  .act-ic{
+    width:15px;height:15px;flex:none;
+    display:inline-grid;place-items:center;background:transparent;
+    color:var(--text-muted);
+  }
+  .act-ic svg{width:14px;height:14px;stroke-width:1.65}
+  .act-ic.kind-read{color:#5a6e7c}
+  .act-ic.kind-edit{color:#b65c36}
+  .act-ic.kind-search{color:#66588f}
+  .act-ic.kind-shell{color:#4e645e}
+  .act-ic.kind-script{color:#75528a}
+  .act-ic.kind-handoff{color:#7d694c}
+  .act-ic.kind-generic{color:var(--text-muted)}
+  .act-card.warn .act-ic{color:var(--status-error)}
+  .act-card.live .act-ic{animation:blink 1.3s ease-in-out infinite;color:var(--accent-coral-text)}
+  .act-verb{
+    flex:none;font-size:12.5px;font-weight:400;color:var(--text-secondary);white-space:nowrap;
+  }
+  .act-card.warn .act-verb{color:var(--status-error)}
+  .act-card.live .act-verb{color:var(--accent-coral-text);font-weight:500}
+  .act-main{
+    flex:1;min-width:0;
+    display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
+    gap:7px;overflow:hidden;text-align:left;
+  }
+  .act-title-line{
+    display:inline-flex;align-items:center;justify-content:flex-start;
+    gap:6px;min-width:0;max-width:100%;overflow:hidden;
+    font-size:12.5px;line-height:1.45;color:var(--text-primary);text-align:left;
+  }
+  .act-file-link{
+    color:var(--text-primary);font-weight:400;
+    text-decoration:underline;text-decoration-color:rgba(28,42,37,.28);text-underline-offset:3px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
+  }
+  .act-card-head:hover .act-file-link{color:var(--accent-primary);text-decoration-color:rgba(31,107,84,.55)}
+  .act-cmd-text{
+    color:var(--text-secondary);font-size:12.5px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
+  }
+  .act-card-head:hover .act-cmd-text{color:var(--text-primary)}
+  .act-target-text{
+    color:var(--text-primary);font-weight:400;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
+  }
+  .act-range{font-family:var(--mono);font-size:11.5px;color:var(--text-muted);white-space:nowrap;flex:none}
+  .act-intent{
+    flex:0 1 auto;min-width:0;
+    color:#8b7868;font-size:12px;line-height:1.4;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .act-sub{
+    font-family:var(--mono);font-size:11.5px;line-height:1.35;color:var(--text-muted);
+    white-space:nowrap;opacity:.65;transition:opacity .14s var(--ease);
+  }
+  .act-card-head:hover .act-sub,.act-card.open .act-sub,.act-card.live .act-sub{opacity:1}
+  .act-side{
+    flex:none;display:inline-flex;align-items:center;gap:6px;justify-content:flex-end;
+    margin-left:auto;padding-left:8px;
+  }
+  .diff-stat{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:11.5px;font-weight:500;white-space:nowrap;flex:none}
+  .diff-stat .add{color:#1f7a5a}
+  .diff-stat .del{color:#b64d2c}
+  .act-chev{
+    color:#9a8e80;display:grid;place-items:center;flex:none;opacity:0;
+    transition:transform .18s var(--ease),opacity .14s var(--ease);
+  }
+  .act-chev svg{width:13px;height:13px}
+  .act-card-head:hover .act-chev,.act-card.open .act-chev{opacity:.9}
+  .act-card.open .act-chev{transform:rotate(90deg);color:var(--accent-primary)}
+  .act-detail{margin:4px 8px 8px 22px;padding:10px 12px;border-radius:10px;background:var(--bg-surface);border:1px solid var(--border-default);min-width:0}
+  .act-detail.opening{animation:fadeSlide .2s var(--ease)}
+  .detail-block{min-width:0}
+  .detail-label{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+    font-family:var(--mono);font-size:11.5px;color:var(--text-muted);margin-bottom:6px;
+  }
+  .code-preview{
+    background:var(--bg-surface);border:1px solid var(--border-default);border-radius:10px;
+    padding:7px 0;max-height:320px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.6;
+  }
+  .code-line{display:flex;align-items:baseline;min-width:max-content;padding:0 10px 0 0}
+  .code-line .ln{
+    width:44px;flex:none;text-align:right;padding-right:10px;color:#7b7064;user-select:none;font-size:11.5px;
+  }
+  .code-line .lc{white-space:pre;color:#33443c}
+  .diff-file{background:var(--bg-surface);border:1px solid var(--border-default);border-radius:10px;overflow:hidden;min-width:0}
+  .diff-file + .diff-file{margin-top:8px}
+  .diff-head{
+    display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+    padding:7px 10px;background:#efe8dc;border-bottom:1px solid var(--border-default);
+    font-family:var(--mono);font-size:11.5px;color:var(--text-secondary);
+  }
+  .diff-path{font-weight:600;color:var(--text-primary);overflow-wrap:anywhere;min-width:0}
+  .diff-mode{font-family:var(--sans);font-size:11.5px;color:var(--text-muted);background:rgba(255,253,248,.7);padding:1px 6px;border-radius:6px}
+  .diff-body{overflow:auto;max-height:320px;font-family:var(--mono);font-size:12px;line-height:1.55;background:var(--bg-surface)}
+  .diff-line{display:flex;align-items:baseline;min-width:max-content;padding:0 10px 0 0}
+  .diff-line .sign{width:26px;flex:none;text-align:center;font-weight:600;user-select:none}
+  .diff-line .txt{white-space:pre;color:#33443c}
+  .diff-line.add{background:rgba(60,157,122,.11)}
+  .diff-line.add .sign{color:#1f7a5a}
+  .diff-line.add .txt{color:#1f5f4a}
+  .diff-line.del{background:rgba(182,77,44,.1)}
+  .diff-line.del .sign{color:#a64427}
+  .diff-line.del .txt{color:#8f3a22}
+  .diff-line.ctx .sign{color:#8c8073}
+  .diff-line.ctx .txt{color:var(--text-secondary)}
+  .diff-more{padding:5px 10px;font-size:11.5px;color:var(--text-muted);border-top:1px solid var(--border-default);background:#faf5ec}
+  .search-results{display:flex;flex-direction:column;gap:8px;max-height:320px;overflow:auto}
+  .search-group{background:var(--bg-surface);border:1px solid var(--border-default);border-radius:10px;overflow:hidden}
+  .search-file{
+    padding:6px 10px;background:#efe8dc;border-bottom:1px solid var(--border-default);
+    font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--text-primary);overflow-wrap:anywhere;
+  }
+  .search-line{display:flex;align-items:baseline;gap:0;padding:0 10px 0 0;min-width:max-content;font-family:var(--mono);font-size:12px;line-height:1.55}
+  .search-line .ln{width:44px;flex:none;text-align:right;padding-right:8px;color:#7b7064;user-select:none}
+  .search-line .sep{width:10px;flex:none;color:#8c8073}
+  .search-line .txt{white-space:pre;color:#3b4b43}
+  .search-line.match{background:rgba(60,157,122,.065)}
+  .search-line mark{background:#ffe0a6;color:#5f4316;border-radius:3px;padding:0 1px}
+  .term-panel,.act-detail pre.term-panel{
+    margin:0;padding:11px 13px;border-radius:10px;
+    background:#1b2622;color:#f3eee5;border:1px solid rgba(255,253,248,.08);
+    font-family:var(--mono);font-size:12px;line-height:1.65;
+    white-space:pre-wrap;word-break:break-word;max-height:300px;overflow:auto;
+  }
+  .cmd-switch{display:flex;flex-direction:column;gap:5px;margin-bottom:8px}
+  .cmd-line{
+    display:flex;align-items:flex-start;gap:7px;padding:7px 9px;border-radius:9px;
+    background:var(--bg-surface);border:1px solid var(--border-default);
+    font-family:var(--mono);font-size:12px;line-height:1.5;color:#2e473d;overflow-wrap:anywhere;
+  }
+  .cmd-line svg{width:13px;height:13px;flex:none;margin-top:2px;color:var(--text-muted)}
+  .raw-cmd{margin:0 0 8px;font-family:var(--mono);font-size:11.5px;color:var(--text-muted)}
+  .raw-cmd summary{cursor:pointer;padding:2px 0;user-select:none}
+  .raw-cmd summary:hover{color:var(--accent-primary)}
+  .raw-cmd pre{
+    margin:6px 0 0;padding:8px 10px;border-radius:9px;background:#f0e9dd;color:#4d4237;
+    white-space:pre-wrap;word-break:break-word;font-size:11.5px;line-height:1.55;max-height:160px;overflow:auto;
+  }
+  .plain-panel,.act-detail pre.plain-panel{
+    margin:0;padding:9px 11px;border-radius:10px;background:var(--bg-surface);border:1px solid var(--border-default);
+    font-family:var(--sans);font-size:12.5px;line-height:1.65;color:var(--text-secondary);
+    white-space:pre-wrap;word-break:break-word;max-height:280px;overflow:auto;
+  }
+  .raw-io{margin-top:8px;border-top:1px dashed rgba(28,42,37,.12);padding-top:6px}
+  .raw-io summary{cursor:pointer;font-size:11.5px;color:var(--text-muted);user-select:none;padding:2px 0}
+  .raw-io summary:hover{color:var(--accent-primary)}
+  .raw-io-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px;margin-top:6px}
+  .raw-io-block{min-width:0}
+  .raw-io-block span{display:block;font-size:11.5px;color:var(--text-muted);margin-bottom:3px}
+  .raw-io-block pre{
+    margin:0;padding:8px 9px;border-radius:9px;background:var(--bg-surface);border:1px solid var(--border-default);
+    font-family:var(--mono);font-size:11.5px;line-height:1.55;color:#4d4237;
+    white-space:pre-wrap;word-break:break-word;max-height:160px;overflow:auto;
+  }
+  .child-bar{display:flex;align-items:center;gap:6px;padding:1px 8px 2px 28px}
+  .child-toggle{
+    display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:var(--radius-pill);
+    background:transparent;font-size:11.5px;font-weight:500;
+    color:var(--text-muted);transition:background .15s var(--ease),color .15s var(--ease);
+  }
+  .child-toggle:hover{background:rgba(28,42,37,.05);color:var(--text-heading)}
+  .child-toggle svg{width:11px;height:11px;transition:transform .18s var(--ease)}
+  .child-toggle[aria-expanded="false"] svg{transform:rotate(-90deg)}
+  .child-list{
+    position:relative;margin:1px 4px 4px 26px;padding-left:10px;
+    display:flex;flex-direction:column;gap:2px;min-width:0;
+    border-left:1.5px dashed rgba(31,107,84,.2);
+  }
+  .child-list .child-list{margin-left:12px}
+  .act-jump{
+    flex:none;width:24px;height:24px;border-radius:7px;display:inline-grid;place-items:center;
+    color:var(--text-muted);background:transparent;opacity:.55;
+    transition:background .15s var(--ease),color .15s var(--ease),opacity .15s var(--ease);
+  }
+  .act-row-wrap:hover .act-jump,.act-jump:focus-visible{opacity:1}
+  .act-jump:hover{background:rgba(31,107,84,.1);color:var(--accent-primary)}
+  .act-jump svg{width:13px;height:13px}
+  .session-pill .s-dot{width:7px;height:7px;border-radius:50%;flex:none;background:#c2b8aa}
+  .session-pill .s-dot.running{background:var(--accent-coral);box-shadow:0 0 0 3px rgba(240,122,90,.15);animation:blink 1.5s ease-in-out infinite}
+  .session-pill .s-dot.recent{background:#3c9d7a;box-shadow:0 0 0 3px rgba(60,157,122,.13)}
+  .session-pill .s-dot.connected{background:#6fa58d}
+  .session-pill .s-dot.offline{background:#c9bfb1}
+  .session-pill.running.on{border-color:rgba(240,122,90,.34);background:var(--status-warning-bg);color:var(--accent-coral-text)}
+  .session-pill.recent.on,.session-pill.connected.on{border-color:rgba(40,122,94,.35);background:var(--status-success-bg);color:var(--status-success)}
+
+  /* ---------- Right Rail (Compact Left-Aligned Summary + Natural Flow Roster) ---------- */
   .orbit-card{
     background:var(--bg-surface);
     border:1px solid var(--border-default);
-    border-radius:var(--radius-xl);
-    padding:18px 16px 16px;
-    display:flex;flex-direction:column;align-items:center;
-    box-shadow:var(--shadow-hero);
+    border-radius:var(--radius-lg);
+    padding:14px 16px;
+    display:flex;flex-direction:column;align-items:stretch;
+    box-shadow:var(--shadow-card);
     flex:none;
   }
+  .orbit-head{
+    display:flex;align-items:center;gap:14px;width:100%;min-width:0;
+  }
   .orbit{
-    width:124px;height:124px;border-radius:50%;
+    width:56px;height:56px;border-radius:50%;flex:none;
     position:relative;display:grid;place-items:center;
     background:conic-gradient(var(--accent-coral) 0 var(--p,0%),#efe7dc var(--p,0%) 100%);
   }
   .orbit::before{
-    content:"";position:absolute;inset:7px;border-radius:50%;
+    content:"";position:absolute;inset:5px;border-radius:50%;
     background:var(--bg-surface);
-    box-shadow:inset 0 2px 6px rgba(92,72,44,.045);
+    box-shadow:inset 0 1px 3px rgba(92,72,44,.05);
   }
   .orbit-ring{position:absolute;inset:0;border-radius:50%}
   .orbit-ring.spinning{animation:orbitSpin 8s linear infinite}
   .orbit-ring::after{
-    content:"";position:absolute;top:-3px;left:50%;
-    width:8px;height:8px;border-radius:50%;
+    content:"";position:absolute;top:-2px;left:50%;
+    width:6px;height:6px;border-radius:50%;
     background:var(--accent-coral);transform:translateX(-50%);
-    box-shadow:0 0 0 4px rgba(240,122,90,.16);
+    box-shadow:0 0 0 3px rgba(240,122,90,.16);
   }
   @keyframes orbitSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
   @keyframes blink{0%,100%{opacity:.4}50%{opacity:1}}
   .orbit-core{position:relative;z-index:1;text-align:center}
   .orbit-num{
-    display:block;font-size:32px;font-weight:600;line-height:1;
-    letter-spacing:-0.03em;color:var(--text-heading);
+    display:block;font-size:20px;font-weight:600;line-height:1;
+    letter-spacing:-0.02em;color:var(--text-heading);
+  }
+  .orbit-info{
+    flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left;
   }
   .orbit-lbl{
-    display:block;margin-top:4px;font-size:11.5px;color:var(--text-muted);
+    display:block;font-size:13px;font-weight:600;color:var(--text-heading);line-height:1.3;
   }
   .orbit-cap{
-    margin-top:12px;font-size:12px;color:var(--text-secondary);
-    text-align:center;line-height:1.45;overflow-wrap:anywhere;
+    margin-top:1px;font-size:12px;color:var(--text-secondary);
+    text-align:left;line-height:1.45;overflow-wrap:anywhere;
   }
+  .orbit-jobs{
+    display:inline-flex;align-items:center;gap:6px;margin-top:6px;align-self:flex-start;
+    padding:3px 10px;border-radius:var(--radius-pill);
+    background:var(--bg-ink);color:#f4efe6;font-size:11.5px;font-weight:500;white-space:nowrap;
+  }
+  .orbit-jobs svg{width:12px;height:12px;color:#ffb596}
+  .roster{
+    margin-top:12px;padding-top:10px;border-top:1px solid var(--border-default);
+    display:flex;flex-direction:column;gap:6px;width:100%;
+  }
+  .roster-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:500;color:var(--text-secondary);padding:0 2px}
+  .roster-head .pill-count{height:20px;padding:0 8px;font-size:11.5px}
+  .roster-list{
+    display:flex;flex-direction:column;gap:8px;
+  }
+  .roster-group{
+    display:flex;flex-direction:column;gap:3px;
+    padding:7px 7px 6px;border-radius:12px;
+    background:rgba(243,238,229,.55);border:1px solid rgba(28,42,37,.06);
+  }
+  .roster-group.status-running{background:rgba(255,235,224,.55);border-color:rgba(240,122,90,.22)}
+  .roster-group-head{
+    display:flex;align-items:center;gap:6px;width:100%;min-width:0;
+    padding:1px 3px 4px;border-bottom:1px solid rgba(28,42,37,.06);
+    text-align:left;
+  }
+  .roster-group-head:hover .roster-group-name{color:var(--accent-primary)}
+  .roster-group-dot{width:7px;height:7px;border-radius:50%;flex:none;background:#c5bbb0}
+  .roster-group-dot.running{background:var(--accent-coral);box-shadow:0 0 0 3px rgba(240,122,90,.16);animation:blink 1.5s ease-in-out infinite}
+  .roster-group-dot.recent{background:#3c9d7a}
+  .roster-group-dot.connected{background:#6fa58d}
+  .roster-group-name{
+    flex:1;min-width:0;font-size:12px;font-weight:600;color:var(--text-heading);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .roster-group-cnt{
+    flex:none;font-family:var(--mono);font-size:11.5px;color:var(--text-muted);
+    background:rgba(255,253,248,.8);padding:1px 7px;border-radius:var(--radius-pill);
+  }
+  .roster-group-items{display:flex;flex-direction:column;gap:2px}
+  .roster-item{display:flex;align-items:flex-start;gap:2px;border-radius:10px;transition:background .16s var(--ease)}
+  .roster-item:hover{background:rgba(31,107,84,.055)}
+  .roster-main{flex:1;min-width:0;display:flex;align-items:flex-start;gap:8px;text-align:left;padding:4px 4px 4px 6px;border-radius:10px}
+  .roster-dot{width:8px;height:8px;border-radius:50%;flex:none;margin-top:5px;background:#cfc6b8}
+  .roster-dot.running{background:var(--accent-coral);box-shadow:0 0 0 3px rgba(240,122,90,.18);animation:blink 1.6s ease-in-out infinite}
+  .roster-dot.recent{background:#3c9d7a;box-shadow:0 0 0 3px rgba(60,157,122,.14)}
+  .roster-dot.connected{background:#9db8ad}
+  .roster-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+  .roster-top{display:flex;align-items:center;gap:6px;min-width:0}
+  .roster-name{font-size:12.5px;font-weight:600;line-height:1.3;color:var(--text-heading);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .roster-acct{flex:none;font-size:11.5px;line-height:1.4;color:var(--text-muted);background:var(--bg-subtle);padding:0 6px;border-radius:var(--radius-pill);white-space:nowrap;max-width:96px;overflow:hidden;text-overflow:ellipsis}
+  .roster-act{font-size:11.5px;line-height:1.35;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .roster-item.running .roster-act{color:var(--accent-coral-text);font-weight:500}
+  .roster-meta{font-family:var(--mono);font-size:11.5px;line-height:1.3;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .roster-rename{width:26px;height:26px;flex:none;border-radius:8px;display:grid;place-items:center;color:var(--text-muted);margin-top:1px;transition:background .16s var(--ease),color .16s var(--ease)}
+  .roster-rename:hover{background:var(--bg-subtle);color:var(--accent-primary)}
+  .roster-rename svg{width:13px;height:13px}
+  .roster-empty{font-size:11.5px;color:var(--text-muted);text-align:left;padding:4px 2px 2px;line-height:1.5}
+  .roster-toggle{align-self:flex-start;font-size:11.5px;font-weight:500;color:var(--accent-primary);padding:3px 10px;border-radius:var(--radius-pill);transition:background .16s var(--ease)}
+  .roster-toggle:hover{background:rgba(31,107,84,.08)}
 
   .handoff-text{
     margin:0 0 10px;
@@ -516,15 +939,17 @@
   .mini-icon-btn:disabled{opacity:.45;cursor:not-allowed}
   .mini-icon-btn svg{width:14px;height:14px}
 
-  /* ---------- Subviews & Blank States ---------- */
+  /* ---------- Subviews & Blank States (Canvas-Native, No Outer Scroll Card) ---------- */
   .subview{
-    flex:1;min-height:0;overflow:auto;
-    background:var(--bg-surface-soft);
-    border:1px solid var(--border-default);
-    border-radius:var(--radius-xl);
-    padding:20px 24px;
-    box-shadow:var(--shadow-hero);
-    display:flex;flex-direction:column;gap:14px;
+    display:flex;flex-direction:column;gap:14px;min-width:0;
+  }
+  .act-sticky-bar{
+    position:sticky;top:58px;z-index:25;
+    display:flex;flex-direction:column;gap:8px;
+    padding:6px 0 8px;margin:-4px 0 -2px;
+    background:rgba(245,241,234,.92);
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
   }
   .state-card{
     flex:1;min-height:220px;
@@ -545,7 +970,7 @@
   .skill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   .skill-item{
     background:var(--bg-surface);border:1px solid var(--border-default);
-    border-radius:18px;padding:16px 18px;
+    border-radius:16px;padding:16px 18px;
     display:flex;flex-direction:column;gap:8px;
     transition:opacity .18s var(--ease),border-color .18s var(--ease);
   }
@@ -597,14 +1022,22 @@
     background:var(--bg-surface);border:1px solid var(--border-default);
     font-size:12px;color:var(--text-secondary);white-space:nowrap;max-width:100%;
   }
+  button.session-pill{
+    cursor:pointer;
+    transition:border-color .16s var(--ease),color .16s var(--ease),background .16s var(--ease),transform .16s var(--ease);
+  }
+  button.session-pill:hover{border-color:rgba(31,107,84,.3);color:var(--text-heading);transform:translateY(-1px)}
+  .session-pill.on{background:var(--status-success-bg);border-color:rgba(40,122,94,.35);color:var(--status-success)}
+  .session-pill.on i{background:#3c9d7a}
   .session-pill i{width:6px;height:6px;border-radius:50%;background:#b4a89a;flex:none}
   .session-pill.active i{background:#3c9d7a;box-shadow:0 0 0 3px rgba(60,157,122,.14)}
   .session-pill .s-err{color:var(--status-error);font-family:var(--mono);font-size:11.5px}
   .session-pill .s-cnt{font-family:var(--mono);font-size:11.5px;color:var(--text-muted)}
   .act-filter-bar{
     display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none;
-    padding:9px 12px;border-radius:14px;
+    padding:8px 12px;border-radius:14px;
     background:var(--bg-surface);border:1px solid var(--border-default);
+    box-shadow:var(--shadow-card);
   }
   .filter-pills{display:inline-flex;align-items:center;gap:4px;flex:none}
   .filter-pill{
@@ -626,6 +1059,15 @@
   }
   .filter-select{max-width:200px;min-width:120px}
   .filter-input{flex:1 1 160px;min-width:130px}
+  .filter-chip{
+    display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;
+    border-radius:var(--radius-pill);flex:none;
+    background:var(--status-success-bg);color:var(--status-success);
+    border:1px solid rgba(40,122,94,.28);font-size:12px;font-weight:500;white-space:nowrap;
+    transition:background .16s var(--ease),border-color .16s var(--ease);
+  }
+  .filter-chip:hover{background:#cce6d8}
+  .filter-chip svg{width:12px;height:12px}
   .filter-select:focus,.filter-input:focus{border-color:var(--accent-primary);box-shadow:0 0 0 3px rgba(31,107,84,.12)}
 
   /* ---------- Archived Task Drawer ---------- */
@@ -784,9 +1226,9 @@
 
   /* ---------- Responsive ---------- */
   @media (max-width:960px){
-    html,body{overflow-x:hidden;overflow-y:auto;width:100%}
-    .app{height:auto;min-height:100vh;width:100%;max-width:100vw;overflow-x:hidden;overflow-y:visible}
-    .topbar{height:auto;width:100%;max-width:100%;flex-wrap:wrap;padding:12px 14px 8px;gap:8px}
+    html,body{overflow-x:clip;overflow-y:auto;width:100%}
+    .app{min-height:100vh;width:100%;max-width:100vw}
+    .topbar{height:auto;width:100%;max-width:100%;flex-wrap:wrap;padding:10px 14px 8px;gap:8px}
     .brand{gap:7px}
     .brand-mark{width:30px;height:30px}
     .brand b{font-size:15.5px}
@@ -797,11 +1239,11 @@
     .tunnel-pill{height:32px;padding:0 10px;font-size:11.5px;gap:5px}
     .top-add{height:32px;padding:0 10px;font-size:12px;gap:4px}
     .icon-circle{width:32px;height:32px}
-    .content{width:100%;max-width:100%;min-width:0;padding:4px 14px 24px;gap:12px}
+    .content{width:100%;max-width:100%;min-width:0;padding:8px 14px 28px;gap:12px}
     .chips{width:100%;max-width:100%;min-width:0}
     .grid{display:flex;flex-direction:column;gap:12px;width:100%;max-width:100%;min-width:0}
-    .maincol,.rail{width:100%;max-width:100%;min-width:0;overflow:visible;padding-right:0}
-    .hero,.card,.orbit-card,.subview,.job-bar,.state-card{width:100%;max-width:100%;min-width:0}
+    .maincol,.rail{width:100%;max-width:100%;min-width:0}
+    .hero,.card,.orbit-card,.subview,.job-bar,.state-card,.act-acct-zone{width:100%;max-width:100%;min-width:0}
     .hero{padding:15px 15px 14px}
     .hero-top{align-items:flex-start;gap:8px;flex-wrap:wrap}
     .hero-top-right{gap:6px}
@@ -816,16 +1258,28 @@
     .job-bar{padding:8px 12px;gap:8px}
     .job-text{font-size:11.5px}
     .card{padding:14px 15px}
-    .act-row{width:100%;max-width:100%;min-width:0;gap:7px;padding:8px 2px}
-    .act-main{font-size:12.5px}
-    .act-detail{margin-left:0}
+    .acct-grid{grid-template-columns:1fr}
+    .acct-head{gap:4px}
+    .acct-card{padding:9px 10px}
+    .acct-zone-bar{padding:9px 12px;gap:6px}
+    .acct-zone-body{padding:8px 10px 10px}
+    .chain-steps,.recent-act-list{margin-left:5px;padding-left:10px}
+    .chain-head{gap:5px;padding:3px 2px 5px}
+    .act-card-head{padding:4px 4px;gap:6px}
+    .act-side{padding-left:4px;gap:4px}
+    .act-detail{margin:3px 2px 8px 10px;padding:9px}
+    .child-bar{padding:1px 6px 2px 14px}
+    .child-list{margin:1px 2px 4px 10px;padding-left:10px}
+    .code-preview,.diff-body,.search-results,.term-panel{max-height:250px}
+    .diff-head{padding:6px 8px}
+    .raw-io-grid{grid-template-columns:1fr}
+    .act-sticky-bar{position:static;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0;margin:0}
     .act-filter-bar{padding:8px 10px;gap:6px}
     .filter-select{flex:1 1 120px;max-width:none;min-width:0}
     .filter-input{flex:1 1 100%;min-width:0}
     .todo{min-width:0;gap:8px}
     .todo-text{font-size:12.5px;overflow-wrap:anywhere}
     .skill-grid{grid-template-columns:1fr}
-    .subview{padding:15px}
     .tunnel-row{flex-direction:column;align-items:flex-start;gap:4px}
     .ov-drawer{width:100vw}
     .ov-modal{padding:20px 18px}
@@ -872,6 +1326,14 @@ const ICONS = {
   history:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
   lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   rotateCcw:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  code:'<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  chevronDown:'<path d="m6 9 6 6 6-6"/>',
+  sparkle:'<path d="m12 3-1.9 5.8L4 10.7l6.1 1.9L12 18.4l1.9-5.8L20 10.7l-6.1-1.9Z"/><path d="M5 3v3"/><path d="M3.5 4.5h3"/>',
+  bookOpen:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  terminalBox:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9.5 3 2.5-3 2.5"/><path d="M12.5 14.5H17"/>',
+  wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>',
   dot:'<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>'
 };
 const icon = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.dot}</svg>`;
@@ -891,11 +1353,24 @@ const state = {
   tab: 'workspace',
   overlay: null,
   editingId: null,
+  editingClientId: null,
+  editingLease: null,
+  editingSessionId: null,
   busy: false,
   showDoneTodos: false,
+  sessionRosterExpanded: false,
   actFilterStatus: 'all',
   actFilterTool: '',
   actFilterQuery: '',
+  actClientFilter: '',
+  actSessionFilter: '',
+  focusCallId: '',
+  liveActivities: new Map(),
+  collapsedChildren: new Set(),
+  collapsedChains: new Set(),
+  collapsedAccounts: new Set(),
+  expandedReadBatches: new Set(),
+  activityLog: { wsId: '', items: [], loaded: false, loading: false, error: '' },
   archivedTasks: [],
   archivedLoading: false,
   archivedError: '',
@@ -909,23 +1384,158 @@ let eventSource = null;
 let reconnectTimer = null;
 let toastTimer = null;
 
+const ACTIVITY_KINDS = ['read', 'edit', 'search', 'shell', 'script', 'handoff', 'generic'];
+const SESSION_STATUSES = ['running', 'recent', 'connected', 'idle'];
+const ACCOUNT_STATUSES = ['running', 'recent', 'connected', 'offline'];
+
+const inferActivityKind = (tool) => {
+  switch (String(tool || '')) {
+    case 'read_file': case 'read_slices': case 'quick_outline': return 'read';
+    case 'edit_file': case 'write_file': case 'apply_edits': return 'edit';
+    case 'batch_search': return 'search';
+    case 'run_command': case 'run_checks': return 'shell';
+    case 'execute': case 'poll_execution': case 'cancel_execution': return 'script';
+    case 'resume_work': case 'update_plan': case 'save_handoff': return 'handoff';
+    default: return 'generic';
+  }
+};
+
+const normalizeMeta = (meta, tool) => {
+  if (meta && typeof meta === 'object' && !Array.isArray(meta) && ACTIVITY_KINDS.includes(meta.kind)) return meta;
+  return { kind: inferActivityKind(tool) };
+};
+
+const normalizeToolInfos = (list) => (Array.isArray(list) ? list : [])
+  .filter(t => t && typeof t === 'object')
+  .map(t => ({ tool: String(t.tool || ''), summary: String(t.summary || ''), startedAt: String(t.startedAt || '') }));
+
+const normalizeActivityItem = (a) => {
+  if (!a || typeof a !== 'object') return null;
+  const tool = String(a.tool || '');
+  const stateVal = a.phase === 'start' ? 'run' : safeState(a.state);
+  const id = String(a.id || (a.callId ? `live:${a.callId}` : ''));
+  if (!id) return null;
+  return {
+    ...a,
+    id,
+    callId: String(a.callId || id),
+    parentCallId: a.parentCallId ? String(a.parentCallId) : '',
+    intent: a.intent ? String(a.intent) : '',
+    time: String(a.time || ''),
+    createdAt: String(a.createdAt || ''),
+    tool,
+    icon: String(a.icon || 'activity'),
+    session: String(a.session || 'stateless'),
+    clientId: a.clientId ? String(a.clientId) : '',
+    clientAlias: a.clientAlias ? String(a.clientAlias) : '',
+    text: String(a.text || tool),
+    state: stateVal,
+    meta: normalizeMeta(a.meta, tool),
+    detail: String(a.detail || ''),
+    argsPreview: typeof a.argsPreview === 'string' ? a.argsPreview : '',
+    outputPreview: typeof a.outputPreview === 'string' ? a.outputPreview : '',
+    durationMs: Math.max(0, Number(a.durationMs) || 0),
+    isError: Boolean(a.isError || stateVal === 'warn'),
+    phase: a.phase === 'start' || a.phase === 'finish' ? a.phase : undefined
+  };
+};
+
+const normalizeSessionSummary = (s) => {
+  if (!s || typeof s !== 'object') return null;
+  const sessionId = String(s.sessionId || '');
+  const status = SESSION_STATUSES.includes(s.status) ? s.status : (s.active ? 'connected' : 'idle');
+  return {
+    ...s,
+    sessionId,
+    clientId: String(s.clientId || ''),
+    clientAlias: String(s.clientAlias || ''),
+    calls: Math.max(0, Number(s.calls) || 0),
+    errors: Math.max(0, Number(s.errors) || 0),
+    lastAt: String(s.lastAt || ''),
+    active: Boolean(s.active),
+    label: String(s.label || '') || `会话 · ${sessionId.slice(0, 4) || '—'}`,
+    labelSource: s.labelSource === 'manual' ? 'manual' : 'auto',
+    status,
+    inFlight: Math.max(0, Number(s.inFlight) || 0),
+    currentTools: normalizeToolInfos(s.currentTools),
+    lastTool: String(s.lastTool || ''),
+    lastText: String(s.lastText || ''),
+    clientName: s.clientName ? String(s.clientName) : '',
+    clientVersion: s.clientVersion ? String(s.clientVersion) : ''
+  };
+};
+
+const normalizeAccountSummary = (a) => {
+  if (!a || typeof a !== 'object') return null;
+  const clientId = String(a.clientId || '');
+  if (!clientId) return null;
+  const status = ACCOUNT_STATUSES.includes(a.status) ? a.status : 'offline';
+  return {
+    ...a,
+    clientId,
+    label: String(a.label || ''),
+    labelSource: a.labelSource === 'manual' ? 'manual' : 'auto',
+    clientName: a.clientName ? String(a.clientName) : '',
+    status,
+    openSessions: Math.max(0, Number(a.openSessions) || 0),
+    activeSessions: Math.max(0, Number(a.activeSessions) || 0),
+    calls: Math.max(0, Number(a.calls) || 0),
+    errors: Math.max(0, Number(a.errors) || 0),
+    lastAt: String(a.lastAt || ''),
+    currentTools: normalizeToolInfos(a.currentTools),
+    lastTool: String(a.lastTool || ''),
+    lastText: String(a.lastText || ''),
+    heldLeases: (Array.isArray(a.heldLeases) ? a.heldLeases : [])
+      .filter(l => l && typeof l === 'object' && (l.scope === 'file' || l.scope === 'workspace'))
+      .map(l => ({ scope: l.scope, ...(l.path ? { path: String(l.path) } : {}), expiresAt: String(l.expiresAt || '') })),
+    sessions: (Array.isArray(a.sessions) ? a.sessions : []).map(normalizeSessionSummary).filter(Boolean)
+  };
+};
+
+const normalizeWriteLease = (l) => {
+  if (!l || typeof l !== 'object' || !l.holderClientId) return null;
+  const scope = l.scope === 'file' ? 'file' : 'workspace';
+  return {
+    holderClientId: String(l.holderClientId),
+    holderAlias: String(l.holderAlias || ''),
+    acquiredAt: String(l.acquiredAt || ''),
+    expiresAt: String(l.expiresAt || ''),
+    scope,
+    ...(scope === 'file' && l.path ? { path: String(l.path) } : {}),
+    inFlight: Boolean(l.inFlight)
+  };
+};
+
 const normalizeWorkspace = (w) => {
   if (!w || typeof w !== 'object') return null;
-  const activities = Array.isArray(w.activities) ? w.activities.slice(0, MAX_ACTIVITIES) : [];
+  const activities = (Array.isArray(w.activities) ? w.activities : [])
+    .map(normalizeActivityItem).filter(Boolean).slice(0, MAX_ACTIVITIES);
   const aliasHosts = Array.isArray(w.aliasHosts)
     ? w.aliasHosts.filter(h => typeof h === 'string' && h.trim()).map(h => h.trim())
     : [];
   const skillPaths = Array.isArray(w.skillPaths)
     ? w.skillPaths.filter(p => typeof p === 'string' && p.trim()).map(p => p.trim())
     : [];
-  const writeLease = (w.writeLease && typeof w.writeLease === 'object' && w.writeLease.holderClientId)
-    ? {
-        holderClientId: String(w.writeLease.holderClientId),
-        holderAlias: String(w.writeLease.holderAlias || ''),
-        acquiredAt: String(w.writeLease.acquiredAt || ''),
-        expiresAt: String(w.writeLease.expiresAt || '')
-      }
-    : null;
+  const rawLease = normalizeWriteLease(w.writeLease);
+  let writeLeases = (Array.isArray(w.writeLeases) ? w.writeLeases : []).map(normalizeWriteLease).filter(Boolean);
+  if (!writeLeases.length && rawLease) writeLeases = [rawLease];
+  const writeLease = rawLease || (writeLeases[0] ? {
+    holderClientId: writeLeases[0].holderClientId,
+    holderAlias: writeLeases[0].holderAlias,
+    acquiredAt: writeLeases[0].acquiredAt,
+    expiresAt: writeLeases[0].expiresAt
+  } : null);
+  const jobs = Array.isArray(w.jobs) ? w.jobs : [];
+  const sessionSummaries = (Array.isArray(w.sessionSummaries) ? w.sessionSummaries : [])
+    .map(normalizeSessionSummary).filter(Boolean);
+  const accountSummaries = (Array.isArray(w.accountSummaries) ? w.accountSummaries : [])
+    .map(normalizeAccountSummary).filter(Boolean);
+  const activeSessions = Number.isFinite(Number(w.activeSessions))
+    ? Math.max(0, Number(w.activeSessions))
+    : (sessionSummaries.filter(s => s.status === 'running' || s.status === 'recent').length || (Number(w.subagents) || 0));
+  const runningJobs = Number.isFinite(Number(w.runningJobs))
+    ? Math.max(0, Number(w.runningJobs))
+    : jobs.filter(j => j && j.running).length;
   return {
     ...w,
     aliasHosts,
@@ -934,15 +1544,22 @@ const normalizeWorkspace = (w) => {
     pathJail: w.pathJail !== false,
     codeMode: Boolean(w.codeMode),
     writeLease,
+    writeLeases,
+    accountSummaries,
     archivedCount: Math.max(0, Number(w.archivedCount) || 0),
-    sessionSummaries: Array.isArray(w.sessionSummaries) ? w.sessionSummaries : [],
+    sessionSummaries,
     status: safeWsStatus(w.status),
     sessions: Number(w.sessions) || 0,
-    subagents: Number(w.subagents) || 0,
+    subagents: activeSessions,
+    activeSessions,
+    runningJobs,
     todos: Array.isArray(w.todos) ? w.todos : [],
-    jobs: Array.isArray(w.jobs) ? w.jobs : [],
+    jobs,
     skills: Array.isArray(w.skills) ? w.skills : [],
-    activities
+    activities,
+    activityTotal: Number.isFinite(Number(w.activityTotal)) && Number(w.activityTotal) >= activities.length
+      ? Number(w.activityTotal)
+      : activities.length
   };
 };
 
@@ -981,12 +1598,25 @@ const upsertWorkspace = (raw) => {
   const idx = state.workspaces.findIndex(w => w.id === ws.id);
   if (idx >= 0) state.workspaces[idx] = ws;
   else state.workspaces.push(ws);
+  const finishedCalls = new Set(ws.activities.map(a => a.callId).filter(Boolean));
+  for (const [key, live] of state.liveActivities.entries()) {
+    if (key.startsWith(ws.id + ':') && live && live.callId && finishedCalls.has(live.callId)) {
+      state.liveActivities.delete(key);
+    }
+  }
   if (!state.activeId) state.activeId = ws.id;
 };
 
 const activeWs = () => state.workspaces.find(w => w.id === state.activeId) || state.workspaces[0] || null;
 const statusInfo = (w) => {
-  if (w.status === 'running') return { label: '运行中', cls: 'running', chip: `运行中 · ${w.sessions}` };
+  if (w.status === 'running') {
+    const parts = [];
+    const act = Number(w.activeSessions) || 0;
+    const jobs = Number(w.runningJobs) || 0;
+    if (act > 0) parts.push(`${act} 会话`);
+    if (jobs > 0) parts.push(`${jobs} 任务`);
+    return { label: '运行中', cls: 'running', chip: `运行中${parts.length ? ' · ' + parts.join(' / ') : ''}` };
+  }
   if (w.status === 'idle') return { label: '待续接', cls: 'idle', chip: '待续接' };
   return { label: '已停止', cls: 'stopped', chip: '已停止' };
 };
@@ -1013,9 +1643,129 @@ const canCopyPrompt = (w) => {
 };
 
 const shortClientId = (id) => {
+  const raw = String(id || '').trim();
+  if (!raw) return '未知账号';
+  let core = raw;
+  for (const prefix of ['gemini-workspace-', 'devspace-', 'gemini-', 'client-']) {
+    if (core.toLowerCase().startsWith(prefix)) { core = core.slice(prefix.length); break; }
+  }
+  core = core.replace(/^[-_:]+/, '') || raw;
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(core)) {
+    return '#' + core.replace(/-/g, '').slice(0, 6).toLowerCase();
+  }
+  if (/^[0-9a-f]{8,}$/i.test(core)) return '#' + core.slice(0, 6).toLowerCase();
+  const compact = core.replace(/[^A-Za-z0-9]/g, '');
+  return '#' + (compact ? compact.slice(0, 6) : (raw.replace(/[^A-Za-z0-9]/g, '').slice(0, 6) || 'client'));
+};
+
+const resolveClientIdOf = (x, ws) => {
+  if (!x || typeof x !== 'object') return '';
+  if (x.clientId && String(x.clientId).trim()) return String(x.clientId).trim();
+  const sid = String(x.sessionId ?? x.session ?? '').trim();
+  if (sid && sid !== 'stateless' && ws && Array.isArray(ws.sessionSummaries)) {
+    const hit = ws.sessionSummaries.find(s => s.sessionId === sid && s.clientId);
+    if (hit && hit.clientId) return String(hit.clientId).trim();
+  }
+  return '';
+};
+const accountKeyOf = (x, ws) => {
+  const cid = resolveClientIdOf(x, ws);
+  return cid ? `c:${cid}` : `s:${(x && (x.sessionId ?? x.session)) || ''}`;
+};
+const accountLabelOf = (x, ws) => {
+  if (!x) return '';
+  const cid = resolveClientIdOf(x, ws);
+  if (cid && ws && Array.isArray(ws.accountSummaries)) {
+    const hit = ws.accountSummaries.find(a => a.clientId === cid);
+    if (hit && hit.label) return hit.label;
+  }
+  if (!('sessionId' in x) && !('tool' in x) && x.label && typeof x.label === 'string') return x.label;
+  if (x.clientAlias && x.clientAlias !== x.clientId) return x.clientAlias;
+  if (cid) return shortClientId(cid);
+  return '未知账号';
+};
+const accountStatusOf = (clientId, ws) => {
+  if (!clientId || !ws || !Array.isArray(ws.accountSummaries)) return 'offline';
+  const hit = ws.accountSummaries.find(a => a.clientId === clientId);
+  return hit ? accountStatusInfo(hit.status).cls : 'offline';
+};
+const ACCOUNT_STATUS_LABELS = { running: '执行中', recent: '刚活跃', connected: '在线待命', offline: '离线' };
+const accountStatusInfo = (status) => {
+  const cls = ACCOUNT_STATUSES.includes(status) ? status : 'offline';
+  return { cls, label: ACCOUNT_STATUS_LABELS[cls] };
+};
+const ACCOUNT_STATUS_RANK = { running: 0, recent: 1, connected: 2, offline: 3 };
+
+const fmtDuration = (ms) => {
+  const n = Math.max(0, Number(ms) || 0);
+  if (n < 1000) return `${Math.round(n)}ms`;
+  if (n < 60_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}s`;
+  const mins = Math.floor(n / 60_000);
+  const secs = Math.round((n % 60_000) / 1000);
+  return `${mins}m${secs ? ` ${secs}s` : ''}`;
+};
+const fmtRemaining = (iso) => {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return '';
+  const left = Math.max(0, t - Date.now());
+  if (left < 1000) return '即将过期';
+  const secs = Math.ceil(left / 1000);
+  if (secs < 60) return `剩余 ${secs} 秒`;
+  return `剩余 ${Math.ceil(secs / 60)} 分钟`;
+};
+const baseNameOf = (p) => {
+  const parts = String(p || '').split(/[\\/]+/).filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : String(p || '');
+};
+const fileDisplayPath = (p, ws) => {
+  const raw = String(p || '').replace(/[\\/]+$/, '');
+  if (!raw) return '未知文件';
+  const root = String((ws && ws.path) || '').replace(/[\\/]+$/, '');
+  if (root && raw.toLowerCase().startsWith(root.toLowerCase())) {
+    const rel = raw.slice(root.length).replace(/^[\\/]+/, '').replaceAll('\\', '/');
+    if (rel) return rel;
+  }
+  return baseNameOf(raw) || raw;
+};
+
+const activityLogReady = (w) => Boolean(w && state.activityLog.wsId === w.id && state.activityLog.loaded);
+const liveActivityList = (wsId) => [...state.liveActivities.values()]
+  .filter(a => a && a._wsId === wsId && a.phase === 'start');
+const mergeDisplayActivities = (ws, baseList) => {
+  const base = Array.isArray(baseList) ? baseList : [];
+  const seen = new Set(base.map(a => String(a.callId || a.id)));
+  const live = liveActivityList(ws.id).filter(a => !seen.has(String(a.callId)));
+  const merged = [...live, ...base];
+  merged.sort((a, b) => {
+    const ta = Date.parse(a.createdAt) || 0;
+    const tb = Date.parse(b.createdAt) || 0;
+    if (tb !== ta) return tb - ta;
+    return String(b.id).localeCompare(String(a.id));
+  });
+  return merged;
+};
+const allDisplayActivities = (ws) => mergeDisplayActivities(ws, ws.activities || []);
+const currentActivityList = (w) => mergeDisplayActivities(w, activityLogReady(w) ? state.activityLog.items : []);
+
+const sessionShortId = (id) => {
   const s = String(id || '').trim();
-  if (!s) return '未知客户端';
-  return s.length > 14 ? `${s.slice(0, 12)}…` : s;
+  return s && s !== 'stateless' ? s.slice(0, 4) : '';
+};
+const sessionLabelOf = (w, sessionId) => {
+  if (!sessionId || sessionId === 'stateless') return '无会话 ID';
+  const hit = ((w && w.sessionSummaries) || []).find(s => s.sessionId === sessionId);
+  if (hit && hit.label) return hit.label;
+  return `会话 · ${sessionShortId(sessionId) || String(sessionId).slice(0, 4)}`;
+};
+const fmtRelativeTime = (iso) => {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return '';
+  const diff = Math.max(0, Date.now() - t);
+  if (diff < 10_000) return '刚刚';
+  if (diff < 60_000) return `${Math.floor(diff / 1000)} 秒前`;
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`;
+  return `${Math.floor(diff / 86_400_000)} 天前`;
 };
 
 const parseCommaList = (raw) =>
@@ -1024,22 +1774,189 @@ const parseCommaList = (raw) =>
     .map(s => s.trim())
     .filter(Boolean);
 
-const filterActivities = (w) => {
-  const all = Array.isArray(w.activities) ? w.activities.slice(0, MAX_ACTIVITIES) : [];
+const buildActivityModel = (list, ws = null) => {
+  const items = (Array.isArray(list) ? list : []).map(a => (a && a.callId ? a : normalizeActivityItem(a))).filter(Boolean);
+  const byCall = new Map();
+  for (const item of items) if (item.callId) byCall.set(item.callId, item);
+  const childrenMap = new Map();
+  const top = [];
+  const chronoAsc = [...items].sort((a, b) => {
+    const ta = Date.parse(a.createdAt) || 0;
+    const tb = Date.parse(b.createdAt) || 0;
+    return ta - tb || String(a.id).localeCompare(String(b.id));
+  });
+  for (const item of chronoAsc) {
+    if (item.parentCallId && byCall.has(item.parentCallId)) {
+      const arr = childrenMap.get(item.parentCallId) || [];
+      arr.push(item);
+      childrenMap.set(item.parentCallId, arr);
+    } else {
+      top.push(item);
+    }
+  }
+  const topDesc = [...top].reverse();
+  const hasFocusIn = (item) => {
+    if (!state.focusCallId) return false;
+    if ((item.callId || item.id) === state.focusCallId) return true;
+    const children = childrenMap.get(item.callId) || [];
+    return children.some(c => (c.callId || c.id) === state.focusCallId);
+  };
+  const acctMap = new Map();
+  for (const item of top) {
+    const cid = resolveClientIdOf(item, ws);
+    const acctKey = cid ? `c:${cid}` : '__unassigned__';
+    const session = item.session || 'stateless';
+    const t = Date.parse(item.createdAt) || 0;
+    let group = acctMap.get(acctKey);
+    if (!group) {
+      group = {
+        key: acctKey,
+        clientId: cid,
+        label: cid ? accountLabelOf(item, ws) : '未归属会话',
+        status: cid ? accountStatusOf(cid, ws) : (isLiveActivity(item) ? 'running' : 'offline'),
+        newestAt: t,
+        hasLive: false,
+        hasFocus: false,
+        topItems: [],
+        sessionsMap: new Map()
+      };
+      acctMap.set(acctKey, group);
+    }
+    group.topItems.push(item);
+    if (t > group.newestAt) group.newestAt = t;
+    if (isLiveActivity(item)) group.hasLive = true;
+    if (hasFocusIn(item)) group.hasFocus = true;
+    let sess = group.sessionsMap.get(session);
+    if (!sess) {
+      sess = {
+        accountKey: acctKey,
+        clientId: cid,
+        session,
+        items: [],
+        newestAt: t,
+        oldestAt: t,
+        hasLive: false,
+        hasFocus: false
+      };
+      group.sessionsMap.set(session, sess);
+    }
+    sess.items.push(item);
+    if (t > sess.newestAt) sess.newestAt = t;
+    if (t < sess.oldestAt) sess.oldestAt = t;
+    if (isLiveActivity(item)) sess.hasLive = true;
+    if (hasFocusIn(item)) sess.hasFocus = true;
+  }
+  const accountGroups = [...acctMap.values()].map(g => {
+    const sessions = [...g.sessionsMap.values()].sort(
+      (a, b) => (b.hasFocus ? 1 : 0) - (a.hasFocus ? 1 : 0)
+        || (b.hasLive ? 1 : 0) - (a.hasLive ? 1 : 0)
+        || b.newestAt - a.newestAt
+    );
+    const topItemsDesc = [...g.topItems].reverse();
+    return {
+      key: g.key,
+      clientId: g.clientId,
+      label: g.label,
+      status: g.hasLive ? 'running' : g.status,
+      newestAt: g.newestAt,
+      hasLive: g.hasLive,
+      hasFocus: g.hasFocus,
+      topItemsDesc,
+      sessions
+    };
+  }).sort(
+    (a, b) => (b.hasFocus ? 1 : 0) - (a.hasFocus ? 1 : 0)
+      || (b.hasLive ? 1 : 0) - (a.hasLive ? 1 : 0)
+      || (a.clientId ? 0 : 1) - (b.clientId ? 0 : 1)
+      || (ACCOUNT_STATUS_RANK[a.status] ?? 3) - (ACCOUNT_STATUS_RANK[b.status] ?? 3)
+      || b.newestAt - a.newestAt
+  );
+  const chains = accountGroups.flatMap(g => g.sessions);
+  return { items, topDesc, childrenMap, accountGroups, chains };
+};
+
+const filterActivities = (list, ws) => {
+  const all = Array.isArray(list) ? list.slice(0, MAX_ACTIVITIES) : [];
   const statusF = state.actFilterStatus;
   const toolF = state.actFilterTool;
+  const clientF = state.actClientFilter;
+  const sessionF = state.actSessionFilter;
   const query = state.actFilterQuery.trim().toLowerCase();
   return all.filter(a => {
     const isErr = Boolean(a.isError || a.state === 'warn');
     if (statusF === 'ok' && isErr) return false;
     if (statusF === 'err' && !isErr) return false;
     if (toolF && a.tool !== toolF) return false;
+    if (clientF && accountKeyOf(a, ws) !== clientF) return false;
+    if (sessionF && String(a.session || '') !== sessionF) return false;
     if (query) {
-      const hay = `${a.tool || ''} ${a.text || ''} ${a.meta || ''} ${a.detail || ''} ${a.session || ''} ${a.clientId || ''}`.toLowerCase();
+      let metaText = '';
+      try { metaText = JSON.stringify(a.meta || {}).slice(0, 4000); } catch {}
+      const resolvedAcct = accountLabelOf(a, ws);
+      const hay = [
+        a.tool, a.text, a.intent, a.detail,
+        a.argsPreview, String(a.outputPreview || '').slice(0, 2000),
+        metaText, a.session, a.clientId, a.clientAlias, resolvedAcct
+      ].join(' ').toLowerCase();
       if (!hay.includes(query)) return false;
     }
     return true;
   });
+};
+
+const aggregateAccountSummaries = (w) => {
+  if (w && Array.isArray(w.accountSummaries) && w.accountSummaries.length) {
+    return w.accountSummaries.map(a => ({
+      ...a,
+      key: accountKeyOf(a),
+      active: a.status !== 'offline'
+    }));
+  }
+  const sessions = Array.isArray(w && w.sessionSummaries) ? w.sessionSummaries : [];
+  const byAccount = new Map();
+  for (const s of sessions) {
+    const key = accountKeyOf(s);
+    const calls = Number(s.calls) || 0;
+    const errors = Number(s.errors) || 0;
+    const lastAt = String(s.lastAt || '');
+    const status = ['running', 'recent', 'connected'].includes(s.status) ? s.status : 'offline';
+    const tools = Array.isArray(s.currentTools) ? s.currentTools : [];
+    const cur = byAccount.get(key);
+    if (cur) {
+      cur.calls += calls;
+      cur.errors += errors;
+      cur.openSessions += (s.status !== 'idle' ? 1 : 0);
+      cur.activeSessions += (s.status === 'running' || s.status === 'recent' ? 1 : 0);
+      cur.currentTools.push(...tools);
+      if (lastAt > cur.lastAt) {
+        cur.lastAt = lastAt;
+        cur.lastTool = s.lastTool || cur.lastTool;
+        cur.lastText = s.lastText || cur.lastText;
+      }
+      if (ACCOUNT_STATUS_RANK[status] < ACCOUNT_STATUS_RANK[cur.status]) cur.status = status;
+    } else {
+      byAccount.set(key, {
+        key,
+        clientId: s.clientId || '',
+        label: accountLabelOf(s, w),
+        labelSource: s.clientAlias && s.clientAlias !== s.clientId ? 'manual' : 'auto',
+        status,
+        openSessions: s.status !== 'idle' ? 1 : 0,
+        activeSessions: s.status === 'running' || s.status === 'recent' ? 1 : 0,
+        calls,
+        errors,
+        lastAt,
+        currentTools: [...tools],
+        lastTool: s.lastTool || '',
+        lastText: s.lastText || '',
+        heldLeases: [],
+        sessions: [s]
+      });
+    }
+  }
+  return [...byAccount.values()]
+    .map(a => ({ ...a, active: a.status !== 'offline' }))
+    .sort((a, b) => ACCOUNT_STATUS_RANK[a.status] - ACCOUNT_STATUS_RANK[b.status] || b.calls - a.calls);
 };
 
 const buildPrompt = (w) => {
@@ -1061,31 +1978,757 @@ const jobBarHtml = (w) =>
     </div>
   `).join('');
 
-const activityRowsHtml = (w, limit, customList) => {
-  const all = Array.isArray(customList) ? customList : (Array.isArray(w.activities) ? w.activities : []);
-  const list = limit ? all.slice(0, limit) : all.slice(0, MAX_ACTIVITIES);
-  if (!list.length) {
-    return `<div class="empty-line">${Array.isArray(customList) && w.activities.length ? '无匹配的活动记录' : '向连接器发出第一个任务后实时出现'}</div>`;
+const ACTIVITY_KIND_ICONS = { read: 'bookOpen', edit: 'filePen', search: 'search', shell: 'terminalBox', script: 'code', handoff: 'wrench', generic: 'wrench' };
+const EDIT_MODE_LABELS = { edit: '编辑', create: '新建', overwrite: '覆盖', append: '追加' };
+const activityKindOf = (item) => {
+  const meta = item && item.meta;
+  return (meta && typeof meta === 'object' && ACTIVITY_KINDS.includes(meta.kind)) ? meta.kind : inferActivityKind(item && item.tool);
+};
+const isLiveActivity = (item) => Boolean(item && (item.phase === 'start' || String(item.id || '').startsWith('live:')));
+const exitCodeOf = (item, meta) => {
+  const m = meta || {};
+  if (meta && meta.exitCode !== undefined && meta.exitCode !== null && Number.isFinite(Number(meta.exitCode))) return Number(meta.exitCode);
+  const out = `${(item && item.outputPreview) || ''}\n${(item && item.detail) || ''}`;
+  const hit = out.match(/Command exited with code\s+(-?\d+)/i) || out.match(/exit(?:ed with)? code\s+(-?\d+)/i);
+  return hit ? Number(hit[1]) : null;
+};
+const highlightQueryText = (raw, queries) => {
+  const text = String(raw || '');
+  const list = Array.isArray(queries) ? queries : [];
+  const terms = [...new Set(list.map(q => String((q && q.pattern) || '').trim()).filter(t => t && t.length <= 80))]
+    .sort((a, b) => b.length - a.length);
+  if (!terms.length) return esc(text);
+  const lower = text.toLowerCase();
+  const ranges = [];
+  for (const term of terms) {
+    const needle = term.toLowerCase();
+    let from = 0;
+    while (ranges.length < 60) {
+      const idx = lower.indexOf(needle, from);
+      if (idx < 0) break;
+      ranges.push([idx, idx + needle.length]);
+      from = idx + Math.max(1, needle.length);
+    }
   }
-  return list.map(a => {
-    const key = `${w.id}:${a.id}`;
-    const open = state.expandedActs.has(key);
-    const aState = safeState(a.state);
+  if (!ranges.length) return esc(text);
+  ranges.sort((a, b) => a[0] - b[0]);
+  let out = '';
+  let pos = 0;
+  for (const [start, end] of ranges) {
+    if (start < pos) continue;
+    out += esc(text.slice(pos, start)) + '<mark>' + esc(text.slice(start, end)) + '</mark>';
+    pos = end;
+  }
+  out += esc(text.slice(pos));
+  return out;
+};
+
+const searchResultsHtml = (item) => {
+  const out = String(item.outputPreview || item.detail || '');
+  const queries = (item.meta && Array.isArray(item.meta.queries)) ? item.meta.queries : [];
+  if (!out.trim()) {
+    return `<pre class="plain-panel">${isLiveActivity(item) ? '搜索执行中，等待结果…' : '无搜索结果输出'}</pre>`;
+  }
+  const groups = [];
+  let cur = null;
+  let section = '';
+  for (const raw of out.split(/\r?\n/)) {
+    const line = raw.replace(/\r$/, '');
+    if (!line.trim()) continue;
+    if (/^## Query\b/.test(line)) { section = line.replace(/^##\s*/, ''); cur = null; continue; }
+    if (/^(\.\.\. \[|\(no matches|\(empty|ERROR:|\(no files matched)/.test(line.trim())) {
+      if (!cur) { cur = { section, file: section || '结果', lines: [], notes: [] }; groups.push(cur); }
+      cur.notes.push(line.trim());
+      continue;
+    }
+    const resultLine = line.match(/^\s+(\d+)([:-])\s?(.*)$/);
+    if (resultLine) {
+      if (!cur) { cur = { section, file: section || '结果', lines: [], notes: [] }; groups.push(cur); }
+      cur.lines.push({ n: resultLine[1], match: resultLine[2] === ':', text: resultLine[3] || '' });
+      continue;
+    }
+    if (/^\s/.test(line)) {
+      if (cur) cur.notes.push(line.trim());
+      continue;
+    }
+    const countLine = line.match(/^(.+?):\s*(\d+)\s+matching/i);
+    if (countLine) {
+      cur = { section, file: countLine[1].trim(), lines: [{ n: '', match: true, text: `${countLine[2]} 处匹配` }], notes: [] };
+      groups.push(cur);
+      continue;
+    }
+    cur = { section, file: line.trim(), lines: [], notes: [] };
+    groups.push(cur);
+  }
+  if (!groups.length) return `<pre class="plain-panel">${esc(out.slice(0, 4000))}</pre>`;
+  return `<div class="search-results">${groups.map(g => `
+    <div class="search-group">
+      <div class="search-file">${esc(g.file)}</div>
+      ${g.lines.map(l => `
+        <div class="search-line ${l.match ? 'match' : 'ctx'}">
+          <span class="ln">${esc(l.n || '')}</span>
+          <span class="sep">${l.match ? ':' : '-'}</span>
+          <span class="txt">${highlightQueryText(l.text, queries)}</span>
+        </div>`).join('')}
+      ${g.notes.map(note => `<div class="diff-more">${esc(note)}</div>`).join('')}
+    </div>`).join('')}</div>`;
+};
+
+const readDetailHtml = (item) => {
+  const out = String(item.outputPreview || item.detail || '');
+  if (!out.trim()) {
+    return `<pre class="plain-panel">${isLiveActivity(item) ? '读取中，等待文件内容…' : '无读取预览'}</pre>`;
+  }
+  const lines = [];
+  const notes = [];
+  for (const raw of out.split(/\r?\n/)) {
+    const m = raw.match(/^(\d+): ?(.*)$/);
+    if (m) lines.push({ n: m[1], text: m[2] });
+    else if (raw.trim()) notes.push(raw.trim());
+  }
+  if (!lines.length) return `<pre class="plain-panel">${esc(out.slice(0, 5000))}</pre>`;
+  const MAX_PREVIEW_LINES = 160;
+  const shown = lines.slice(0, MAX_PREVIEW_LINES);
+  return `
+    ${notes.length ? `<div class="detail-label"><span>${esc(notes[0])}</span>${lines.length > MAX_PREVIEW_LINES ? `<span>仅展示前 ${MAX_PREVIEW_LINES} 行</span>` : ''}</div>` : ''}
+    <div class="code-preview">
+      ${shown.map(l => `<div class="code-line"><span class="ln">${esc(l.n)}</span><span class="lc">${esc(l.text)}</span></div>`).join('')}
+      ${lines.length > MAX_PREVIEW_LINES ? `<div class="diff-more">… 其余 ${lines.length - MAX_PREVIEW_LINES} 行请查看输出原文或重新读取</div>` : ''}
+    </div>`;
+};
+
+const editDetailHtml = (ws, item) => {
+  const files = (item.meta && Array.isArray(item.meta.files)) ? item.meta.files : [];
+  if (!files.length) {
+    return `<pre class="plain-panel">${esc(item.outputPreview || item.detail || '未解析到文件改动')}</pre>`;
+  }
+  return files.map(file => {
+    const lines = Array.isArray(file.diffLines) ? file.diffLines : [];
+    const displayPath = fileDisplayPath(file.path, ws);
     return `
-      <button class="act-row ${open ? 'open' : ''}" data-action="toggle-act" data-key="${esc(key)}" aria-expanded="${open}">
-        <span class="act-ic">${icon(a.icon || 'dot')}</span>
-        <span class="act-main">${esc(a.text || a.tool)}</span>
-        <span class="act-side ${aState}">${esc(a.meta || '')}</span>
-        <span class="act-chev">${icon('chevronRight')}</span>
-      </button>
-      ${open ? `
-        <div class="act-detail">
-          <div class="act-detail-head"><span>${esc(a.tool)} · ${esc(a.session || '')}</span><span>${esc(a.time || '')}</span></div>
-          <pre>${esc(a.detail || '无更多输出')}</pre>
-        </div>` : ''}
-    `;
+      <div class="diff-file">
+        <div class="diff-head">
+          <span class="diff-path" title="${esc(file.path)}">${esc(displayPath)}</span>
+          <span class="diff-mode">${esc(EDIT_MODE_LABELS[file.mode] || file.mode || '编辑')}</span>
+          <span class="diff-stat"><span class="add">+${Number(file.added) || 0}</span><span class="del">-${Number(file.removed) || 0}</span></span>
+        </div>
+        ${lines.length ? `<div class="diff-body">${lines.map(l => {
+          const type = l.type === 'add' || l.type === 'del' ? l.type : 'ctx';
+          const sign = type === 'add' ? '+' : type === 'del' ? '-' : ' ';
+          return `<div class="diff-line ${type}"><span class="sign">${sign}</span><span class="txt">${esc(l.text)}</span></div>`;
+        }).join('')}</div>` : `<div class="diff-more">未产生可预览的行级差异</div>`}
+        ${file.diffTruncated ? `<div class="diff-more">… 改动较多，仅展示前 ${lines.length} 行</div>` : ''}
+      </div>`;
   }).join('');
 };
+
+const shellDetailHtml = (item) => {
+  const meta = item.meta || {};
+  const clean = String(meta.cleanCommand || '');
+  const raw = String(meta.rawCommand || '');
+  const out = String(item.outputPreview || item.detail || '');
+  const exit = exitCodeOf(item, meta);
+  const live = isLiveActivity(item);
+  return `
+    <div class="detail-block">
+      <div class="detail-label">
+        <span>${esc(meta.summary || item.tool || '命令')}</span>
+        <span>${exit !== null ? `exit ${exit}` : live ? '执行中…' : ''}</span>
+      </div>
+      ${clean ? `<div class="cmd-switch"><div class="cmd-line">${icon('terminal')}<span>${esc(clean)}</span></div></div>` : ''}
+      ${raw && raw !== clean ? `<details class="raw-cmd"><summary>查看原始命令行</summary><pre>${esc(raw)}</pre></details>` : ''}
+      <pre class="term-panel">${esc(out || (live ? '命令执行中，等待输出…' : '无输出'))}</pre>
+    </div>`;
+};
+
+const scriptDetailHtml = (item) => {
+  const meta = item.meta || {};
+  const execId = meta.executionId ? String(meta.executionId) : '';
+  let panelText = String(meta.logsPreview || '');
+  let statusLabel = '';
+  let resultText = '';
+  if (!panelText) {
+    const raw = String(item.outputPreview || '');
+    try {
+      const snapshot = JSON.parse(raw);
+      if (snapshot && typeof snapshot === 'object') {
+        statusLabel = String(snapshot.status || '');
+        const logs = Array.isArray(snapshot.logs) ? snapshot.logs.filter(l => typeof l === 'string') : [];
+        if (logs.length) panelText = logs.slice(-20).join('\n');
+        else if (snapshot.error) panelText = String(snapshot.error);
+        else if (snapshot.result !== undefined) panelText = JSON.stringify(snapshot.result, null, 2);
+        else resultText = raw;
+      }
+    } catch {
+      resultText = raw;
+    }
+  }
+  if (!panelText && resultText) panelText = resultText;
+  const stateText = statusLabel || (isLiveActivity(item) ? '运行中…' : '');
+  return `
+    <div class="detail-block">
+      <div class="detail-label">
+        <span>${execId ? `execution ${esc(execId.slice(0, 12))}` : 'Code Mode'}${stateText ? ` · ${esc(stateText)}` : ''}</span>
+        <span>子调用 ${Number(meta.childCount) || 0}</span>
+      </div>
+      <pre class="term-panel">${esc(panelText ? panelText.slice(0, 3200) : (isLiveActivity(item) ? '脚本运行中，等待日志…' : '无脚本日志'))}</pre>
+    </div>`;
+};
+
+const rawIoHtml = (item) => {
+  const args = String(item.argsPreview || '');
+  const out = String(item.outputPreview || '');
+  if (!args && !out) return '';
+  return `
+    <details class="raw-io">
+      <summary>参数 / 输出原文</summary>
+      <div class="raw-io-grid">
+        <div class="raw-io-block"><span>参数 argsPreview</span><pre>${esc(args || '（无）')}</pre></div>
+        <div class="raw-io-block"><span>输出 outputPreview</span><pre>${esc(out || '（无）')}</pre></div>
+      </div>
+    </details>`;
+};
+
+const activityCardDetailHtml = (ws, item, key) => {
+  const kind = activityKindOf(item);
+  const meta = item.meta || {};
+  let body = '';
+  if (kind === 'read') {
+    body = `<div class="detail-block">${readDetailHtml(item)}</div>`;
+  } else if (kind === 'edit') {
+    body = `<div class="detail-block">${editDetailHtml(ws, item)}</div>`;
+  } else if (kind === 'search') {
+    body = `<div class="detail-block">
+      <div class="detail-label"><span>${Array.isArray(meta.queries) ? meta.queries.length : 0} 个查询${meta.matchCount !== undefined ? ` · ${meta.matchCount} 命中` : ''}${meta.fileCount !== undefined ? ` · ${meta.fileCount} 文件` : ''}</span><span>${esc(meta.cwd || '')}</span></div>
+      ${searchResultsHtml(item)}
+    </div>`;
+  } else if (kind === 'shell') {
+    body = shellDetailHtml(item);
+  } else if (kind === 'script') {
+    body = scriptDetailHtml(item);
+  } else if (kind === 'handoff') {
+    const out = String(item.outputPreview || item.detail || item.text || '');
+    body = `<div class="detail-block"><div class="detail-label"><span>${esc(item.tool || '交接')}</span><span>${esc(item.time || '')}</span></div><pre class="plain-panel">${esc(out.slice(0, 3000))}</pre></div>`;
+  } else {
+    const out = String(item.outputPreview || item.detail || '');
+    body = `<div class="detail-block"><div class="detail-label"><span>${esc(item.tool || '调用')}</span><span>${esc(item.time || '')}</span></div><pre class="plain-panel">${esc(out ? out.slice(0, 3000) : (isLiveActivity(item) ? '执行中…' : '无更多输出'))}</pre></div>`;
+  }
+  return `<div class="act-detail" data-detail-key="${esc(key)}">${body}${rawIoHtml(item)}</div>`;
+};
+
+const activityTitleParts = (ws, item) => {
+  const kind = activityKindOf(item);
+  const meta = item.meta || {};
+  const live = isLiveActivity(item);
+  let verb = '';
+  let titleHtml = '';
+  let inlineHintHtml = '';
+  let sideHtml = '';
+  if (kind === 'read') {
+    verb = live ? '正在读取' : '已读取';
+    const paths = Array.isArray(meta.paths) ? meta.paths : (meta.path ? [meta.path] : []);
+    const primary = paths[0] || '';
+    const display = primary ? fileDisplayPath(primary, ws) : (item.text || '文件');
+    const more = paths.length > 1 ? `<span class="act-range">等 ${paths.length} 个文件</span>` : '';
+    const hasRange = Number.isFinite(Number(meta.startLine)) || Number.isFinite(Number(meta.endLine));
+    const start = Number(meta.startLine) || 1;
+    const end = Number(meta.endLine) || Number(meta.totalLines) || start;
+    const rangeTxt = hasRange ? `<span class="act-range">#L${start}-${end}</span>` : '';
+    titleHtml = `<span class="act-file-link" title="${esc(primary || display)}">${esc(display)}</span>${more}${rangeTxt}`;
+  } else if (kind === 'edit') {
+    verb = meta.dryRun ? (live ? '正在校验' : '已校验') : (live ? '正在编辑' : '已编辑');
+    const files = Array.isArray(meta.files) ? meta.files : [];
+    const primary = files[0] || null;
+    const display = primary && primary.path ? fileDisplayPath(primary.path, ws) : (item.text || '文件');
+    const more = files.length > 1 ? `<span class="act-range">等 ${files.length} 个</span>` : '';
+    const added = files.reduce((sum, f) => sum + (Number(f.added) || 0), 0);
+    const removed = files.reduce((sum, f) => sum + (Number(f.removed) || 0), 0);
+    const statInline = files.length ? `<span class="diff-stat"><span class="add">+${added}</span><span class="del">-${removed}</span></span>` : '';
+    titleHtml = `<span class="act-file-link" title="${esc((primary && primary.path) || display)}">${esc(display)}</span>${more}${meta.dryRun ? '<span class="act-range">dryRun</span>' : ''}${statInline}`;
+  } else if (kind === 'search') {
+    verb = live ? '正在搜索' : '已搜索';
+    const queries = Array.isArray(meta.queries) ? meta.queries : [];
+    const patternStr = queries.map(q => q.pattern).filter(Boolean).slice(0, 3).join(' · ');
+    const display = patternStr || item.text || '工作区';
+    const hitBits = [];
+    if (Number.isFinite(Number(meta.matchCount))) hitBits.push(`${Number(meta.matchCount)} 命中`);
+    if (Number.isFinite(Number(meta.fileCount))) hitBits.push(`${Number(meta.fileCount)} 文件`);
+    titleHtml = `<span class="act-cmd-text" title="${esc(display)}">${esc(display)}</span>${hitBits.length ? `<span class="act-range">${esc(hitBits.join(' · '))}</span>` : ''}`;
+  } else if (kind === 'shell') {
+    const summary = String(meta.summary || '').trim();
+    const clean = String(meta.cleanCommand || '').trim();
+    const raw = String(meta.rawCommand || '');
+    const exit = exitCodeOf(item, meta);
+    const failed = !live && (Boolean(item.isError) || (exit !== null && exit !== 0));
+    const cmdDisplay = clean || summary || item.text || '命令';
+    if (failed) {
+      verb = '命令执行失败';
+      titleHtml = `<span class="act-cmd-text" title="${esc(raw || cmdDisplay)}">（${esc(cmdDisplay)}）</span>`;
+    } else {
+      verb = live ? '正在运行' : '已运行';
+      titleHtml = `<span class="act-cmd-text" title="${esc(raw || cmdDisplay)}">${esc(cmdDisplay)}</span>`;
+    }
+  } else if (kind === 'script') {
+    verb = item.tool === 'poll_execution' ? '已轮询脚本' : item.tool === 'cancel_execution' ? '已取消脚本' : (live ? '正在运行脚本' : '已运行脚本');
+    const execId = meta.executionId ? String(meta.executionId) : '';
+    const mainText = item.intent || (execId ? `Code Mode · ${execId.slice(0, 8)}` : 'Code Mode 批量脚本');
+    const childCnt = Number(meta.childCount) || 0;
+    titleHtml = `<span class="act-target-text" title="${esc(mainText)}">${esc(mainText)}</span>${childCnt ? `<span class="act-range">${childCnt} 步</span>` : ''}`;
+  } else if (kind === 'handoff') {
+    verb = item.tool === 'save_handoff' ? '已保存交接' : item.tool === 'update_plan' ? '已更新计划' : '已读取交接上下文';
+    let handoffTitle = String(meta.title || '').trim();
+    if (!handoffTitle && item.tool !== 'resume_work' && item.text && item.text !== item.tool) {
+      handoffTitle = String(item.text);
+    }
+    const todo = Number.isFinite(Number(meta.todosCount)) ? `<span class="act-range">${Number(meta.doneCount) || 0}/${Number(meta.todosCount)}</span>` : '';
+    titleHtml = `${handoffTitle ? `<span class="act-target-text">${esc(handoffTitle)}</span>` : ''}${todo}`;
+  } else {
+    verb = live ? '正在调用' : '已调用';
+    titleHtml = `<span class="act-target-text">${esc(item.text || item.tool || '工具')}</span>`;
+  }
+  return { kind, verb, titleHtml, inlineHintHtml, sideHtml };
+};
+
+const activityKeyOf = (ws, item) => `${ws.id}:${item.callId || item.id}`;
+
+function activityCardHtml(ws, item, ctx = {}) {
+  const kind = activityKindOf(item);
+  const live = isLiveActivity(item);
+  const exit = kind === 'shell' ? exitCodeOf(item, item.meta || {}) : null;
+  const failed = !live && (Boolean(item.isError) || safeState(item.state) === 'warn' || (exit !== null && exit !== 0));
+  const key = activityKeyOf(ws, item);
+  const open = state.expandedActs.has(key);
+  const focus = Boolean(ctx.focus || (state.focusCallId && (item.callId || item.id) === state.focusCallId));
+  const children = (ctx.childrenMap && item.callId) ? (ctx.childrenMap.get(item.callId) || []) : [];
+  const collapsed = children.length > 0 && state.collapsedChildren.has(key);
+  const title = activityTitleParts(ws, item);
+  const acctName = accountLabelOf(item, ws);
+  const durText = live ? '执行中…' : fmtDuration(item.durationMs);
+  const showIntent = Boolean(item.intent && kind !== 'script');
+  const intentHtml = showIntent ? `<span class="act-intent" title="${esc(item.intent)}">— ${esc(item.intent)}</span>` : '';
+  const headHtml = `
+    <div class="act-row-wrap">
+      <button class="act-card-head" data-action="toggle-act" data-key="${esc(key)}" data-ws="${esc(ws.id)}" data-act-id="${esc(item.id)}" aria-expanded="${open}" title="${esc(`${item.time || ''} · ${acctName} · 点击展开详情`)}">
+        <span class="act-ic kind-${kind}">${icon(ACTIVITY_KIND_ICONS[kind] || 'wrench')}</span>
+        <span class="act-verb">${esc(title.verb)}</span>
+        <span class="act-main">
+          <span class="act-title-line">${title.titleHtml}</span>
+          ${intentHtml}
+        </span>
+        <span class="act-side">
+          <span class="act-sub">${esc(durText)}</span>
+        </span>
+        <span class="act-chev">${icon('chevronRight')}</span>
+      </button>
+      ${ctx.compact ? `<button type="button" class="act-jump" data-action="locate-activity" data-call="${esc(item.callId || item.id)}" title="在活动页定位该链路" aria-label="在活动页定位链路">${icon('arrowRight')}</button>` : ''}
+    </div>`;
+  const detailHtml = open ? activityCardDetailHtml(ws, item, key) : '';
+  const childHtml = children.length ? `
+    <div class="child-bar">
+      <button class="child-toggle" data-action="toggle-children" data-key="${esc(key)}" aria-expanded="${!collapsed}">
+        ${icon('chevronDown')}${collapsed ? '展开' : '收起'} ${children.length} 步子调用
+      </button>
+    </div>
+    ${collapsed ? '' : `<div class="child-list">${children.map(child => activityCardHtml(ws, child, { childrenMap: ctx.childrenMap, depth: (ctx.depth || 0) + 1 })).join('')}</div>`}` : '';
+  const cls = [
+    'act-card',
+    `kind-${kind}`,
+    live ? 'live' : '',
+    failed ? 'warn' : '',
+    open ? 'open' : '',
+    focus ? 'focus' : ''
+  ].filter(Boolean).join(' ');
+  return `
+    <article class="${cls}" data-call-id="${esc(item.callId || item.id)}" data-kind="${kind}">
+      ${headHtml}
+      ${detailHtml}
+      ${childHtml}
+    </article>`;
+}
+
+const collectChainStats = (items, childrenMap) => {
+  const files = new Set();
+  const counts = { read: 0, edit: 0, shell: 0, search: 0, script: 0, handoff: 0, generic: 0 };
+  let childCount = 0;
+  let errors = 0;
+  let live = false;
+  let totalMs = 0;
+  const visit = (item, isTop) => {
+    if (!item) return;
+    if (isTop) totalMs += Number(item.durationMs) || 0;
+    if (isLiveActivity(item)) live = true;
+    if (item.isError || item.state === 'warn') errors += 1;
+    const k = activityKindOf(item);
+    if (k in counts) counts[k] += 1;
+    if (k === 'edit' && item.meta && Array.isArray(item.meta.files)) {
+      for (const f of item.meta.files) if (f && f.path) files.add(f.path);
+    }
+    const children = (childrenMap && item.callId) ? (childrenMap.get(item.callId) || []) : [];
+    childCount += children.length;
+    for (const child of children) visit(child, false);
+  };
+  for (const item of items) visit(item, true);
+  return { files, counts, childCount, errors, live, totalMs };
+};
+
+const formatNaturalSummary = (stats, fallbackCount) => {
+  const parts = [];
+  if (stats.counts.handoff) parts.push(`已同步 ${stats.counts.handoff} 次交接`);
+  if (stats.counts.read) parts.push(`已读取 ${stats.counts.read} 个文件`);
+  if (stats.counts.search) parts.push(`已搜索 ${stats.counts.search} 次`);
+  if (stats.counts.edit) parts.push(`已编辑 ${stats.counts.edit} 个文件`);
+  if (stats.counts.shell) parts.push(`已运行 ${stats.counts.shell} 条命令`);
+  if (stats.counts.script) parts.push(`已执行 ${stats.counts.script} 个脚本`);
+  if (stats.counts.generic) parts.push(`已调用 ${stats.counts.generic} 个工具`);
+  return parts.length ? parts.join('，') : `已执行 ${fallbackCount} 步操作`;
+};
+
+const isFoldableReadStep = (item, childrenMap) => {
+  if (!item || isLiveActivity(item) || item.isError || item.state === 'warn') return false;
+  if (activityKindOf(item) !== 'read') return false;
+  const children = (childrenMap && item.callId) ? (childrenMap.get(item.callId) || []) : [];
+  return children.length === 0;
+};
+
+const readStepShortName = (ws, item) => {
+  const meta = item && item.meta || {};
+  const paths = Array.isArray(meta.paths) ? meta.paths : (meta.path ? [meta.path] : []);
+  if (paths[0]) return fileDisplayPath(paths[0], ws);
+  return item.text || '文件';
+};
+
+const renderChainStepsHtml = (ws, items, childrenMap, chainKey) => {
+  const out = [];
+  let i = 0;
+  while (i < items.length) {
+    if (isFoldableReadStep(items[i], childrenMap)) {
+      let j = i;
+      while (j < items.length && isFoldableReadStep(items[j], childrenMap)) j += 1;
+      const run = items.slice(i, j);
+      if (run.length >= 6) {
+        const batchKey = `${chainKey}:rb:${run[0].callId || run[0].id}`;
+        const hasFocusOrOpen = run.some(it => {
+          const cid = it.callId || it.id;
+          return (state.focusCallId && cid === state.focusCallId) || state.expandedActs.has(activityKeyOf(ws, it));
+        });
+        const expanded = hasFocusOrOpen || state.expandedReadBatches.has(batchKey);
+        const batchMs = run.reduce((s, it) => s + (Number(it.durationMs) || 0), 0);
+        const previewNames = [...new Set(run.map(it => readStepShortName(ws, it)))];
+        const previewTxt = previewNames.slice(0, 3).join('、') + (previewNames.length > 3 ? ` 等 ${previewNames.length} 个` : '');
+        const innerHtml = expanded
+          ? `<div class="read-batch-body">${run.map(item => `<div class="chain-step ok">${activityCardHtml(ws, item, { childrenMap, depth: 0, focus: state.focusCallId === (item.callId || item.id) })}</div>`).join('')}</div>`
+          : '';
+        out.push(`
+          <div class="read-batch-wrap">
+            <button type="button" class="read-batch-btn" data-action="toggle-read-batch" data-key="${esc(batchKey)}" aria-expanded="${expanded}">
+              <span class="act-ic kind-read">${icon('bookOpen')}</span>
+              <span class="act-verb">已读取 ${run.length} 个文件</span>
+              <span class="read-batch-files" title="${esc(previewNames.join(', '))}">${esc(previewTxt)}</span>
+              <span class="act-side"><span class="act-sub">${esc(fmtDuration(batchMs))}</span></span>
+              <span class="act-chev" style="opacity:.7;${expanded ? 'transform:rotate(90deg)' : ''}">${icon('chevronRight')}</span>
+            </button>
+            ${innerHtml}
+          </div>`);
+        i = j;
+        continue;
+      }
+    }
+    const item = items[i];
+    const stepCls = safeState(isLiveActivity(item) ? 'run' : item.state);
+    out.push(`<div class="chain-step ${stepCls}">${activityCardHtml(ws, item, { childrenMap, depth: 0, focus: state.focusCallId === (item.callId || item.id) })}</div>`);
+    i += 1;
+  }
+  return out.join('');
+};
+
+const chainHtml = (ws, chain, childrenMap, idx) => {
+  const first = chain.items[0];
+  const last = chain.items[chain.items.length - 1];
+  const stats = collectChainStats(chain.items, childrenMap);
+  const focus = Boolean(chain.hasFocus);
+  const chainKey = `${ws.id}:${chain.accountKey || 'u'}:${chain.session || idx}`;
+  const collapsed = !focus && !stats.live && state.collapsedChains.has(chainKey);
+  const summarySentence = formatNaturalSummary(stats, chain.items.length);
+  const sessionTitle = sessionLabelOf(ws, chain.session);
+  const timeRange = first && last && first.time && last.time && first.time !== last.time
+    ? `${first.time} – ${last.time}`
+    : ((last && last.time) || (first && first.time) || '');
+  const steps = collapsed ? '' : renderChainStepsHtml(ws, chain.items, childrenMap, chainKey);
+  return `
+    <section class="act-chain${focus ? ' focus' : ''}${collapsed ? ' collapsed' : ''}" data-session="${esc(chain.session)}" data-chain-key="${esc(chainKey)}">
+      <div class="chain-meta-line">
+        <span class="chain-session-title">${esc(sessionTitle)}</span>
+        <span>用时 ${esc(fmtDuration(stats.totalMs))}</span>
+        ${stats.files.size ? `<span>改动 ${stats.files.size} 文件</span>` : ''}
+        ${stats.errors > 0 ? `<span class="chain-stat err">${stats.errors} 项失败</span>` : ''}
+        ${timeRange ? `<span class="chain-stat">${esc(timeRange)}</span>` : ''}
+        ${stats.live ? '<span class="chain-live"><i></i>实时</span>' : ''}
+      </div>
+      <button type="button" class="chain-head" data-action="toggle-chain" data-key="${esc(chainKey)}" aria-expanded="${!collapsed}">
+        <span class="chain-head-ic">${icon('wrench')}</span>
+        <span class="chain-summary-sentence">${esc(summarySentence)}</span>
+        <span class="chain-chev">${icon('chevronDown')}</span>
+      </button>
+      ${collapsed ? '' : `<div class="chain-steps">${steps}</div>`}
+    </section>`;
+};
+
+const renderActivityChains = (ws, list, opts = {}) => {
+  const items = Array.isArray(list) ? list.slice(0, MAX_ACTIVITIES) : [];
+  if (!items.length) {
+    return `<div class="card"><div class="empty-line">${opts.filtered ? '无匹配的活动记录' : '向连接器发出第一个任务后实时出现'}</div></div>`;
+  }
+  const model = buildActivityModel(items, ws);
+  return `<div class="act-acct-zones">${model.accountGroups.map(g => {
+    const zoneKey = `${ws.id}:${g.key}`;
+    const allTop = g.sessions.flatMap(s => s.items);
+    const stats = collectChainStats(allTop, model.childrenMap);
+    const collapsed = !g.hasFocus && !stats.live && state.collapsedAccounts.has(zoneKey);
+    const sInfo = accountStatusInfo(g.status);
+    return `
+      <section class="act-acct-zone status-${sInfo.cls}${g.hasFocus ? ' focus' : ''}${collapsed ? ' collapsed' : ''}" data-account-zone="${esc(g.key)}">
+        <div class="acct-zone-bar">
+          <button type="button" class="acct-zone-toggle" data-action="toggle-acct-zone" data-key="${esc(zoneKey)}" aria-expanded="${!collapsed}">
+            <span class="acct-zone-chev">${icon('chevronDown')}</span>
+            <i class="chain-account-dot ${sInfo.cls}"></i>
+            <span class="acct-zone-name">${esc(g.label)}</span>
+            <span class="acct-badge ${sInfo.cls}">${esc(sInfo.label)}</span>
+            <span class="acct-zone-stats">
+              <span>${g.sessions.length} 会话</span>
+              <span>·</span>
+              <span>${allTop.length} 步</span>
+              ${stats.errors > 0 ? `<span>·</span><span style="color:var(--status-error)">${stats.errors} 错</span>` : ''}
+            </span>
+            ${stats.live ? '<span class="chain-live"><i></i>实时</span>' : ''}
+          </button>
+        </div>
+        ${collapsed ? '' : `<div class="acct-zone-body"><div class="act-chains">${g.sessions.map((chain, idx) => chainHtml(ws, chain, model.childrenMap, idx)).join('')}</div></div>`}
+      </section>`;
+  }).join('')}</div>`;
+};
+
+const recentActivitiesHtml = (ws) => {
+  const model = buildActivityModel(allDisplayActivities(ws), ws);
+  if (!model.accountGroups.length) return '<div class="empty-line">向连接器发出第一个任务后实时出现</div>';
+  const PER_ACCOUNT_LIMIT = 5;
+  return `<div class="act-acct-zones">${model.accountGroups.map(g => {
+    const sInfo = accountStatusInfo(g.status);
+    const shown = g.topItemsDesc.slice(0, PER_ACCOUNT_LIMIT);
+    const acctSummary = (ws.accountSummaries || []).find(a => a.clientId && a.clientId === g.clientId);
+    const totalCalls = acctSummary ? acctSummary.calls : g.topItemsDesc.length;
+    const totalErrors = acctSummary ? acctSummary.errors : g.topItemsDesc.filter(i => i.isError || i.state === 'warn').length;
+    return `
+      <section class="act-acct-zone status-${sInfo.cls}" data-recent-account="${esc(g.key)}">
+        <div class="acct-zone-bar">
+          <div class="acct-zone-toggle" style="cursor:default">
+            <i class="chain-account-dot ${sInfo.cls}"></i>
+            <span class="acct-zone-name">${esc(g.label)}</span>
+            <span class="acct-badge ${sInfo.cls}">${esc(sInfo.label)}</span>
+            <span class="acct-zone-stats">
+              <span>${totalCalls} 次调用${totalErrors > 0 ? ` · ${totalErrors} 错` : ''}</span>
+            </span>
+            ${g.hasLive ? '<span class="chain-live"><i></i>实时</span>' : ''}
+          </div>
+          ${g.clientId ? `<div class="acct-zone-actions"><button type="button" class="text-link" data-action="select-account" data-client="${esc(g.key)}">查看全部 ${icon('arrowRight')}</button></div>` : ''}
+        </div>
+        <div class="acct-zone-body">
+          <div class="recent-act-list">${shown.map(item => activityCardHtml(ws, item, { childrenMap: model.childrenMap, compact: true, showAccount: false })).join('')}</div>
+        </div>
+      </section>`;
+  }).join('')}</div>`;
+};
+
+const activityRowsHtml = (ws, list, opts = {}) => {
+  if (opts && opts.recent) return recentActivitiesHtml(ws);
+  return renderActivityChains(ws, list, opts);
+};
+
+const compactActionText = (text, ws) => {
+  const raw = String(text || '').trim();
+  if (!raw) return '';
+  if (/^(?:[A-Za-z]:[\\/]|\\\\|\/)/.test(raw)) return fileDisplayPath(raw, ws);
+  return raw;
+};
+
+function accountActionLine(a, ws) {
+  const shortAction = (text) => compactActionText(text, ws);
+  if (a.status === 'running') {
+    const tools = Array.isArray(a.currentTools) ? a.currentTools : [];
+    if (tools.length) {
+      const cur = tools[0];
+      const more = tools.length > 1 ? ` 等 ${tools.length} 个` : '';
+      return `正在执行 ${cur.tool}${cur.summary ? ` · ${shortAction(cur.summary)}` : ''}${more}`;
+    }
+    if (a.lastTool) return `正在执行 ${a.lastTool}${a.lastText ? ` · ${shortAction(a.lastText)}` : ''}`;
+    return '正在执行工具…';
+  }
+  if (a.lastTool) return `${a.lastTool}${a.lastText ? ` · ${shortAction(a.lastText)}` : ''}`;
+  if (a.status === 'connected') return '已连接，等待工具调用';
+  if (a.status === 'recent') return '刚刚活跃，等待下一步';
+  return a.calls > 0 ? '当前离线，保留历史记录' : '尚未发起工具调用';
+}
+
+function accountCardHtml(ws, a) {
+  const info = accountStatusInfo(a.status);
+  const key = accountKeyOf(a);
+  const label = a.label || accountLabelOf(a, ws);
+  const shortId = a.clientId ? shortClientId(a.clientId) : '';
+  const manual = a.labelSource === 'manual';
+  const actionLine = accountActionLine(a, ws);
+  const metaBits = [];
+  if (manual || (shortId && shortId !== label)) metaBits.push(`<span class="acct-id">${esc(shortId)}</span>`);
+  if (a.clientName) metaBits.push(`<span class="acct-id"><span class="acct-extra">${esc(a.clientName)}</span></span>`);
+  if (a.openSessions > 0) metaBits.push(`<span>${a.openSessions} 会话</span>`);
+  if (a.calls > 0) metaBits.push(`<span>${a.calls} 次调用${a.errors ? ` · ${a.errors} 错` : ''}</span>`);
+  const when = (a.calls > 0 || a.status !== 'offline') && a.lastAt ? fmtRelativeTime(a.lastAt) : '';
+  const leases = (a.heldLeases || []).map(l => {
+    const isFile = l.scope === 'file' && Boolean(l.path);
+    const path = isFile ? String(l.path) : '';
+    const short = isFile ? fileDisplayPath(path, ws) : '工作区级写入锁';
+    const tip = isFile
+      ? `写入路径：${path}\n${fmtRemaining(l.expiresAt)} · 点击确认释放`
+      : `工作区级写入锁\n${fmtRemaining(l.expiresAt)} · 点击确认释放`;
+    return `<button type="button" class="acct-lease" data-action="open-release-path-lease" data-client="${esc(a.clientId)}" data-scope="${esc(l.scope)}" ${path ? `data-path="${esc(path)}"` : ''} data-alias="${esc(label)}" title="${esc(tip)}">${icon('lock')}<span>${esc(short)}</span></button>`;
+  }).join('');
+  return `
+    <article class="acct-card status-${info.cls}">
+      <div class="acct-top">
+        <button type="button" class="acct-main" data-action="select-account" data-client="${esc(key)}" title="${esc(`点击查看「${label}」的活动记录`)}">
+          <span class="acct-dot ${info.cls}"></span>
+          <span class="acct-body">
+            <span class="acct-name-row"><b class="acct-name" title="${esc(label)}">${esc(label)}</b><span class="acct-badge ${info.cls}">${esc(info.label)}</span></span>
+            <span class="acct-act" title="${esc(actionLine)}">${esc(actionLine)}</span>
+            <span class="acct-meta">${when ? `<span>${esc(when)}</span>` : ''}${metaBits.join('')}</span>
+          </span>
+        </button>
+        <button type="button" class="acct-rename" data-action="open-account-alias" data-client="${esc(a.clientId)}" title="${esc(`编辑「${label}」的名称`)}" aria-label="${esc(`编辑 ${label} 的名称`)}">${icon('pencil')}</button>
+      </div>
+      ${leases ? `<div class="acct-leases">${leases}</div>` : ''}
+    </article>`;
+}
+
+function accountBoardHtml(ws) {
+  const accounts = aggregateAccountSummaries(ws);
+  const total = accounts.length;
+  const online = accounts.filter(a => a.status !== 'offline').length;
+  const running = accounts.filter(a => a.status === 'running').length;
+  return `
+    <section class="card acct-board">
+      <div class="card-head acct-head">
+        <div class="acct-head-main">
+          <h2>在线账户</h2>
+          <span class="acct-summary">在线 <b>${online}</b> / 共 ${total} 个账号 · <b>${running}</b> 个执行中</span>
+        </div>
+      </div>
+      ${accounts.length
+        ? `<div class="acct-grid">${accounts.map(a => accountCardHtml(ws, a)).join('')}</div>`
+        : '<div class="acct-empty">暂无账号记录。完成 OAuth 授权或发起第一次工具调用后会出现在这里。</div>'}
+    </section>`;
+}
+
+function sessionRosterItemHtml(s, ws) {
+  const status = ['running', 'recent', 'connected', 'idle'].includes(s.status) ? s.status : 'idle';
+  const acct = accountLabelOf(s, ws);
+  const tools = Array.isArray(s.currentTools) ? s.currentTools : [];
+  let actLine = '';
+  const metaParts = [];
+  if (status === 'running') {
+    const cur = tools[0];
+    const more = tools.length > 1 ? ` 等 ${tools.length} 个` : '';
+    actLine = cur
+      ? `正在执行 ${cur.tool}${cur.summary ? ` · ${compactActionText(cur.summary, ws)}` : ''}${more}`
+      : `正在执行（${s.inFlight || tools.length || 1}）`;
+    metaParts.push('进行中');
+  } else if (s.lastTool) {
+    actLine = `${s.lastTool}${s.lastText ? ` · ${compactActionText(s.lastText, ws)}` : ''}`;
+  } else {
+    actLine = '尚无工具调用';
+  }
+  if (status === 'recent') metaParts.push('刚活跃');
+  if (status === 'connected') metaParts.push('已连接·空闲');
+  if (status === 'idle') metaParts.push('历史会话');
+  if (s.calls) metaParts.push(`${s.calls} 次${s.errors ? ` · ${s.errors} 错` : ''}`);
+  if (status !== 'running' && s.lastAt) metaParts.push(fmtRelativeTime(s.lastAt));
+  if (s.labelSource === 'manual') metaParts.push('自定义名');
+  const clientHint = s.clientName ? ` · ${s.clientName}${s.clientVersion ? ' ' + s.clientVersion : ''}` : '';
+  const title = `${acct} · ${s.sessionId || 'stateless'}${clientHint} · 点击查看该会话的活动`;
+  return `
+    <div class="roster-item ${status}">
+      <button class="roster-main" data-action="select-session" data-session="${esc(s.sessionId)}" title="${esc(title)}">
+        <span class="roster-dot ${status}"></span>
+        <span class="roster-body">
+          <span class="roster-top"><b class="roster-name">${esc(s.label || `会话 · ${sessionShortId(s.sessionId) || '—'}`)}</b></span>
+          <span class="roster-act">${esc(actLine)}</span>
+          <span class="roster-meta">${esc(metaParts.join(' · '))}</span>
+        </span>
+      </button>
+      ${s.sessionId && s.sessionId !== 'stateless' ? `<button class="roster-rename" data-action="open-session-alias" data-session="${esc(s.sessionId)}" title="重命名会话" aria-label="重命名会话 ${esc(s.label || '')}">${icon('pencil')}</button>` : ''}
+    </div>`;
+}
+
+function sessionRosterHtml(ws) {
+  const roster = Array.isArray(ws.sessionSummaries) ? ws.sessionSummaries : [];
+  const active = roster.filter(s => s.status === 'running' || s.status === 'recent');
+  const DEFAULT_ROSTER_VISIBLE = 4;
+  const collapsedCount = Math.min(roster.length, Math.max(active.length, DEFAULT_ROSTER_VISIBLE));
+  const expanded = state.sessionRosterExpanded;
+  const shown = expanded ? roster : roster.slice(0, collapsedCount);
+  const hiddenCount = roster.length - collapsedCount;
+  const canToggle = hiddenCount > 0;
+
+  const groupsMap = new Map();
+  const statusRank = { running: 0, recent: 1, connected: 2, offline: 3 };
+  for (const s of shown) {
+    const cid = resolveClientIdOf(s, ws);
+    const groupKey = cid ? `c:${cid}` : '__unassigned__';
+    let group = groupsMap.get(groupKey);
+    if (!group) {
+      const acctStatus = cid
+        ? accountStatusOf(cid, ws)
+        : (s.status === 'running' || s.status === 'recent' || s.status === 'connected' ? s.status : 'offline');
+      group = {
+        key: groupKey,
+        clientId: cid,
+        label: cid ? accountLabelOf(s, ws) : '未归属会话',
+        status: acctStatus,
+        sessions: []
+      };
+      groupsMap.set(groupKey, group);
+    }
+    group.sessions.push(s);
+  }
+  const groups = [...groupsMap.values()].sort(
+    (a, b) => (a.clientId ? 0 : 1) - (b.clientId ? 0 : 1)
+      || (statusRank[a.status] ?? 3) - (statusRank[b.status] ?? 3)
+      || a.label.localeCompare(b.label)
+  );
+  const groupsHtml = groups.map(g => `
+    <div class="roster-group status-${g.status}" data-account-group="${esc(g.clientId || 'unassigned')}">
+      ${g.clientId
+        ? `<button type="button" class="roster-group-head" data-action="select-account" data-client="${esc(g.key)}" title="${esc(`点击筛选「${g.label}」的全部活动`)}">
+            <span class="roster-group-dot ${g.status}"></span>
+            <span class="roster-group-name">${esc(g.label)}</span>
+            <span class="roster-group-cnt">${g.sessions.length} 会话</span>
+          </button>`
+        : `<div class="roster-group-head">
+            <span class="roster-group-dot ${g.status}"></span>
+            <span class="roster-group-name">${esc(g.label)}</span>
+            <span class="roster-group-cnt">${g.sessions.length} 会话</span>
+          </div>`}
+      <div class="roster-group-items">${g.sessions.map(s => sessionRosterItemHtml(s, ws)).join('')}</div>
+    </div>`).join('');
+
+  return `
+    <div class="roster" id="sessionRoster">
+      <div class="roster-head"><span>会话名册 · 按账户分区</span><span class="pill-count">${roster.length}</span></div>
+      ${roster.length
+        ? `<div class="roster-list${expanded ? ' expanded' : ''}">${groupsHtml}</div>`
+        : `<div class="roster-empty">暂无会话记录。连接器发起第一次工具调用后会出现在这里。</div>`}
+      ${canToggle
+        ? `<button class="roster-toggle" data-action="toggle-session-roster" aria-expanded="${expanded}">${expanded ? '收起' : `展开其余 ${hiddenCount} 个会话`}</button>`
+        : ''}
+    </div>`;
+}
 
 function renderTopbar(tab, showNav = true) {
   const navHtml = showNav
@@ -1144,23 +2787,65 @@ function renderTunnelView() {
   `;
 }
 
-function render() {
-  const prevFocus = document.activeElement;
-  const preserveSearch = Boolean(prevFocus && prevFocus.id === 'actSearchInput');
-  const selStart = preserveSearch && typeof prevFocus.selectionStart === 'number' ? prevFocus.selectionStart : null;
-  const selEnd = preserveSearch && typeof prevFocus.selectionEnd === 'number' ? prevFocus.selectionEnd : null;
-  const appEl = document.getElementById('app');
-  const finishRender = () => {
-    if (preserveSearch) {
-      const nextInput = document.getElementById('actSearchInput');
-      if (nextInput) {
-        nextInput.focus({ preventScroll: true });
-        if (selStart !== null && selEnd !== null) {
-          try { nextInput.setSelectionRange(selStart, selEnd); } catch {}
-        }
+const SCROLL_SELECTORS = ['.tunnel-log'];
+
+function captureViewState(root) {
+  const active = document.activeElement;
+  let focus = null;
+  if (active && active !== document.body && root.contains(active)) {
+    const info = { id: '', attrs: null, selection: null };
+    if (active.id) info.id = active.id;
+    else if (active.dataset && active.dataset.action) {
+      const attrs = {};
+      for (const [k, v] of Object.entries(active.dataset)) {
+        if (v !== undefined && v !== '') attrs[k] = v;
+      }
+      if (Object.keys(attrs).length) info.attrs = attrs;
+    }
+    if (active.type !== 'checkbox' && typeof active.selectionStart === 'number' && typeof active.selectionEnd === 'number') {
+      info.selection = [active.selectionStart, active.selectionEnd];
+    }
+    focus = info;
+  }
+  const scrolls = {};
+  for (const sel of SCROLL_SELECTORS) {
+    const el = root.querySelector(sel);
+    if (el) scrolls[sel] = el.scrollTop;
+  }
+  return { focus, scrolls, winY: window.scrollY || 0 };
+}
+
+function restoreViewState(root, snap) {
+  const f = snap.focus;
+  if (f) {
+    let target = null;
+    if (f.id) {
+      target = root.querySelector(`#${f.id}`);
+    } else if (f.attrs && f.attrs.action) {
+      const action = f.attrs.action;
+      const candidates = Array.from(root.querySelectorAll('[data-action]')).filter(c => c.dataset.action === action);
+      target = candidates.find(c => Object.entries(f.attrs).every(([k, v]) => (c.dataset[k] ?? '') === v)) || null;
+    }
+    if (target) {
+      try { target.focus({ preventScroll: true }); } catch {}
+      if (f.selection && typeof target.setSelectionRange === 'function') {
+        try { target.setSelectionRange(f.selection[0], f.selection[1]); } catch {}
       }
     }
-  };
+  }
+  for (const [sel, top] of Object.entries(snap.scrolls)) {
+    const el = root.querySelector(sel);
+    if (el) el.scrollTop = top;
+  }
+  if (snap.winY && Math.abs((window.scrollY || 0) - snap.winY) > 1) {
+    try { window.scrollTo(0, snap.winY); } catch {}
+  }
+}
+
+function render() {
+  const appEl = document.getElementById('app');
+  const viewSnap = captureViewState(appEl);
+  const finishRender = () => restoreViewState(appEl, viewSnap);
 
   if (state.exited) {
     appEl.innerHTML = `
@@ -1263,12 +2948,19 @@ function render() {
     const copyAllowed = canCopyPrompt(ws);
     const revealToken = state.revealedOwners.get(ws.id);
     const isRevealed = typeof revealToken === 'string' && revealToken.length > 0;
-    const spinning = ws.status === 'running' && ws.subagents > 0;
-    const lastLabel = ws.lastClient ? `上次：${ws.clientAlias || ws.lastClient}` : '尚未连接';
+    const spinning = ws.status === 'running' && ((ws.activeSessions || 0) > 0 || (ws.runningJobs || 0) > 0);
+    const lastLabel = ws.lastClient
+      ? `上次：${accountLabelOf({ clientId: ws.lastClient, clientAlias: ws.clientAlias }, ws)}`
+      : '尚未连接';
     const lastCls = ws.status === 'idle' ? 'idle' : (ws.lastClient ? '' : 'none');
     const disabledTip = ws.status === 'stopped' ? '先启动工作区' : '暂无可续接的任务、待办或活动';
+    const primaryLeaseName = ws.writeLease
+      ? ((ws.writeLease.holderAlias && ws.writeLease.holderAlias !== ws.writeLease.holderClientId)
+          ? ws.writeLease.holderAlias
+          : shortClientId(ws.writeLease.holderClientId))
+      : '';
     const leaseLabel = ws.writeLease
-      ? `写入：${ws.writeLease.holderAlias || shortClientId(ws.writeLease.holderClientId)}`
+      ? `写入：${primaryLeaseName}${(ws.writeLeases && ws.writeLeases.length > 1) ? ` 等 ${ws.writeLeases.length} 项` : ''}`
       : '';
     const historyLabel = ws.archivedCount > 0 ? `历史 ${ws.archivedCount}` : '历史';
 
@@ -1297,7 +2989,7 @@ function render() {
                 ${icon(ws.status === 'stopped' ? 'play' : 'stop')}${ws.status === 'stopped' ? '启动工作区' : '停止工作区'}
               </button>
               ${ws.writeLease
-                ? `<button class="lease-pill" data-action="open-release-lease" title="${esc(`写入租约持有者：${ws.writeLease.holderClientId} · 点击释放`)}"><i></i>${esc(leaseLabel)}</button>`
+                ? `<button class="lease-pill" data-action="open-release-lease" title="${esc(`点击释放工作区全部写入租约（${ws.writeLeases.length || 1} 项）；主持有者：${ws.writeLease.holderClientId}`)}"><i></i>${esc(leaseLabel)}</button>`
                 : ''}
               ${ws.lastClient
                 ? `<button class="hero-last clickable ${lastCls}" data-action="open-alias" title="${esc(`${ws.lastClient} · 点击编辑别名`)}"><i></i>${esc(lastLabel)}</button>`
@@ -1306,6 +2998,8 @@ function render() {
           </section>
 
           ${jobBarHtml(ws)}
+
+          ${accountBoardHtml(ws)}
 
           <section class="card">
             <div class="card-head">
@@ -1318,22 +3012,28 @@ function render() {
           <section class="card">
             <div class="card-head">
               <h2>最近调用</h2>
-              <button class="text-link" data-action="set-tab" data-tab="activity">全部 ${ws.activities.length} 条 ${icon('arrowRight')}</button>
+              <button class="text-link" data-action="set-tab" data-tab="activity">全部 <span id="recentActCount">${esc(ws.activityTotal ?? ws.activities.length)}</span> 条 ${icon('arrowRight')}</button>
             </div>
-            ${activityRowsHtml(ws, 3)}
+            <div id="recentActList">${recentActivitiesHtml(ws)}</div>
           </section>
         </div>
 
         <aside class="rail">
           <section class="orbit-card">
-            <div class="orbit" style="--p:${orbitPct(ws)}%">
-              <div class="orbit-ring ${spinning ? 'spinning' : ''}"></div>
-              <div class="orbit-core">
-                <span class="orbit-num">${ws.subagents || 0}</span>
-                <span class="orbit-lbl">活跃子代理</span>
+            <div class="orbit-head">
+              <div class="orbit" style="--p:${orbitPct(ws)}%">
+                <div class="orbit-ring ${spinning ? 'spinning' : ''}"></div>
+                <div class="orbit-core">
+                  <span class="orbit-num">${ws.activeSessions || 0}</span>
+                </div>
+              </div>
+              <div class="orbit-info">
+                <span class="orbit-lbl">活跃会话</span>
+                <div class="orbit-cap">${esc(ws.autoState || '暂无活动')}</div>
+                ${(ws.runningJobs || 0) > 0 ? `<div class="orbit-jobs">${icon('terminal')}后台任务 ${ws.runningJobs} 个运行中</div>` : ''}
               </div>
             </div>
-            <div class="orbit-cap">${esc(ws.autoState || '暂无活动')}</div>
+            ${sessionRosterHtml(ws)}
           </section>
 
           <section class="card">
@@ -1375,45 +3075,75 @@ function render() {
       </div>
     `;
   } else if (tab === 'activity') {
-    const tools = [...new Set((ws.activities || []).map(a => a.tool).filter(Boolean))].sort();
-    const filtered = filterActivities(ws);
-    const sessions = Array.isArray(ws.sessionSummaries) ? ws.sessionSummaries : [];
+    const log = state.activityLog;
+    const ready = activityLogReady(ws);
+    const loading = !ready && log.wsId === ws.id && log.loading;
+    const loadError = !ready && log.wsId === ws.id && !log.loading ? log.error : '';
+    const source = ready ? currentActivityList(ws) : [];
+    const tools = [...new Set(source.map(a => a.tool).filter(Boolean))].sort();
+    const filtered = filterActivities(source, ws);
+    const accounts = aggregateAccountSummaries(ws);
+    const fallbackTotal = Number(ws.activityTotal) || (ws.activities || []).length;
+    const countText = ready ? `${filtered.length} / ${source.length} 条` : `${fallbackTotal} 条`;
+    let listHtml = '';
+    if (ready) {
+      listHtml = activityRowsHtml(ws, filtered, { filtered: source.length > 0 });
+    } else if (loading) {
+      listHtml = `<div class="empty-line">正在读取活动历史…</div>`;
+    } else if (loadError) {
+      listHtml = `<div class="empty-line err-text">${esc(loadError)}</div>
+        <div class="empty-line"><button class="btn-compact" data-action="reload-activity">${icon('rotateCcw')}重试</button></div>`;
+    } else {
+      listHtml = `<div class="empty-line">正在读取活动历史…</div>`;
+      const wsId = ws.id;
+      queueMicrotask(() => {
+        if (state.tab === 'activity' && activeWs()?.id === wsId) void ensureActivityLog(wsId);
+      });
+    }
     bodyHtml = `
       <div class="subview">
         <div class="subhead">
           <div>
             <h1>${esc(ws.name)} · 全部活动</h1>
-            <p>点击任意一行展开参数与输出尾段，最多保留最近 ${MAX_ACTIVITIES} 条。</p>
+            <p>按账户分区与「账户 + 会话」唯一分组展示主流 Agent 执行链路；点击单行展开红绿 Diff 与输出详情，最多保留最近 ${MAX_ACTIVITIES} 条。</p>
           </div>
           <div class="subhead-actions">
-            <span class="pill-count" id="actCountPill">${filtered.length} / ${ws.activities.length} 条</span>
+            <span class="pill-count" id="actCountPill">${esc(countText)}</span>
             <button class="btn-compact" data-action="export-diagnostics">${icon('download')}导出诊断</button>
           </div>
         </div>
-        ${sessions.length ? `
-          <div class="session-row" aria-label="会话摘要">
-            ${sessions.map(s => `
-              <span class="session-pill ${s.active ? 'active' : ''}" title="${esc(`${s.clientId || s.sessionId} · 最近：${s.lastAt || ''}`)}">
-                <i></i>
-                <span>${esc(s.clientAlias || shortClientId(s.clientId || s.sessionId))}</span>
-                <span class="s-cnt">${Number(s.calls) || 0} 次</span>
-                ${Number(s.errors) > 0 ? `<span class="s-err">${Number(s.errors)} 错</span>` : ''}
-              </span>`).join('')}
-          </div>` : ''}
-        <div class="act-filter-bar">
-          <div class="filter-pills" role="group" aria-label="按状态筛选">
-            <button class="filter-pill ${state.actFilterStatus === 'all' ? 'on' : ''}" data-action="set-act-status" data-status="all">全部</button>
-            <button class="filter-pill ${state.actFilterStatus === 'ok' ? 'on' : ''}" data-action="set-act-status" data-status="ok">成功</button>
-            <button class="filter-pill ${state.actFilterStatus === 'err' ? 'on' : ''}" data-action="set-act-status" data-status="err">失败</button>
+        <div class="act-sticky-bar">
+          ${accounts.length ? `
+            <div class="session-row" id="actSessionRow" aria-label="按账号筛选">
+              ${accounts.map(a => {
+                const on = state.actClientFilter === a.key;
+                const statusInfo = accountStatusInfo(a.status);
+                const label = a.label || accountLabelOf(a, ws);
+                return `
+                  <button type="button" class="session-pill ${statusInfo.cls} ${on ? 'on' : ''}" data-action="set-act-client" data-client="${esc(a.key)}" aria-pressed="${on}" title="${esc(`${a.clientId || '未知账号'} · ${statusInfo.label} · 最近：${a.lastAt || '—'} · 点击按账号筛选`)}">
+                    <i class="s-dot ${statusInfo.cls}"></i>
+                    <span>${esc(label)}</span>
+                    <span class="s-cnt">${a.calls} 次</span>
+                    ${a.errors > 0 ? `<span class="s-err">${a.errors} 错</span>` : ''}
+                  </button>`;
+              }).join('')}
+            </div>` : ''}
+          <div class="act-filter-bar">
+            <div class="filter-pills" role="group" aria-label="按状态筛选">
+              <button class="filter-pill ${state.actFilterStatus === 'all' ? 'on' : ''}" data-action="set-act-status" data-status="all">全部</button>
+              <button class="filter-pill ${state.actFilterStatus === 'ok' ? 'on' : ''}" data-action="set-act-status" data-status="ok">成功</button>
+              <button class="filter-pill ${state.actFilterStatus === 'err' ? 'on' : ''}" data-action="set-act-status" data-status="err">失败</button>
+            </div>
+            ${state.actSessionFilter ? `<button type="button" class="filter-chip" data-action="clear-act-session" title="清除会话筛选">会话：${esc(sessionLabelOf(ws, state.actSessionFilter))} ${icon('x')}</button>` : ''}
+            <select class="filter-select" id="actToolSelect" aria-label="按工具筛选">
+              <option value="">全部工具</option>
+              ${tools.map(t => `<option value="${esc(t)}" ${state.actFilterTool === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+            </select>
+            <input class="filter-input" id="actSearchInput" type="search" value="${esc(state.actFilterQuery)}" placeholder="搜索工具、摘要或输出…" autocomplete="off" aria-label="搜索活动">
           </div>
-          <select class="filter-select" id="actToolSelect" aria-label="按工具筛选">
-            <option value="">全部工具</option>
-            ${tools.map(t => `<option value="${esc(t)}" ${state.actFilterTool === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
-          </select>
-          <input class="filter-input" id="actSearchInput" type="search" value="${esc(state.actFilterQuery)}" placeholder="搜索工具、摘要或输出…" autocomplete="off" aria-label="搜索活动">
         </div>
         ${jobBarHtml(ws)}
-        <div class="card" id="actListContainer">${activityRowsHtml(ws, 0, filtered)}</div>
+        <div class="act-list-root" id="actListContainer">${listHtml}</div>
       </div>
     `;
   } else {
@@ -1572,19 +3302,49 @@ function renderOverlay() {
       ? `${ws.writeLease.holderAlias}（${ws.writeLease.holderClientId}）`
       : ws.writeLease.holderClientId;
     html = modalShell(
-      '释放写入租约？',
-      `当前持有者：${esc(holder)}。释放后其他客户端可立即获取写入权限，请确认对方已停止写入。`,
+      '释放工作区全部写入租约？',
+      `当前租约持有者包括：${esc(holder)}。释放后其他客户端可立即获取写入权限，请确认对方已停止写入。`,
       '',
       `<button class="btn-ghost" data-action="close-overlay">取消</button><button class="btn-danger" data-action="confirm-release-lease">${icon('lock')}释放租约</button>`
     );
+  } else if (state.overlay === 'confirm-release-path-lease' && state.editingLease) {
+    const lease = state.editingLease;
+    const holderName = lease.alias || shortClientId(lease.clientId);
+    const holder = `${holderName}（${lease.clientId}）`;
+    const targetText = lease.scope === 'file' && lease.path
+      ? `路径 ${lease.path}`
+      : '工作区级写入锁';
+    html = modalShell(
+      lease.scope === 'file' ? '释放路径写入租约？' : '释放工作区写入租约？',
+      `将释放 ${esc(holder)} 持有的 ${esc(targetText)}。释放后其他账号可立即写入该目标。`,
+      '',
+      `<button class="btn-ghost" data-action="close-overlay">取消</button><button class="btn-danger" data-action="confirm-release-path-lease">${icon('lock')}释放该租约</button>`
+    );
   } else if (state.overlay === 'edit-alias' && ws) {
+    const clientId = state.editingClientId || ws.lastClient || '';
+    const summary = (ws.accountSummaries || []).find(a => a.clientId === clientId);
+    const currentManual = summary
+      ? (summary.labelSource === 'manual' ? summary.label : '')
+      : (clientId === ws.lastClient ? (ws.clientAlias || '') : '');
     html = modalShell(
       '客户端别名',
-      `为 ${esc(ws.lastClient)} 设置易于辨认的本地别名。`,
-      `<div class="ov-field"><label for="clientAliasInput">别名</label><input id="clientAliasInput" type="text" value="${esc(ws.clientAlias || '')}" placeholder="例如 主号 Pro" autocomplete="off"></div>`,
+      `为 ${esc(clientId)}（${esc(shortClientId(clientId))}）设置易于辨认的本地别名；留空恢复自动短标识。`,
+      `<div class="ov-field"><label for="clientAliasInput">别名</label><input id="clientAliasInput" type="text" maxlength="60" value="${esc(currentManual)}" placeholder="例如 主号 Pro" autocomplete="off"></div>`,
       `<button class="btn-ghost" data-action="close-overlay">取消</button><button class="btn-primary" data-action="save-alias">${icon('check')}保存</button>`
     );
     focusId = 'clientAliasInput';
+  } else if (state.overlay === 'edit-session-alias' && ws) {
+    const sid = state.editingSessionId || '';
+    const hit = (ws.sessionSummaries || []).find(s => s.sessionId === sid);
+    const label = hit ? hit.label : `会话 · ${sessionShortId(sid) || sid}`;
+    const manual = hit && hit.labelSource === 'manual' ? hit.label : '';
+    html = modalShell(
+      '重命名会话',
+      `为 ${esc(label)}（${esc(sid)}）设置本地显示名称；留空则恢复默认名称。`,
+      `<div class="ov-field"><label for="sessionAliasInput">会话名称</label><input id="sessionAliasInput" type="text" maxlength="24" value="${esc(manual)}" placeholder="例如 后端检索" autocomplete="off"></div>`,
+      `<button class="btn-ghost" data-action="close-overlay">取消</button><button class="btn-primary" data-action="save-session-alias">${icon('check')}保存</button>`
+    );
+    focusId = 'sessionAliasInput';
   } else if (state.overlay === 'ws-actions' && ws) {
     html = modalShell(
       esc(ws.name),
@@ -1665,6 +3425,7 @@ async function fetchOwnerPassword(wsId) {
 async function loadInitialState() {
   state.loading = true;
   state.loadError = '';
+  state.liveActivities.clear();
   render();
   try {
     const data = await apiFetch('/api/state', { cache: 'no-store' });
@@ -1690,13 +3451,42 @@ function handleSseEvent(raw) {
   } else if (type === 'activity' && workspaceId && payload) {
     const ws = state.workspaces.find(w => w.id === workspaceId);
     if (!ws) return;
-    const list = Array.isArray(ws.activities) ? ws.activities : [];
-    if (!payload.id || !list.some(a => a.id === payload.id)) {
-      ws.activities = [payload, ...list].slice(0, MAX_ACTIVITIES);
-      ws.updated = '刚刚';
-      if (payload.tool) ws.lastTool = payload.tool;
-      render();
+    const item = normalizeActivityItem(payload);
+    if (!item) return;
+    if (item.phase === 'start') {
+      if (!item.callId) return;
+      const alreadyFinished = (ws.activities || []).some(a => String(a.callId || a.id) === String(item.callId))
+        || (activityLogReady(ws) && (state.activityLog.items || []).some(a => String(a.callId || a.id) === String(item.callId)));
+      if (alreadyFinished) return;
+      state.liveActivities.set(`${workspaceId}:${item.callId}`, {
+        ...item,
+        _wsId: workspaceId,
+        phase: 'start',
+        state: 'run',
+        id: `live:${item.callId}`
+      });
+      refreshActivitySurfaces();
+      return;
     }
+    if (item.callId) state.liveActivities.delete(`${workspaceId}:${item.callId}`);
+    const list = Array.isArray(ws.activities) ? ws.activities : [];
+    const exists = list.some(a => String(a.id) === String(item.id)
+      || (a.callId && item.callId && String(a.callId) === String(item.callId)));
+    if (!exists) {
+      const prevTotal = Number.isFinite(Number(ws.activityTotal)) ? Number(ws.activityTotal) : list.length;
+      ws.activities = [item, ...list].slice(0, MAX_ACTIVITIES);
+      ws.activityTotal = Math.min(MAX_ACTIVITIES, prevTotal + 1);
+      ws.updated = '刚刚';
+      if (item.tool) ws.lastTool = item.tool;
+      const log = state.activityLog;
+      if (log.wsId === workspaceId && log.loaded) {
+        const logExists = (log.items || []).some(a => String(a.id) === String(item.id)
+          || (a.callId && item.callId && String(a.callId) === String(item.callId)));
+        if (!logExists) log.items = [item, ...(log.items || [])].slice(0, MAX_ACTIVITIES);
+      }
+    }
+    const cur = activeWs();
+    if (cur && cur.id === workspaceId) refreshActivitySurfaces();
   } else if (type === 'job' && workspaceId && payload) {
     const ws = state.workspaces.find(w => w.id === workspaceId);
     if (!ws) return;
@@ -1728,6 +3518,12 @@ function connectSse() {
   }
   const es = new EventSource('/api/events');
   eventSource = es;
+  es.onopen = () => {
+    if (state.tab === 'activity') {
+      const cur = activeWs();
+      if (cur) void ensureActivityLog(cur.id, { silent: true });
+    }
+  };
   es.onmessage = (ev) => {
     try {
       const parsed = JSON.parse(ev.data);
@@ -1838,14 +3634,93 @@ async function openHistoryDrawer() {
   }
 }
 
+function scrollToFocusedActivity() {
+  if (!state.focusCallId || state.tab !== 'activity') return;
+  const target = Array.from(document.querySelectorAll('[data-call-id]'))
+    .find(el => el.dataset.callId === state.focusCallId);
+  if (target) {
+    requestAnimationFrame(() => {
+      try { target.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {}
+    });
+  }
+}
+
+function refreshActivitySurfaces() {
+  const ws = activeWs();
+  if (!ws) return;
+  if (state.tab === 'activity') updateFilteredActivityDom();
+  else if (state.tab === 'workspace') updateRecentActivityDom(ws);
+}
+
 function updateFilteredActivityDom() {
   const ws = activeWs();
-  if (!ws || state.tab !== 'activity') return;
-  const filtered = filterActivities(ws);
+  if (!ws || state.tab !== 'activity' || !activityLogReady(ws)) return;
+  const source = currentActivityList(ws);
+  const tools = [...new Set(source.map(a => a.tool).filter(Boolean))].sort();
+  const selectEl = document.getElementById('actToolSelect');
+  if (selectEl) {
+    const existing = Array.from(selectEl.options || []).slice(1).map(o => o.value);
+    const changed = existing.length !== tools.length || tools.some((t, i) => t !== existing[i]);
+    if (changed) {
+      selectEl.innerHTML = `<option value="">全部工具</option>${tools.map(t => `<option value="${esc(t)}" ${state.actFilterTool === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}`;
+    }
+    if (state.actFilterTool && !tools.includes(state.actFilterTool)) {
+      state.actFilterTool = '';
+      selectEl.value = '';
+    }
+  }
+  const filtered = filterActivities(source, ws);
   const listEl = document.getElementById('actListContainer');
   const countEl = document.getElementById('actCountPill');
-  if (listEl) listEl.innerHTML = activityRowsHtml(ws, 0, filtered);
-  if (countEl) countEl.textContent = `${filtered.length} / ${ws.activities.length} 条`;
+  if (listEl) listEl.innerHTML = activityRowsHtml(ws, filtered, { filtered: source.length > 0 });
+  if (countEl) countEl.textContent = `${filtered.length} / ${source.length} 条`;
+  scrollToFocusedActivity();
+}
+
+function updateRecentActivityDom(ws) {
+  const listEl = document.getElementById('recentActList');
+  if (listEl) listEl.innerHTML = recentActivitiesHtml(ws);
+  const countEl = document.getElementById('recentActCount');
+  if (countEl) countEl.textContent = String((ws.activityTotal ?? (ws.activities || []).length));
+}
+
+async function ensureActivityLog(wsId, options = {}) {
+  const { silent = false } = options;
+  if (!wsId) return;
+  const cur = state.activityLog;
+  if (cur.wsId === wsId && cur.loading) return;
+  const keep = silent && cur.wsId === wsId && cur.loaded;
+  if (keep) {
+    state.activityLog = { ...cur, loading: true, error: '' };
+  } else {
+    state.activityLog = { wsId, items: [], loaded: false, loading: true, error: '' };
+    if (state.tab === 'activity' && activeWs()?.id === wsId) render();
+  }
+  try {
+    const data = await apiFetch(`/api/workspaces/${encodeURIComponent(wsId)}/activities?limit=${MAX_ACTIVITIES}`, { cache: 'no-store' });
+    if (state.activityLog.wsId !== wsId) return;
+    let items = (Array.isArray(data?.activities) ? data.activities : [])
+      .map(normalizeActivityItem).filter(Boolean).slice(0, MAX_ACTIVITIES);
+    // Merge entries that arrived via SSE (or are still in the snapshot) after the request was built.
+    const w = state.workspaces.find(x => x.id === wsId);
+    const seen = new Set(items.map(a => String(a.callId || a.id)));
+    const extra = ((w && w.activities) || [])
+      .map(normalizeActivityItem).filter(Boolean)
+      .filter(a => !seen.has(String(a.callId || a.id)));
+    if (extra.length) items = [...extra, ...items].slice(0, MAX_ACTIVITIES);
+    state.activityLog = { wsId, items, loaded: true, loading: false, error: '' };
+  } catch (err) {
+    if (state.activityLog.wsId !== wsId) return;
+    if (keep) {
+      state.activityLog = { ...state.activityLog, loading: false };
+      return;
+    }
+    state.activityLog = { wsId, items: [], loaded: false, loading: false, error: err instanceof Error ? err.message : '读取活动记录失败' };
+  }
+  if (state.tab === 'activity' && activeWs()?.id === wsId) {
+    render();
+    scrollToFocusedActivity();
+  }
 }
 
 function triggerDiagnosticsDownload() {
@@ -1860,17 +3735,19 @@ function triggerDiagnosticsDownload() {
 
 async function saveClientAlias() {
   const ws = activeWs();
-  if (!ws || !ws.lastClient) return;
+  const clientId = state.editingClientId || (ws && ws.lastClient) || '';
+  if (!ws || !clientId) return;
   const alias = document.getElementById('clientAliasInput')?.value.trim() || '';
   const errEl = document.getElementById('ovError');
   state.busy = true;
   try {
     const updated = await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}/client-alias`, {
       method: 'POST',
-      body: JSON.stringify({ clientId: ws.lastClient, alias })
+      body: JSON.stringify({ clientId, alias })
     });
     upsertWorkspace(updated);
     state.overlay = null;
+    state.editingClientId = null;
     render();
     renderOverlay();
     showToast(alias ? `已更新别名为「${alias}」` : '已清除别名');
@@ -1881,32 +3758,146 @@ async function saveClientAlias() {
   }
 }
 
+async function saveSessionAlias() {
+  const ws = activeWs();
+  const sessionId = state.editingSessionId;
+  if (!ws || !sessionId) return;
+  const alias = document.getElementById('sessionAliasInput')?.value.trim() || '';
+  const errEl = document.getElementById('ovError');
+  state.busy = true;
+  try {
+    const updated = await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}/session-alias`, {
+      method: 'POST',
+      body: JSON.stringify({ sessionId, alias })
+    });
+    upsertWorkspace(updated);
+    state.overlay = null;
+    state.editingSessionId = null;
+    render();
+    renderOverlay();
+    showToast(alias ? `会话已重命名为「${alias}」` : '已恢复默认会话名称');
+  } catch (err) {
+    if (errEl) errEl.textContent = err instanceof Error ? err.message : '保存会话名称失败';
+  } finally {
+    state.busy = false;
+  }
+}
+
 document.getElementById('app').addEventListener('click', async (e) => {
   const el = e.target.closest('[data-action]');
   if (!el || el.disabled) return;
-  const { action, id, tab, key, job, status, skill } = el.dataset;
+  const { action, id, tab, key, job, status, skill, client, session, scope, path, alias, call } = el.dataset;
   const ws = activeWs();
 
   if (action === 'reload-state') { await loadInitialState(); return; }
   if (action === 'select') {
     state.activeId = id;
     state.showDoneTodos = false;
+    state.sessionRosterExpanded = false;
+    state.expandedActs.clear();
+    state.collapsedChains.clear();
+    state.collapsedAccounts.clear();
+    state.expandedReadBatches.clear();
     state.actFilterStatus = 'all';
     state.actFilterTool = '';
     state.actFilterQuery = '';
+    state.actClientFilter = '';
+    state.actSessionFilter = '';
+    state.focusCallId = '';
     render();
     return;
   }
-  if (action === 'set-tab') { state.tab = tab; render(); return; }
+  if (action === 'set-tab') {
+    state.tab = tab;
+    state.focusCallId = '';
+    render();
+    if (tab === 'activity') {
+      const cur = activeWs();
+      if (cur) void ensureActivityLog(cur.id, { silent: activityLogReady(cur) });
+    }
+    return;
+  }
   if (action === 'set-act-status' && status) {
     state.actFilterStatus = status;
+    state.focusCallId = '';
+    document.querySelectorAll('.filter-pill[data-action="set-act-status"]').forEach(b => {
+      b.classList.toggle('on', b.dataset.status === status);
+    });
+    updateFilteredActivityDom();
+    return;
+  }
+  if (action === 'set-act-client') {
+    const nextKey = client || '';
+    state.actClientFilter = state.actClientFilter === nextKey ? '' : nextKey;
+    state.actSessionFilter = '';
+    state.focusCallId = '';
+    render();
+    return;
+  }
+  if (action === 'select-account' && client) {
+    state.actClientFilter = client;
+    state.actSessionFilter = '';
+    state.actFilterStatus = 'all';
+    state.actFilterTool = '';
+    state.actFilterQuery = '';
+    state.tab = 'activity';
+    state.focusCallId = '';
+    render();
+    const cur = activeWs();
+    if (cur) void ensureActivityLog(cur.id, { silent: activityLogReady(cur) });
+    return;
+  }
+  if (action === 'clear-act-session') {
+    state.actSessionFilter = '';
+    state.focusCallId = '';
+    render();
+    return;
+  }
+  if (action === 'select-session' && session) {
+    state.actSessionFilter = session;
+    state.actClientFilter = '';
+    state.actFilterStatus = 'all';
+    state.actFilterTool = '';
+    state.actFilterQuery = '';
+    state.tab = 'activity';
+    state.focusCallId = '';
+    render();
+    const cur = activeWs();
+    if (cur) void ensureActivityLog(cur.id, { silent: activityLogReady(cur) });
+    return;
+  }
+  if (action === 'toggle-session-roster') {
+    state.sessionRosterExpanded = !state.sessionRosterExpanded;
+    render();
+    return;
+  }
+  if (action === 'open-session-alias' && session) {
+    state.editingSessionId = session;
+    state.overlay = 'edit-session-alias';
+    renderOverlay();
+    return;
+  }
+  if (action === 'reload-activity') {
+    state.activityLog = { wsId: '', items: [], loaded: false, loading: false, error: '' };
     render();
     return;
   }
   if (action === 'export-diagnostics') { triggerDiagnosticsDownload(); return; }
   if (action === 'open-history') { await openHistoryDrawer(); return; }
   if (action === 'open-release-lease' && ws && ws.writeLease) {
+    state.editingLease = null;
     state.overlay = 'confirm-release-lease';
+    renderOverlay();
+    return;
+  }
+  if (action === 'open-release-path-lease' && client && scope) {
+    state.editingLease = {
+      clientId: client,
+      scope: scope === 'file' ? 'file' : 'workspace',
+      path: path || '',
+      alias: alias || ''
+    };
+    state.overlay = 'confirm-release-path-lease';
     renderOverlay();
     return;
   }
@@ -1937,13 +3928,83 @@ document.getElementById('app').addEventListener('click', async (e) => {
   if (action === 'toggle-done') { state.showDoneTodos = !state.showDoneTodos; render(); return; }
   if (action === 'open-add') { state.overlay = 'add'; state.editingId = null; renderOverlay(); return; }
   if (action === 'open-ws-actions') { state.overlay = 'ws-actions'; renderOverlay(); return; }
-  if (action === 'open-alias') { state.overlay = 'edit-alias'; renderOverlay(); return; }
+  if (action === 'open-alias') {
+    state.editingClientId = (ws && ws.lastClient) || null;
+    state.overlay = 'edit-alias';
+    renderOverlay();
+    return;
+  }
+  if (action === 'open-account-alias' && client) {
+    state.editingClientId = client;
+    state.overlay = 'edit-alias';
+    renderOverlay();
+    return;
+  }
   if (action === 'archive-task') { state.overlay = 'confirm-archive'; renderOverlay(); return; }
   if (action === 'exit-all') { state.overlay = 'confirm-exit'; renderOverlay(); return; }
   if (action === 'toggle-act') {
-    if (state.expandedActs.has(key)) state.expandedActs.delete(key);
-    else state.expandedActs.add(key);
+    const targetKey = key || '';
+    if (!targetKey) return;
+    if (state.expandedActs.has(targetKey)) state.expandedActs.delete(targetKey);
+    else state.expandedActs.add(targetKey);
+    refreshActivitySurfaces();
+    return;
+  }
+  if (action === 'toggle-acct-zone') {
+    const targetKey = key || '';
+    if (!targetKey) return;
+    state.focusCallId = '';
+    if (state.collapsedAccounts.has(targetKey)) state.collapsedAccounts.delete(targetKey);
+    else state.collapsedAccounts.add(targetKey);
+    refreshActivitySurfaces();
+    return;
+  }
+  if (action === 'toggle-read-batch') {
+    const targetKey = key || '';
+    if (!targetKey) return;
+    if (state.expandedReadBatches.has(targetKey)) state.expandedReadBatches.delete(targetKey);
+    else state.expandedReadBatches.add(targetKey);
+    refreshActivitySurfaces();
+    return;
+  }
+  if (action === 'toggle-chain') {
+    const targetKey = key || '';
+    if (!targetKey) return;
+    state.focusCallId = '';
+    if (state.collapsedChains.has(targetKey)) state.collapsedChains.delete(targetKey);
+    else state.collapsedChains.add(targetKey);
+    refreshActivitySurfaces();
+    return;
+  }
+  if (action === 'toggle-children') {
+    const targetKey = key || '';
+    if (!targetKey) return;
+    if (state.collapsedChildren.has(targetKey)) state.collapsedChildren.delete(targetKey);
+    else state.collapsedChildren.add(targetKey);
+    refreshActivitySurfaces();
+    return;
+  }
+  if (action === 'locate-activity' && call) {
+    state.tab = 'activity';
+    state.actFilterStatus = 'all';
+    state.actFilterTool = '';
+    state.actFilterQuery = '';
+    state.actClientFilter = '';
+    state.actSessionFilter = '';
+    state.focusCallId = call;
+    state.collapsedChildren.clear();
+    state.collapsedChains.clear();
+    state.collapsedAccounts.clear();
+    state.expandedReadBatches.clear();
+    if (ws) state.expandedActs.add(`${ws.id}:${call}`);
     render();
+    if (ws) {
+      if (activityLogReady(ws)) {
+        setTimeout(scrollToFocusedActivity, 0);
+      } else {
+        void ensureActivityLog(ws.id);
+      }
+    }
     return;
   }
 
@@ -2088,7 +4149,13 @@ document.getElementById('overlay').addEventListener('click', async (e) => {
   const { action, taskId } = el.dataset;
   const ws = activeWs();
 
-  if (action === 'close-overlay') { state.overlay = null; renderOverlay(); return; }
+  if (action === 'close-overlay') {
+    state.overlay = null;
+    state.editingClientId = null;
+    state.editingLease = null;
+    renderOverlay();
+    return;
+  }
   if (action === 'copy-prompt' && ws) {
     const ok = await copyText(buildPrompt(ws));
     showToast(ok ? '已复制' : '复制失败', !ok);
@@ -2097,6 +4164,7 @@ document.getElementById('overlay').addEventListener('click', async (e) => {
   if (action === 'add-workspace') { await saveWorkspace(false); return; }
   if (action === 'save-edit') { await saveWorkspace(true); return; }
   if (action === 'save-alias') { await saveClientAlias(); return; }
+  if (action === 'save-session-alias') { await saveSessionAlias(); return; }
   if (action === 'open-edit' && ws) { state.editingId = ws.id; state.overlay = 'edit-ws'; renderOverlay(); return; }
   if (action === 'open-delete' && ws) { state.overlay = 'confirm-delete'; renderOverlay(); return; }
 
@@ -2107,9 +4175,38 @@ document.getElementById('overlay').addEventListener('click', async (e) => {
       const updated = await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}/lease/release`, { method: 'POST' });
       upsertWorkspace(updated);
       state.overlay = null;
+      state.editingLease = null;
       render();
       renderOverlay();
       showToast('已释放写入租约');
+    } catch (err) {
+      if (errEl) errEl.textContent = err instanceof Error ? err.message : '释放租约失败';
+    } finally {
+      state.busy = false;
+    }
+    return;
+  }
+
+  if (action === 'confirm-release-path-lease' && ws && state.editingLease && !state.busy) {
+    const lease = state.editingLease;
+    const errEl = document.getElementById('ovError');
+    const payload = { clientId: lease.clientId };
+    if (lease.scope === 'file' && lease.path) payload.path = lease.path;
+    else payload.scope = 'workspace';
+    state.busy = true;
+    try {
+      const updated = await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}/lease/release`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      upsertWorkspace(updated);
+      state.overlay = null;
+      state.editingLease = null;
+      render();
+      renderOverlay();
+      showToast(lease.scope === 'file' && lease.path
+        ? `已释放 ${fileDisplayPath(lease.path, ws)} 的路径租约`
+        : '已释放工作区级写入租约');
     } catch (err) {
       if (errEl) errEl.textContent = err instanceof Error ? err.message : '释放租约失败';
     } finally {
@@ -2203,12 +4300,15 @@ document.getElementById('overlay').addEventListener('click', async (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && state.overlay) {
     state.overlay = null;
+    state.editingClientId = null;
+    state.editingLease = null;
     renderOverlay();
   } else if (e.key === 'Enter' && state.overlay && e.target && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') {
     e.preventDefault();
     if (state.overlay === 'add') saveWorkspace(false);
     else if (state.overlay === 'edit-ws') saveWorkspace(true);
     else if (state.overlay === 'edit-alias') saveClientAlias();
+    else if (state.overlay === 'edit-session-alias') saveSessionAlias();
   }
 });
 

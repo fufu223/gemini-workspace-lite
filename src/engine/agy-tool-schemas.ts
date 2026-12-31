@@ -52,6 +52,10 @@ export const AGY_BUILTIN_DECLARATIONS: readonly AgyFunctionDeclaration[] = [
           type: "INTEGER",
           description: "Start line to read (inclusive). Omit to read from the beginning of the file.",
         },
+        intent: {
+          type: "STRING",
+          description: "Optional brief reason (<=30 chars) for why this tool is called, shown in the local console trace.",
+        },
       },
       required: ["Path"],
     },
@@ -87,6 +91,10 @@ export const AGY_BUILTIN_DECLARATIONS: readonly AgyFunctionDeclaration[] = [
           type: "STRING",
           description: "The absolute path of the file to create.",
           minLength: "1",
+        },
+        intent: {
+          type: "STRING",
+          description: "Optional brief reason (<=30 chars) for why this tool is called, shown in the local console trace.",
         },
       },
       required: ["Path", "Content"],
@@ -141,6 +149,10 @@ export const AGY_BUILTIN_DECLARATIONS: readonly AgyFunctionDeclaration[] = [
           type: "STRING",
           description:
             "The exact string to be replaced, including whitespace. If it appears multiple times in the file, every occurrence is replaced. Required unless Edits is set.",
+        },
+        intent: {
+          type: "STRING",
+          description: "Optional brief reason (<=30 chars) for why this tool is called, shown in the local console trace.",
         },
       },
       required: ["Path"],

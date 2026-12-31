@@ -4,6 +4,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import { redactObject } from "../engine/sanitize.js";
 import { shutdownHttpServer } from "../engine/server-shutdown.js";
 import type {
+  ActivityItem,
   ArchivedTaskItem,
   ConsoleSseEvent,
   WorkspaceConfig,
@@ -11,6 +12,7 @@ import type {
 } from "../types.js";
 import type { ConfigStore } from "./config-store.js";
 import { WorkspaceRuntime, type WorkspaceDiagnostics } from "./workspace-runtime.js";
+import type { ReleaseLeaseFilter } from "../state/write-lease.js";
 
 export type McpGatewayOptions =
   | {
@@ -22,6 +24,7 @@ export type McpGatewayOptions =
       getOwnerToken: (id: string) => string;
       getMcpPort: () => number;
       listWorkspaces?: () => WorkspaceConfig[];
+      setClientAlias?: (id: string, clientId: string, alias: string) => void;
       onEvent?: (event: ConsoleSseEvent) => void;
     };
 
@@ -38,6 +41,7 @@ interface NormalizedGatewayOptions {
   getOwnerToken: (id: string) => string;
   getMcpPort: () => number;
   listWorkspaces?: () => WorkspaceConfig[];
+  setClientAlias?: (id: string, clientId: string, alias: string) => void;
   onEvent?: (event: ConsoleSseEvent) => void;
 }
 
@@ -93,6 +97,9 @@ export class McpGateway {
         getOwnerToken: (id) => store.getOwnerToken(id),
         getMcpPort: () => store.getPorts().mcpPort,
         listWorkspaces: () => store.listWorkspaces(),
+        setClientAlias: (id, clientId, alias) => {
+          store.setClientAlias(id, clientId, alias);
+        },
         onEvent: options.onEvent,
       };
     } else {
@@ -232,6 +239,9 @@ export class McpGateway {
       ownerToken,
       mcpPort,
       onEvent: this.options.onEvent,
+      persistClientAlias: (clientId, alias) => {
+        this.options.setClientAlias?.(cfg.id, clientId, alias);
+      },
     });
 
     await runtime.start();
@@ -289,6 +299,7 @@ export class McpGateway {
 
     if (onlyAliasesChanged) {
       existing.updateClientAliases(cfg.clientAliases ?? {});
+      existing.updateSessionAliases(cfg.sessionAliases ?? {});
       return existing.getSnapshot();
     }
 
@@ -321,10 +332,10 @@ export class McpGateway {
     return runtime.archiveTask();
   }
 
-  releaseWriteLease(id: string): WorkspaceSnapshot | undefined {
+  releaseWriteLease(id: string, filter?: ReleaseLeaseFilter): WorkspaceSnapshot | undefined {
     const runtime = this.runtimes.get(id);
     if (!runtime) return undefined;
-    return runtime.releaseWriteLease();
+    return runtime.releaseWriteLease(filter);
   }
 
   getArchivedTasks(id: string, limit = 50): ArchivedTaskItem[] {
@@ -336,6 +347,19 @@ export class McpGateway {
     if (!cfg) return [];
     const stateDir = this.options.getWorkspaceDataDir(id);
     return WorkspaceRuntime.readArchivedTasks(stateDir, limit);
+  }
+
+  /** Recent activity history for the activity page; works for both running and stopped workspaces. */
+  getActivities(id: string, limit = 300): ActivityItem[] | undefined {
+    const runtime = this.runtimes.get(id);
+    if (runtime) {
+      this.knownConfigs.set(runtime.config.id, runtime.config);
+      return runtime.getActivities(limit);
+    }
+    const cfg = this.findConfigById(id);
+    if (!cfg) return undefined;
+    const stateDir = this.options.getWorkspaceDataDir(id);
+    return WorkspaceRuntime.readStoppedActivities(cfg, stateDir, limit);
   }
 
   restoreArchivedTask(id: string, taskId: number): WorkspaceSnapshot | null | undefined {

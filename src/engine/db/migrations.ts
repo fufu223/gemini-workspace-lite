@@ -62,7 +62,11 @@ export function migrateDatabase(sqlite: SqliteDatabase): void {
         output_preview text not null,
         duration_ms integer not null,
         is_error integer not null default 0,
-        client_id text
+        client_id text,
+        call_id text,
+        parent_call_id text,
+        intent text,
+        meta_json text
       );
 
       create index if not exists mcp_activity_calls_session_idx
@@ -102,10 +106,25 @@ export function migrateDatabase(sqlite: SqliteDatabase): void {
     const activityColumns = sqlite
       .prepare("pragma table_info(mcp_activity_calls)")
       .all() as Array<{ name?: string }>;
-    const hasClientId = activityColumns.some((col) => col.name === "client_id");
-    if (!hasClientId) {
+    const existingActivityColumns = new Set(activityColumns.map((col) => col.name));
+    if (!existingActivityColumns.has("client_id")) {
       sqlite.exec("alter table mcp_activity_calls add column client_id text");
     }
+    if (!existingActivityColumns.has("call_id")) {
+      sqlite.exec("alter table mcp_activity_calls add column call_id text");
+    }
+    if (!existingActivityColumns.has("parent_call_id")) {
+      sqlite.exec("alter table mcp_activity_calls add column parent_call_id text");
+    }
+    if (!existingActivityColumns.has("intent")) {
+      sqlite.exec("alter table mcp_activity_calls add column intent text");
+    }
+    if (!existingActivityColumns.has("meta_json")) {
+      sqlite.exec("alter table mcp_activity_calls add column meta_json text");
+    }
+    sqlite.exec(
+      "create index if not exists mcp_activity_calls_call_id_idx on mcp_activity_calls(call_id)",
+    );
 
     const hasOAuthMigration = sqlite
       .prepare("select 1 from devspace_schema_migrations where version = 2")

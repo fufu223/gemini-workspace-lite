@@ -15,20 +15,32 @@ import {
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import express, { type NextFunction, type Request, type Response } from "express";
-import { ActivityStore } from "../engine/activity-store.js";
+import {
+  ACTIVITY_HISTORY_LIMIT,
+  ActivityStore,
+  activityItemFromRow,
+  buildSessionLabel,
+  serializeArgsForStorage,
+  summarizeActionDetail,
+  summarizeActivityText,
+  mapToolIcon,
+  formatLocalTime,
+} from "../engine/activity-store.js";
+import { buildActivityMeta, extractIntent } from "../engine/activity-meta.js";
 import {
   AgyBridge,
   buildServerInstructions,
   type BridgeToolCallResult,
   type ExposedMcpTool,
 } from "../engine/agy-bridge.js";
-import { CodeModeManager, codeModeToolDefinitions } from "../engine/code-mode.js";
+import { CodeModeManager, codeModeToolDefinitions, type CodeModeCallContext, type CodeModeChildToolFinish, type CodeModeChildToolStart, type CodeModeToolGuardResult } from "../engine/code-mode.js";
 import { databasePath, openDatabase, type DatabaseHandle } from "../engine/db/client.js";
 import { callFastTool, fastToolDefinitions, isFastTool } from "../engine/fast-tools.js";
+import { resolveSpillDir } from "../engine/agy-fast/utils/spill.js";
 import type { LoggingConfig } from "../engine/logger.js";
 import { SingleUserOAuthProvider } from "../engine/oauth-provider.js";
 import { buildDefaultDeniedPaths, type PathJailPolicy } from "../engine/path-jail.js";
-import { redactObject } from "../engine/sanitize.js";
+import { redactObject, redactSecrets } from "../engine/sanitize.js";
 import {
   discoverLocalSkills,
   formatSkillsForInstructions,
@@ -40,18 +52,30 @@ import {
   handoffToolDefinitions,
   isHandoffTool,
 } from "../state/handoff-tools.js";
-import { WriteLeaseManager } from "../state/write-lease.js";
+import {
+  ACCOUNT_RECENT_WINDOW_MS,
+  buildAccountSummaries as buildAccountSummaryList,
+  type ClientActivityStat,
+  type RegisteredClientInfo,
+} from "../state/account-summary.js";
+import { formatLeaseConflict, WriteLeaseManager, type ReleaseLeaseFilter } from "../state/write-lease.js";
+import { planToolLease } from "../state/tool-lease.js";
 import {
   LITE_VERSION,
+  type AccountSummary,
   type ActivityItem,
+  type ActivityMeta,
   type ArchivedTaskItem,
   type ConsoleSseEvent,
+  type InFlightToolInfo,
   type JobRecord,
+  type SessionRosterStatus,
   type SessionSummary,
   type SkillSummary,
   type TodoItem,
   type WorkspaceConfig,
   type WorkspaceSnapshot,
+  type WriteLeaseEntry,
   type WriteLeaseInfo,
 } from "../types.js";
 
@@ -61,8 +85,11 @@ const DEFAULT_ACCESS_TOKEN_TTL_SEC = 60 * 60;
 const DEFAULT_REFRESH_TOKEN_TTL_SEC = 30 * 24 * 60 * 60;
 const DEFAULT_REFRESH_TOKEN_GRACE_SEC = 300;
 const DEFAULT_MAX_ACTIVITY_CALLS = 500;
-const ACTIVE_SUBAGENT_WINDOW_MS = 45_000;
-const SUBAGENT_SWEEP_INTERVAL_MS = 5_000;
+const SNAPSHOT_ACTIVITY_PREVIEW = 40;
+const SNAPSHOT_COALESCE_MS = 120;
+const ACTIVE_SESSION_WINDOW_MS = 45_000;
+const SESSION_SWEEP_INTERVAL_MS = 5_000;
+const SESSION_ROSTER_LIMIT = 30;
 
 const DEFAULT_EXPOSED_TOOLS = [
   "read_file",
@@ -84,15 +111,6 @@ const DEFAULT_ALLOWED_REDIRECT_HOSTS = [
 
 const OAUTH_SCOPES = ["gemini-workspace"];
 
-const WRITE_LEASE_TOOLS = new Set([
-  "write_file",
-  "edit_file",
-  "apply_edits",
-  "run_command",
-  "run_checks",
-  "execute",
-]);
-
 const MUTATING_TOOLS = new Set([
   "write_file",
   "edit_file",
@@ -110,12 +128,66 @@ interface ActiveMcpSession {
   lastClientId?: string;
 }
 
+type LeaseGuardDecision =
+  | { ok: true; release?: () => void }
+  | { ok: false; message: string };
+
+interface SessionActivityState {
+  lastToolCallAt: number;
+  inFlight: number;
+  inFlightTools: Map<string, InFlightToolInfo>;
+  lastTool?: string;
+  lastText?: string;
+}
+
+interface SessionMeta {
+  ordinal: number;
+  createdAt: string;
+  clientName: string;
+  clientVersion: string;
+  clientId?: string;
+}
+
+function extractInitializeClientMeta(body: unknown): { name: string; version: string; title: string } {
+  const pick = (item: unknown): { name: string; version: string; title: string } | null => {
+    if (!item || typeof item !== "object") return null;
+    const msg = item as { method?: unknown; params?: unknown };
+    if (msg.method !== "initialize" || !msg.params || typeof msg.params !== "object") return null;
+    const clientInfo = (msg.params as { clientInfo?: unknown }).clientInfo;
+    if (!clientInfo || typeof clientInfo !== "object") return { name: "", version: "", title: "" };
+    const info = clientInfo as Record<string, unknown>;
+    return {
+      name: typeof info.name === "string" ? info.name.slice(0, 80) : "",
+      version: typeof info.version === "string" ? info.version.slice(0, 40) : "",
+      title: typeof info.title === "string" ? info.title.slice(0, 80) : "",
+    };
+  };
+  if (Array.isArray(body)) {
+    for (const item of body) {
+      const m = pick(item);
+      if (m) return m;
+    }
+    return { name: "", version: "", title: "" };
+  }
+  return pick(body) ?? { name: "", version: "", title: "" };
+}
+
+function safeArgsForSummary(args: Record<string, unknown>): string {
+  try {
+    return redactSecrets(JSON.stringify(args ?? {}));
+  } catch {
+    return "{}";
+  }
+}
+
 export interface WorkspaceRuntimeOptions {
   config: WorkspaceConfig;
   stateDir: string;
   ownerToken: string;
   mcpPort: number;
   onEvent?: (event: ConsoleSseEvent) => void;
+  /** Persist an account label supplied on the OAuth authorization form. */
+  persistClientAlias?: (clientId: string, alias: string) => void;
 }
 
 export interface WorkspaceDiagnostics {
@@ -199,41 +271,6 @@ function safeJsonParse<T>(raw: unknown, fallback: T): T {
   }
 }
 
-function mapToolIcon(tool: string): string {
-  switch (tool) {
-    case "save_handoff":
-    case "update_plan":
-      return "bookmark";
-    case "resume_work":
-      return "orbit";
-    case "run_command":
-    case "run_checks":
-      return "terminal";
-    case "edit_file":
-    case "write_file":
-    case "apply_edits":
-      return "filePen";
-    case "read_file":
-    case "read_slices":
-    case "quick_outline":
-    case "batch_search":
-      return "fileText";
-    case "manage_task":
-      return "stop";
-    default:
-      return "activity";
-  }
-}
-
-function formatLocalTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso.slice(11, 19) || "00:00:00";
-  const hh = String(date.getHours()).padStart(2, "0");
-  const mm = String(date.getMinutes()).padStart(2, "0");
-  const ss = String(date.getSeconds()).padStart(2, "0");
-  return `${hh}:${mm}:${ss}`;
-}
-
 function formatElapsedSafe(startedAtIso: string, endedAtIso?: string | null): string {
   const startMs = Date.parse(startedAtIso);
   if (!Number.isFinite(startMs)) return "0s";
@@ -246,22 +283,6 @@ function formatElapsedSafe(startedAtIso: string, endedAtIso?: string | null): st
   const secs = secsInt % 60;
   if (hours > 0) return `${hours}h${mins}m${secs}s`;
   return `${mins}m${secs}s`;
-}
-
-function summarizeArgsText(tool: string, argsJson: string): string {
-  const args = safeJsonParse<Record<string, unknown>>(argsJson, {});
-  const pick = (key: string) => (typeof args[key] === "string" && args[key] ? String(args[key]) : "");
-  const raw =
-    pick("Path")
-    || pick("CommandLine")
-    || pick("task_title")
-    || pick("title")
-    || pick("cwd")
-    || pick("code")
-    || pick("execution_id");
-  if (!raw) return tool;
-  const compact = raw.replace(/\s+/g, " ").trim();
-  return `${tool} ${compact.length > 100 ? `${compact.slice(0, 99)}…` : compact}`;
 }
 
 function toSkillSummaries(skills: readonly DiscoveredSkill[]): SkillSummary[] {
@@ -294,11 +315,72 @@ function tableExists(sqlite: DatabaseSync, tableName: string): boolean {
   return Boolean(row);
 }
 
+function accountStatusSignature(accounts: readonly AccountSummary[]): string {
+  return accounts
+    .map(
+      (a) =>
+        `${a.clientId}:${a.status}:${a.openSessions}:${a.activeSessions}:${a.heldLeases.length}:${a.currentTools.map((t) => t.tool).join(",")}`,
+    )
+    .join("|");
+}
+
 function hasColumn(sqlite: DatabaseSync, tableName: string, columnName: string): boolean {
   const cols = sqlite
     .prepare(`PRAGMA table_info(${tableName})`)
     .all() as Array<{ name?: string }>;
   return cols.some((c) => c.name === columnName);
+}
+
+function activitySelectColumns(sqlite: DatabaseSync, withClientId: boolean): string {
+  const cols = [
+    "id",
+    "created_at",
+    "mcp_session_id",
+    ...(withClientId ? ["client_id"] : []),
+    "tool",
+    "args_json",
+    "output_preview",
+    "duration_ms",
+    "is_error",
+  ];
+  for (const optional of ["call_id", "parent_call_id", "intent", "meta_json"]) {
+    if (hasColumn(sqlite, "mcp_activity_calls", optional)) cols.push(optional);
+  }
+  return cols.join(", ");
+}
+
+function readRegisteredClientsReadOnly(sqlite: DatabaseSync): RegisteredClientInfo[] {
+  if (!tableExists(sqlite, "oauth_clients")) return [];
+  try {
+    const rows = sqlite
+      .prepare(
+        `SELECT client_id, client_json, issued_at
+         FROM oauth_clients
+         ORDER BY issued_at DESC, client_id ASC`,
+      )
+      .all() as Array<{ client_id?: string; client_json?: string; issued_at?: number }>;
+    return rows.map((row) => {
+      let clientName: string | undefined;
+      try {
+        const parsed = JSON.parse(String(row.client_json ?? "{}")) as { client_name?: unknown };
+        if (typeof parsed?.client_name === "string" && parsed.client_name.trim()) {
+          clientName = parsed.client_name.trim();
+        }
+      } catch {
+        // Ignore malformed legacy metadata.
+      }
+      const issuedSec = Number(row.issued_at);
+      return {
+        clientId: String(row.client_id ?? ""),
+        ...(clientName ? { clientName } : {}),
+        issuedAt: Number.isFinite(issuedSec) && issuedSec > 0
+          ? new Date(issuedSec * 1000).toISOString()
+          : "",
+      };
+    }).filter((item) => Boolean(item.clientId));
+  } catch {
+    return [];
+  }
 }
 
 export class WorkspaceRuntime {
@@ -311,6 +393,7 @@ export class WorkspaceRuntime {
   private readonly readOnly: boolean;
   private readonly pathJailPolicy: PathJailPolicy;
   private readonly onEvent?: (event: ConsoleSseEvent) => void;
+  private readonly persistClientAlias?: (clientId: string, alias: string) => void;
   private readonly db: DatabaseHandle;
   private readonly activityStore: ActivityStore;
   private readonly bridge: AgyBridge;
@@ -323,10 +406,14 @@ export class WorkspaceRuntime {
   private readonly authRoutersByHost = new Map<string, express.RequestHandler>();
   private readonly bearerAuthByHost = new Map<string, express.RequestHandler>();
   private readonly sessions = new Map<string, ActiveMcpSession>();
-  private readonly sessionActivity = new Map<string, { lastToolCallAt: number; inFlight: number }>();
+  private readonly sessionActivity = new Map<string, SessionActivityState>();
+  private readonly sessionMeta = new Map<string, SessionMeta>();
+  private nextSessionOrdinal = 1;
   private readonly startedAt = new Date().toISOString();
   private subagentSweepTimer?: NodeJS.Timeout;
-  private lastReportedSubagents = 0;
+  private snapshotTimer?: NodeJS.Timeout;
+  private lastReportedActiveTotal = 0;
+  private lastAccountStatusSignature = "";
   private cachedTools: ExposedMcpTool[] = [];
   private closed = false;
 
@@ -339,9 +426,11 @@ export class WorkspaceRuntime {
       readOnly: Boolean(options.config.readOnly),
       pathJail: options.config.pathJail !== false,
       clientAliases: options.config.clientAliases ? { ...options.config.clientAliases } : {},
+      sessionAliases: options.config.sessionAliases ? { ...options.config.sessionAliases } : {},
     };
     this.stateDir = options.stateDir;
     this.onEvent = options.onEvent;
+    this.persistClientAlias = options.persistClientAlias;
     this.allHosts = collectAllHosts(this.config);
     this.primaryHost = this.allHosts[0] ?? this.config.host.trim().toLowerCase();
     this.readOnly = Boolean(this.config.readOnly);
@@ -356,9 +445,12 @@ export class WorkspaceRuntime {
       disabledSkills: this.config.disabledSkills ?? [],
     });
 
+    const spillDir = resolveSpillDir();
     const readOnlyDirs = uniqueStrings([
       ...this.discoveredSkills.map((s) => dirname(s.path)),
       ...this.config.skillPaths,
+      // agy-fast spills oversized tool output here and tells the model to read it with read_file.
+      ...(spillDir ? [spillDir] : []),
     ]);
 
     this.pathJailPolicy = {
@@ -396,18 +488,22 @@ export class WorkspaceRuntime {
       logging,
     );
 
+    this.writeLease = new WriteLeaseManager({
+      ttlMs: this.config.writeLeaseTtlMs,
+      onChange: () => this.emitWorkspaceSnapshot(),
+    });
+
     // When readOnly is enabled, force-disable Code Mode.
     if (this.config.codeMode !== false && !this.readOnly) {
       this.codeMode = new CodeModeManager(this.bridge, DEFAULT_HOLD_MS, {
         readOnly: this.readOnly,
         pathJail: this.pathJailPolicy,
+        beforeToolCall: (clientId, toolName, toolArgs) =>
+          this.acquireToolLease(clientId, toolName, toolArgs),
+        onChildToolStart: (info) => this.handleChildActivityStart(info),
+        onChildToolFinish: (info) => this.handleChildActivityFinish(info),
       });
     }
-
-    this.writeLease = new WriteLeaseManager({
-      ttlMs: this.config.writeLeaseTtlMs,
-      onChange: () => this.emitWorkspaceSnapshot(),
-    });
 
     this.handoffStore = new HandoffStore({
       workspaceDir: this.config.path,
@@ -438,6 +534,16 @@ export class WorkspaceRuntime {
         scopes: OAUTH_SCOPES,
         allowedResourceUrls,
         allowedRedirectHosts: DEFAULT_ALLOWED_REDIRECT_HOSTS,
+        onClientAuthorized: (clientId, accountLabel) => {
+          const clean = (accountLabel ?? "").trim();
+          if (!clean) return;
+          try {
+            this.persistClientAlias?.(clientId, clean);
+          } catch {
+            // Keep the in-memory alias even if config persistence fails transiently.
+          }
+          this.updateClientAliases({ ...(this.config.clientAliases ?? {}), [clientId]: clean });
+        },
       },
       primaryResourceServerUrl,
       this.stateDir,
@@ -529,7 +635,7 @@ export class WorkspaceRuntime {
         pathJail: this.pathJailPolicy.enabled,
         codeMode: Boolean(this.codeMode),
         toolsCount: this.cachedTools.length,
-        activeSessions: this.getActiveSessionCount(),
+        activeSessions: this.getOpenSessionCount(),
         skillsCount: this.discoveredSkills.length,
       });
     });
@@ -594,7 +700,13 @@ export class WorkspaceRuntime {
         });
         return;
       }
-      if (clientId) existing.lastClientId = clientId;
+      if (clientId && existing.lastClientId !== clientId) {
+        const previousClientId = existing.lastClientId;
+        existing.lastClientId = clientId;
+        const meta = this.sessionMeta.get(sessionId);
+        if (meta) meta.clientId = clientId;
+        if (previousClientId) this.maybeReleaseClientLeasesAfterClose(previousClientId);
+      }
       await existing.transport.handleRequest(req, res, req.body);
       if (req.method === "DELETE") {
         await this.dropSession(sessionId);
@@ -603,12 +715,20 @@ export class WorkspaceRuntime {
     }
 
     if (req.method === "POST" && isInitializeBody(req.body)) {
+      const initClient = extractInitializeClientMeta(req.body);
       const sessionHolder: { entry?: ActiveMcpSession } = {};
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: () => randomUUID(),
         onsessioninitialized: (newSessionId) => {
           if (sessionHolder.entry) {
             this.sessions.set(newSessionId, sessionHolder.entry);
+            this.sessionMeta.set(newSessionId, {
+              ordinal: this.nextSessionOrdinal++,
+              createdAt: new Date().toISOString(),
+              clientName: initClient.title || initClient.name,
+              clientVersion: initClient.version,
+              ...(clientId ? { clientId } : {}),
+            });
             this.emitWorkspaceSnapshot();
           }
         },
@@ -633,6 +753,7 @@ export class WorkspaceRuntime {
             this.sessionActivity.delete(sid);
           }
           this.bridge.dropMcpSession(sid);
+          this.maybeReleaseClientLeasesAfterClose(entry.lastClientId ?? this.sessionMeta.get(sid)?.clientId);
           this.emitWorkspaceSnapshot();
         }
       };
@@ -702,35 +823,65 @@ export class WorkspaceRuntime {
       const sessionId = getSessionId();
       const activityKey = sessionId || "stateless";
       const clientId = extra.authInfo?.clientId ?? getFallbackClientId();
-      const clientAlias = (clientId && this.config.clientAliases?.[clientId]) || clientId || "";
+      const customAlias = (clientId && this.config.clientAliases?.[clientId]) || "";
+      const clientAlias = this.resolveClientAlias(clientId, customAlias);
       const startMs = Date.now();
+      const startedAt = new Date(startMs).toISOString();
+      const callId = randomUUID();
+      const argsJson = serializeArgsForStorage(args);
+      const actionSummary = (
+        summarizeActionDetail(toolName, argsJson)
+        || summarizeActivityText(toolName, argsJson)
+      ).slice(0, 120);
+      const intent = extractIntent(args);
 
-      const tracked = this.sessionActivity.get(activityKey) ?? { lastToolCallAt: startMs, inFlight: 0 };
+      const tracked: SessionActivityState = this.sessionActivity.get(activityKey) ?? {
+        lastToolCallAt: startMs,
+        inFlight: 0,
+        inFlightTools: new Map<string, InFlightToolInfo>(),
+      };
       tracked.inFlight += 1;
       tracked.lastToolCallAt = startMs;
+      tracked.lastTool = toolName;
+      tracked.lastText = actionSummary;
+      tracked.inFlightTools.set(callId, {
+        tool: toolName,
+        summary: actionSummary,
+        startedAt,
+      });
       this.sessionActivity.set(activityKey, tracked);
+
+      // Emit the live "start" card immediately; the matching "finish" event reuses callId.
+      this.emitEvent(
+        "activity",
+        this.buildLiveActivityStart({
+          callId,
+          toolName,
+          sessionKey: activityKey,
+          clientId,
+          customAlias,
+          args,
+          startedAt,
+        }),
+      );
       this.emitWorkspaceSnapshot();
 
       let result: BridgeToolCallResult;
+      let leaseGuard: LeaseGuardDecision = { ok: true };
       try {
-        if (WRITE_LEASE_TOOLS.has(toolName)) {
-          const leaseRes = this.writeLease.acquireOrCheck(clientId, clientAlias);
-          if (!leaseRes.ok) {
-            const holderName = leaseRes.holder.holderAlias || leaseRes.holder.holderClientId;
-            result = {
-              content: [
-                {
-                  type: "text",
-                  text: `工作区当前由“${holderName}”持有写入租约（有效期至 ${leaseRes.holder.expiresAt}），请等待对方完成或前往控制台手动释放租约后再执行写入操作。`,
-                },
-              ],
-              isError: true,
-            };
-          } else {
-            result = await this.dispatchToolCall(sessionId, toolName, args);
-          }
+        leaseGuard = this.acquireToolLease(clientId, toolName, args);
+        if (!leaseGuard.ok) {
+          result = {
+            content: [{ type: "text", text: leaseGuard.message }],
+            isError: true,
+          };
         } else {
-          result = await this.dispatchToolCall(sessionId, toolName, args);
+          if (leaseGuard.release) this.emitWorkspaceSnapshot();
+          result = await this.dispatchToolCall(sessionId, toolName, args, {
+            ...(clientId ? { clientId } : {}),
+            ...(clientAlias ? { clientAlias } : {}),
+            callId,
+          });
         }
       } catch (err) {
         result = {
@@ -743,11 +894,22 @@ export class WorkspaceRuntime {
           isError: true,
         };
       } finally {
+        try {
+          if (leaseGuard.ok) leaseGuard.release?.();
+        } catch {
+          // Ignore lease release failures here; bookkeeping already ran.
+        }
         const current = this.sessionActivity.get(activityKey);
         if (current) {
           current.inFlight = Math.max(0, current.inFlight - 1);
           current.lastToolCallAt = Date.now();
+          current.inFlightTools.delete(callId);
         }
+      }
+
+      // A successful save_handoff ends this account's phase; release all of its leases.
+      if (toolName === "save_handoff" && !result.isError) {
+        this.writeLease.releaseByClient(clientId ?? "anonymous");
       }
 
       const durationMs = Date.now() - startMs;
@@ -758,15 +920,18 @@ export class WorkspaceRuntime {
       const activity = this.activityStore.recordCall({
         mcpSessionId: sessionId,
         clientId,
+        ...(customAlias ? { clientAlias: customAlias } : {}),
         tool: toolName,
         args,
         outputText,
         durationMs,
         isError: Boolean(result.isError),
+        callId,
+        ...(intent ? { intent } : {}),
       });
 
       this.handoffStore.recordClientActivity(clientId, toolName);
-      this.emitEvent("activity", activity);
+      this.emitEvent("activity", { ...activity, phase: "finish" as const });
 
       if (MUTATING_TOOLS.has(toolName)) {
         if (toolName === "save_handoff" || toolName === "update_plan") {
@@ -788,16 +953,132 @@ export class WorkspaceRuntime {
     return server;
   }
 
+  private resolveClientAlias(clientId: string | undefined, customAlias?: string): string {
+    const id = (clientId ?? "").trim();
+    if (customAlias && customAlias.trim()) return customAlias.trim();
+    if (!id) return "";
+    return (this.config.clientAliases?.[id] ?? "").trim() || id;
+  }
+
+  private acquireToolLease(
+    clientId: string | undefined,
+    toolName: string,
+    args: Record<string, unknown> | undefined,
+  ): LeaseGuardDecision {
+    // readOnly blocks every write tool before execution; never create phantom leases there.
+    if (this.readOnly) return { ok: true };
+    const plan = planToolLease(toolName, args, this.config.path);
+    if (!plan || plan.targets.length === 0) return { ok: true };
+    const alias = this.resolveClientAlias(clientId);
+    const res = this.writeLease.acquireMany(clientId, alias, plan.targets);
+    if (!res.ok) {
+      return { ok: false, message: formatLeaseConflict(res.conflict) };
+    }
+    let released = false;
+    return {
+      ok: true,
+      release: () => {
+        if (released) return;
+        released = true;
+        for (const handle of res.leases) handle.release();
+      },
+    };
+  }
+
+  private buildLiveActivityStart(params: {
+    callId: string;
+    parentCallId?: string;
+    toolName: string;
+    sessionKey: string;
+    clientId?: string;
+    customAlias?: string;
+    args: Record<string, unknown>;
+    startedAt: string;
+  }): ActivityItem {
+    const argsJson = serializeArgsForStorage(params.args);
+    const intent = extractIntent(params.args);
+    const clientId = params.clientId?.trim() || undefined;
+    const customAlias = (params.customAlias ?? "").trim();
+    return {
+      id: `live:${params.callId}`,
+      callId: params.callId,
+      ...(params.parentCallId ? { parentCallId: params.parentCallId } : {}),
+      ...(intent ? { intent } : {}),
+      time: formatLocalTime(params.startedAt),
+      createdAt: params.startedAt,
+      tool: params.toolName,
+      icon: mapToolIcon(params.toolName),
+      session: params.sessionKey,
+      ...(clientId ? { clientId } : {}),
+      ...(customAlias && clientId && customAlias !== clientId ? { clientAlias: customAlias } : {}),
+      text: summarizeActivityText(params.toolName, argsJson),
+      state: "run",
+      meta: buildActivityMeta(params.toolName, params.args, "", false),
+      detail: "",
+      argsPreview: argsJson.slice(0, 4_000),
+      outputPreview: "",
+      durationMs: 0,
+      isError: false,
+      phase: "start",
+    };
+  }
+
+  private handleChildActivityStart(info: CodeModeChildToolStart): void {
+    const clientId = info.clientId?.trim() || undefined;
+    const customAlias = clientId ? (this.config.clientAliases?.[clientId] ?? "") : "";
+    try {
+      this.emitEvent(
+        "activity",
+        this.buildLiveActivityStart({
+          callId: info.callId,
+          ...(info.parentCallId ? { parentCallId: info.parentCallId } : {}),
+          toolName: info.tool,
+          sessionKey: info.mcpSessionId,
+          clientId,
+          customAlias,
+          args: info.args,
+          startedAt: info.startedAt,
+        }),
+      );
+    } catch {
+      // Hook failures must not break Code Mode scripts.
+    }
+  }
+
+  private handleChildActivityFinish(info: CodeModeChildToolFinish): void {
+    try {
+      const clientId = info.clientId?.trim() || undefined;
+      const customAlias = clientId ? (this.config.clientAliases?.[clientId] ?? "") : "";
+      const activity = this.activityStore.recordCall({
+        mcpSessionId: info.mcpSessionId,
+        clientId,
+        ...(customAlias ? { clientAlias: customAlias } : {}),
+        tool: info.tool,
+        args: info.args,
+        outputText: info.outputText,
+        durationMs: info.durationMs,
+        isError: info.isError,
+        callId: info.callId,
+        ...(info.parentCallId ? { parentCallId: info.parentCallId } : {}),
+      });
+      this.emitEvent("activity", { ...activity, phase: "finish" as const });
+      this.emitWorkspaceSnapshot();
+    } catch {
+      // Hook failures must not break Code Mode scripts.
+    }
+  }
+
   private async dispatchToolCall(
     sessionId: string | undefined,
     toolName: string,
     args: Record<string, unknown>,
+    context?: CodeModeCallContext,
   ): Promise<BridgeToolCallResult> {
     if (isHandoffTool(toolName)) {
       return callHandoffTool(this.handoffStore, toolName, args);
     }
     if (this.codeMode?.isCodeModeTool(toolName)) {
-      return this.codeMode.callTool(sessionId, toolName, args);
+      return this.codeMode.callTool(sessionId, toolName, args, context);
     }
     if (isFastTool(toolName)) {
       return callFastTool(toolName, args, {
@@ -817,6 +1098,7 @@ export class WorkspaceRuntime {
       this.sessionActivity.delete(sessionId);
     }
     this.bridge.dropMcpSession(sessionId);
+    this.maybeReleaseClientLeasesAfterClose(entry.lastClientId ?? this.sessionMeta.get(sessionId)?.clientId);
     try {
       await entry.transport.close();
     } catch {
@@ -830,7 +1112,19 @@ export class WorkspaceRuntime {
     this.emitWorkspaceSnapshot();
   }
 
-  private getActiveSessionCount(): number {
+  /** Release all leases of an account once its last open MCP session closed. */
+  private maybeReleaseClientLeasesAfterClose(clientId: string | undefined): void {
+    const id = (clientId ?? "").trim();
+    if (!id) return;
+    for (const [sid, entry] of this.sessions.entries()) {
+      const holder = entry.lastClientId ?? this.sessionMeta.get(sid)?.clientId;
+      if (holder === id) return;
+    }
+    const released = this.writeLease.releaseByClient(id);
+    if (released > 0) this.emitWorkspaceSnapshot();
+  }
+
+  private getOpenSessionCount(): number {
     return Math.max(this.sessions.size, this.bridge.activeSessionCount());
   }
 
@@ -840,21 +1134,135 @@ export class WorkspaceRuntime {
       ids.add(sid);
     }
     for (const [key, act] of this.sessionActivity.entries()) {
-      if (act.inFlight > 0 || now - act.lastToolCallAt <= ACTIVE_SUBAGENT_WINDOW_MS) {
+      if (act.inFlight > 0 || now - act.lastToolCallAt <= ACTIVE_SESSION_WINDOW_MS) {
         ids.add(key);
       }
     }
     return ids;
   }
 
-  private getActiveSubagentCount(now = Date.now()): number {
+  /** Sessions currently executing a tool or that called a tool within the recent window. */
+  private getRecentActiveSessionCount(now = Date.now()): number {
     let count = 0;
     for (const act of this.sessionActivity.values()) {
-      if (act.inFlight > 0 || now - act.lastToolCallAt <= ACTIVE_SUBAGENT_WINDOW_MS) {
+      if (act.inFlight > 0 || now - act.lastToolCallAt <= ACTIVE_SESSION_WINDOW_MS) {
         count += 1;
       }
     }
     return count;
+  }
+
+  private isSessionRecentlyActive(act: SessionActivityState | undefined, now: number): boolean {
+    return Boolean(act && (act.inFlight > 0 || now - act.lastToolCallAt <= ACTIVE_SESSION_WINDOW_MS));
+  }
+
+  private buildSessionSummaries(now: number): SessionSummary[] {
+    const clientAliases = this.config.clientAliases ?? {};
+    const sessionAliases = this.config.sessionAliases ?? {};
+    const liveState = (sessionId: string, meta: SessionMeta | undefined) => {
+      const act = this.sessionActivity.get(sessionId);
+      const running = Boolean(act && act.inFlight > 0);
+      const recent = running || this.isSessionRecentlyActive(act, now);
+      const label = buildSessionLabel(sessionId, sessionAliases[sessionId], meta?.ordinal);
+      return { act, running, recent, label };
+    };
+
+    const base = this.activityStore.getSessionSummaries(
+      clientAliases,
+      this.getActiveSessionIds(now),
+      sessionAliases,
+    );
+    const roster: SessionSummary[] = [];
+    const seen = new Set<string>();
+
+    for (const s of base) {
+      seen.add(s.sessionId);
+      const meta = this.sessionMeta.get(s.sessionId);
+      const live = liveState(s.sessionId, meta);
+      const isOpen = this.sessions.has(s.sessionId);
+      const status: SessionRosterStatus = live.running
+        ? "running"
+        : live.recent
+          ? "recent"
+          : isOpen
+            ? "connected"
+            : "idle";
+      roster.push({
+        ...s,
+        label: live.label.label,
+        labelSource: live.label.labelSource,
+        status,
+        active: live.running || live.recent,
+        inFlight: live.act ? live.act.inFlight : 0,
+        currentTools: live.running && live.act ? [...live.act.inFlightTools.values()] : [],
+        lastTool: live.act?.lastTool || s.lastTool,
+        lastText: live.act?.lastText || s.lastText,
+        ...(meta?.clientName ? { clientName: meta.clientName } : {}),
+        ...(meta?.clientVersion ? { clientVersion: meta.clientVersion } : {}),
+      });
+    }
+
+    // Open sessions that have not recorded a tool call yet.
+    for (const [sid, entry] of this.sessions.entries()) {
+      if (seen.has(sid)) continue;
+      seen.add(sid);
+      const meta = this.sessionMeta.get(sid);
+      const live = liveState(sid, meta);
+      const clientId = entry.lastClientId ?? "";
+      const clientAlias = clientId ? (clientAliases[clientId] ?? clientId) : "";
+      const status: SessionRosterStatus = live.running
+        ? "running"
+        : live.recent
+          ? "recent"
+          : "connected";
+      roster.push({
+        sessionId: sid,
+        clientId,
+        clientAlias: clientAlias || clientId,
+        calls: 0,
+        errors: 0,
+        lastAt: meta?.createdAt ?? "",
+        active: live.running || live.recent,
+        label: live.label.label,
+        labelSource: live.label.labelSource,
+        status,
+        inFlight: live.act ? live.act.inFlight : 0,
+        currentTools: live.running && live.act ? [...live.act.inFlightTools.values()] : [],
+        lastTool: live.act?.lastTool ?? "",
+        lastText: live.act?.lastText ?? "",
+        ...(meta?.clientName ? { clientName: meta.clientName } : {}),
+        ...(meta?.clientVersion ? { clientVersion: meta.clientVersion } : {}),
+      });
+    }
+
+    // Activity keys not covered above (e.g. "stateless" fallback calls).
+    for (const [key, act] of this.sessionActivity.entries()) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const running = act.inFlight > 0;
+      const recent = running || this.isSessionRecentlyActive(act, now);
+      const label = buildSessionLabel(key, key === "stateless" ? undefined : sessionAliases[key]);
+      roster.push({
+        sessionId: key,
+        clientId: "",
+        clientAlias: "",
+        calls: 0,
+        errors: 0,
+        lastAt: new Date(act.lastToolCallAt).toISOString(),
+        active: running || recent,
+        label: label.label,
+        labelSource: label.labelSource,
+        status: running ? "running" : recent ? "recent" : "connected",
+        inFlight: act.inFlight,
+        currentTools: running ? [...act.inFlightTools.values()] : [],
+        lastTool: act.lastTool ?? "",
+        lastText: act.lastText ?? "",
+      });
+    }
+
+    const rank: Record<SessionRosterStatus, number> = { running: 0, recent: 1, connected: 2, idle: 3 };
+    roster.sort((a, b) => rank[a.status] - rank[b.status] || b.lastAt.localeCompare(a.lastAt));
+    return roster.slice(0, SESSION_ROSTER_LIMIT);
   }
 
   private startSubagentSweep(): void {
@@ -864,18 +1272,55 @@ export class WorkspaceRuntime {
       const now = Date.now();
       let pruned = false;
       for (const [key, act] of this.sessionActivity.entries()) {
-        if (act.inFlight === 0 && now - act.lastToolCallAt > ACTIVE_SUBAGENT_WINDOW_MS) {
+        if (act.inFlight === 0 && now - act.lastToolCallAt > ACTIVE_SESSION_WINDOW_MS) {
           this.sessionActivity.delete(key);
           pruned = true;
         }
       }
       const runningJobs = this.handoffStore.getJobs().filter((j) => j.running).length;
-      const currentSubagents = Math.max(this.getActiveSubagentCount(now), runningJobs);
-      if (pruned || currentSubagents !== this.lastReportedSubagents) {
+      const currentTotal = this.getRecentActiveSessionCount(now) + runningJobs;
+      const leasePruned = this.writeLease.pruneExpired(now);
+      const sessionSummaries = this.buildSessionSummaries(now);
+      const accountSummaries = this.buildAccountSummariesLive(now, sessionSummaries);
+      const accountSignature = accountStatusSignature(accountSummaries);
+      if (
+        pruned
+        || leasePruned
+        || currentTotal !== this.lastReportedActiveTotal
+        || accountSignature !== this.lastAccountStatusSignature
+      ) {
+        this.lastAccountStatusSignature = accountSignature;
         this.emitWorkspaceSnapshot();
       }
-    }, SUBAGENT_SWEEP_INTERVAL_MS);
+    }, SESSION_SWEEP_INTERVAL_MS);
     this.subagentSweepTimer.unref?.();
+  }
+
+  private buildAccountSummariesLive(
+    now: number,
+    sessionSummaries: SessionSummary[],
+    leases?: readonly WriteLeaseEntry[],
+  ): AccountSummary[] {
+    const registered: RegisteredClientInfo[] = this.oauthProvider.listRegisteredClients();
+    const activityStats: ClientActivityStat[] = this.activityStore.getClientStats();
+    const leaseList = leases ?? this.writeLease.getLeases(now);
+    const openSessionIds = new Set<string>(this.sessions.keys());
+    const knownClientIds = new Set<string>();
+    for (const [sid, entry] of this.sessions.entries()) {
+      const cid = entry.lastClientId ?? this.sessionMeta.get(sid)?.clientId;
+      if (cid) knownClientIds.add(cid);
+    }
+    return buildAccountSummaryList({
+      registered,
+      activityStats,
+      sessions: sessionSummaries,
+      leases: leaseList,
+      openSessionIds,
+      clientAliases: this.config.clientAliases ?? {},
+      now,
+      knownClientIds,
+      activeWindowMs: ACCOUNT_RECENT_WINDOW_MS,
+    });
   }
 
   updateClientAliases(aliases: Record<string, string>): void {
@@ -884,11 +1329,21 @@ export class WorkspaceRuntime {
     this.emitWorkspaceSnapshot();
   }
 
-  releaseWriteLease(): WorkspaceSnapshot {
-    this.writeLease.forceRelease();
-    const snap = this.getSnapshot();
-    this.emitEvent("workspace", snap);
-    return snap;
+  updateSessionAliases(aliases: Record<string, string>): void {
+    this.config.sessionAliases = { ...aliases };
+    this.emitWorkspaceSnapshot();
+  }
+
+  releaseWriteLease(filter?: ReleaseLeaseFilter): WorkspaceSnapshot {
+    const hasFilter = Boolean(
+      filter && (filter.clientId?.trim() || filter.path?.trim() || filter.scope),
+    );
+    if (hasFilter) {
+      this.writeLease.releaseLeases(filter);
+    } else {
+      this.writeLease.forceRelease();
+    }
+    return this.emitWorkspaceSnapshotNow();
   }
 
   getArchivedTasks(limit = 50): ArchivedTaskItem[] {
@@ -898,9 +1353,7 @@ export class WorkspaceRuntime {
   restoreArchivedTask(taskId: number): WorkspaceSnapshot | null {
     const restored = this.handoffStore.restoreArchivedTask(taskId);
     if (!restored) return null;
-    const snap = this.getSnapshot();
-    this.emitEvent("workspace", snap);
-    return snap;
+    return this.emitWorkspaceSnapshotNow();
   }
 
   getDiagnostics(): WorkspaceDiagnostics {
@@ -922,7 +1375,7 @@ export class WorkspaceRuntime {
       codeMode: Boolean(this.codeMode),
       toolsCount: this.cachedTools.length,
       activeSessions: snap.sessions,
-      activeSubagents: snap.subagents,
+      activeSubagents: snap.activeSessions,
       skillsCount: this.discoveredSkills.length,
       disabledSkills: [...(this.config.disabledSkills ?? [])],
       writeLease: snap.writeLease,
@@ -936,25 +1389,43 @@ export class WorkspaceRuntime {
     });
   }
 
+  /** Full recent activity history for the activity page (up to the store's prune limit). */
+  getActivities(limit = 300): ActivityItem[] {
+    return this.activityStore.toActivityItems(limit, this.config.clientAliases);
+  }
+
   getSnapshot(): WorkspaceSnapshot {
     const active = this.handoffStore.getActiveTask();
     const auto = this.handoffStore.getCachedAutoSnapshot();
     const lastClient = this.handoffStore.getLastClient();
     const jobs = this.handoffStore.getJobs();
-    const activities = this.activityStore.toActivityItems(40);
-    const activeSessions = this.getActiveSessionCount();
+    const activities = this.activityStore.toActivityItems(
+      SNAPSHOT_ACTIVITY_PREVIEW,
+      this.config.clientAliases,
+    );
+    const activityTotal = Math.min(this.activityStore.countCalls(), ACTIVITY_HISTORY_LIMIT);
+    const openSessions = this.getOpenSessionCount();
     const now = Date.now();
     const runningJobs = jobs.filter((j) => j.running).length;
-    const activeSubagents = this.getActiveSubagentCount(now);
-    const subagents = Math.max(activeSubagents, runningJobs);
-    this.lastReportedSubagents = subagents;
-    const isBusy = subagents > 0 || this.bridge.inFlightToolCount() > 0;
+    const activeSessionCount = this.getRecentActiveSessionCount(now);
+    const subagents = activeSessionCount;
+    this.lastReportedActiveTotal = activeSessionCount + runningJobs;
+    const isBusy = activeSessionCount > 0 || runningJobs > 0 || this.bridge.inFlightToolCount() > 0;
     const todos = active?.todos ?? [];
     const { progress, progressText } = formatProgress(todos, active?.status);
-    const sessionSummaries = this.activityStore.getSessionSummaries(
-      this.config.clientAliases ?? {},
-      this.getActiveSessionIds(now),
-    );
+    const sessionSummaries = this.buildSessionSummaries(now);
+    const writeLeases = this.writeLease.getLeases(now);
+    const primaryLease = writeLeases[0];
+    const writeLease: WriteLeaseInfo | null = primaryLease
+      ? {
+          holderClientId: primaryLease.holderClientId,
+          holderAlias: primaryLease.holderAlias,
+          acquiredAt: primaryLease.acquiredAt,
+          expiresAt: primaryLease.expiresAt,
+        }
+      : null;
+    const accountSummaries = this.buildAccountSummariesLive(now, sessionSummaries, writeLeases);
+    this.lastAccountStatusSignature = accountStatusSignature(accountSummaries);
 
     return {
       id: this.config.id,
@@ -963,8 +1434,10 @@ export class WorkspaceRuntime {
       host: this.config.host,
       aliasHosts: [...(this.config.aliasHosts ?? [])],
       status: isBusy ? "running" : "idle",
-      sessions: activeSessions,
+      sessions: openSessions,
       subagents,
+      activeSessions: activeSessionCount,
+      runningJobs,
       updated: active?.updatedAt || activities[0]?.createdAt || this.startedAt,
       lastClient: lastClient.clientId,
       clientAlias: lastClient.clientAlias,
@@ -977,35 +1450,35 @@ export class WorkspaceRuntime {
       jobs,
       skills: toSkillSummaries(this.discoveredSkills),
       activities,
+      activityTotal,
       progress,
       progressText,
       readOnly: this.readOnly,
       pathJail: this.pathJailPolicy.enabled,
       codeMode: Boolean(this.codeMode),
-      writeLease: this.writeLease.getLease(now),
+      writeLease,
+      writeLeases,
       archivedCount: this.handoffStore.countArchivedTasks(),
       sessionSummaries,
+      accountSummaries,
     };
   }
 
   archiveTask(): WorkspaceSnapshot {
     this.handoffStore.archiveActiveTask();
-    const snap = this.getSnapshot();
-    this.emitEvent("workspace", snap);
-    return snap;
+    return this.emitWorkspaceSnapshotNow();
   }
 
   async terminateJob(jobId: string): Promise<WorkspaceSnapshot> {
     await this.bridge.taskRegistry.terminateById(jobId);
-    const snap = this.getSnapshot();
-    this.emitEvent("workspace", snap);
-    return snap;
+    return this.emitWorkspaceSnapshotNow();
   }
 
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
 
+    this.clearSnapshotTimer();
     if (this.subagentSweepTimer) {
       clearInterval(this.subagentSweepTimer);
       this.subagentSweepTimer = undefined;
@@ -1046,13 +1519,42 @@ export class WorkspaceRuntime {
     });
   }
 
-  private emitWorkspaceSnapshot(): void {
-    if (this.closed || !this.onEvent) return;
-    try {
-      this.emitEvent("workspace", this.getSnapshot());
-    } catch {
-      // Never let listener/snapshot failures interrupt MCP request handling.
+  private clearSnapshotTimer(): void {
+    if (this.snapshotTimer) {
+      clearTimeout(this.snapshotTimer);
+      this.snapshotTimer = undefined;
     }
+  }
+
+  /** Take a fresh snapshot, cancel any pending coalesced broadcast, and emit it immediately. */
+  private emitWorkspaceSnapshotNow(): WorkspaceSnapshot {
+    this.clearSnapshotTimer();
+    const snap = this.getSnapshot();
+    try {
+      this.emitEvent("workspace", snap);
+    } catch {
+      // Never let listener failures interrupt MCP request handling.
+    }
+    return snap;
+  }
+
+  /**
+   * Coalesce bursty snapshot broadcasts (a single tool call can request several)
+   * into one event per SNAPSHOT_COALESCE_MS window. The snapshot is taken when the
+   * timer fires so the latest state is always sent.
+   */
+  private emitWorkspaceSnapshot(): void {
+    if (this.closed || !this.onEvent || this.snapshotTimer) return;
+    this.snapshotTimer = setTimeout(() => {
+      this.snapshotTimer = undefined;
+      if (this.closed) return;
+      try {
+        this.emitEvent("workspace", this.getSnapshot());
+      } catch {
+        // Never let listener/snapshot failures interrupt MCP request handling.
+      }
+    }, SNAPSHOT_COALESCE_MS);
+    this.snapshotTimer.unref?.();
   }
 
   static readArchivedTasks(stateDir: string, limit = 50): ArchivedTaskItem[] {
@@ -1121,8 +1623,11 @@ export class WorkspaceRuntime {
     let lastTool = "";
     let jobs: JobRecord[] = [];
     let activities: ActivityItem[] = [];
+    let activityTotal = 0;
     let archivedCount = 0;
     let sessionSummaries: SessionSummary[] = [];
+    let registeredClients: RegisteredClientInfo[] = [];
+    let clientActivityStats: ClientActivityStat[] = [];
 
     if (existsSync(dbFile)) {
       let sqlite: DatabaseSync | undefined;
@@ -1193,7 +1698,7 @@ export class WorkspaceRuntime {
               command: String(row.command ?? ""),
               toolSummary: String(row.tool_summary ?? ""),
               running: false,
-              status: status === "RUNNING" ? "DONE" : status,
+              status: status === "RUNNING" ? "CANCELED" : status,
               startedAt,
               elapsed: formatElapsedSafe(startedAt, endedAt),
               exitCode: typeof row.exit_code === "number" ? row.exit_code : null,
@@ -1203,70 +1708,119 @@ export class WorkspaceRuntime {
           });
         }
 
+        registeredClients = readRegisteredClientsReadOnly(sqlite);
+
         if (tableExists(sqlite, "mcp_activity_calls")) {
           const withClientId = hasColumn(sqlite, "mcp_activity_calls", "client_id");
+          const selectCols = activitySelectColumns(sqlite, withClientId);
+          const countRow = sqlite
+            .prepare("SELECT count(*) AS n FROM mcp_activity_calls")
+            .get() as { n?: number } | undefined;
+          activityTotal = Math.min(Number(countRow?.n ?? 0), ACTIVITY_HISTORY_LIMIT);
           const rows = sqlite
             .prepare(
-              `SELECT id, created_at, mcp_session_id, ${withClientId ? "client_id," : ""} tool, args_json, output_preview, duration_ms, is_error
+              `SELECT ${selectCols}
                FROM mcp_activity_calls
                ORDER BY id DESC
-               LIMIT 40`,
+               LIMIT ?`,
             )
-            .all() as Array<Record<string, unknown>>;
-          activities = rows.map((r) => {
-            const createdAt = String(r.created_at ?? "");
-            const tool = String(r.tool ?? "");
-            const argsJson = String(r.args_json ?? "{}");
-            const outputPreview = String(r.output_preview ?? "");
-            const durationMs = Number(r.duration_ms ?? 0);
-            const isError = Number(r.is_error ?? 0) !== 0;
-            const item: ActivityItem = {
-              id: String(r.id ?? ""),
-              time: formatLocalTime(createdAt),
-              createdAt,
-              tool,
-              icon: mapToolIcon(tool),
-              session: String(r.mcp_session_id ?? "stateless"),
-              text: summarizeArgsText(tool, argsJson),
-              state: isError ? "warn" : "ok",
-              meta: `${durationMs}ms`,
-              detail: (outputPreview.trim() || argsJson).slice(0, 600),
-              durationMs,
-              isError,
-            };
-            if (withClientId && r.client_id != null && String(r.client_id) !== "") {
-              item.clientId = String(r.client_id);
-            }
-            return item;
-          });
+            .all(SNAPSHOT_ACTIVITY_PREVIEW) as Array<Record<string, unknown>>;
+          activities = rows.map((r) => activityItemFromRow(r, cfg.clientAliases));
 
           const summaryRows = sqlite
             .prepare(
               `SELECT
-                 mcp_session_id,
-                 ${withClientId ? "COALESCE(MAX(NULLIF(client_id, '')), '')" : "''"} AS client_id,
+                 c1.mcp_session_id AS mcp_session_id,
+                 ${withClientId ? "COALESCE(MAX(NULLIF(c1.client_id, '')), '')" : "''"} AS client_id,
                  COUNT(*) AS calls,
-                 SUM(CASE WHEN is_error != 0 THEN 1 ELSE 0 END) AS errors,
-                 MAX(created_at) AS last_at
-               FROM mcp_activity_calls
-               GROUP BY mcp_session_id
+                 SUM(CASE WHEN c1.is_error != 0 THEN 1 ELSE 0 END) AS errors,
+                 MAX(c1.created_at) AS last_at,
+                 COALESCE(
+                   (SELECT c2.tool FROM mcp_activity_calls c2
+                    WHERE c2.mcp_session_id = c1.mcp_session_id
+                    ORDER BY c2.id DESC LIMIT 1),
+                   ''
+                 ) AS last_tool,
+                 COALESCE(
+                   (SELECT c2.args_json FROM mcp_activity_calls c2
+                    WHERE c2.mcp_session_id = c1.mcp_session_id
+                    ORDER BY c2.id DESC LIMIT 1),
+                   '{}'
+                 ) AS last_args
+               FROM mcp_activity_calls c1
+               GROUP BY c1.mcp_session_id
                ORDER BY last_at DESC
                LIMIT 30`,
             )
             .all() as Array<Record<string, unknown>>;
           sessionSummaries = summaryRows.map((r) => {
+            const sessionId = String(r.mcp_session_id ?? "");
             const clientId = String(r.client_id ?? "");
             const clientAlias = (clientId && cfg.clientAliases?.[clientId]) ? cfg.clientAliases[clientId]! : clientId;
+            const lastTool = String(r.last_tool ?? "");
+            const lastText = lastTool ? summarizeActionDetail(lastTool, String(r.last_args ?? "{}")) : "";
+            const label = buildSessionLabel(sessionId, cfg.sessionAliases?.[sessionId]);
             return {
-              sessionId: String(r.mcp_session_id ?? ""),
+              sessionId,
               clientId,
               clientAlias,
               calls: Number(r.calls ?? 0),
               errors: Number(r.errors ?? 0),
               lastAt: String(r.last_at ?? ""),
               active: false,
+              label: label.label,
+              labelSource: label.labelSource,
+              status: "idle" as const,
+              inFlight: 0,
+              currentTools: [],
+              lastTool,
+              lastText,
             };
           });
+
+          if (withClientId) {
+            const statRows = sqlite
+              .prepare(
+                `SELECT
+                   g.client_id,
+                   g.calls,
+                   g.errors,
+                   g.last_at,
+                   COALESCE(
+                     (SELECT c2.tool FROM mcp_activity_calls c2
+                      WHERE c2.client_id = g.client_id
+                      ORDER BY c2.id DESC LIMIT 1),
+                     ''
+                   ) AS last_tool,
+                   COALESCE(
+                     (SELECT c2.args_json FROM mcp_activity_calls c2
+                      WHERE c2.client_id = g.client_id
+                      ORDER BY c2.id DESC LIMIT 1),
+                     '{}'
+                   ) AS last_args
+                 FROM (
+                   SELECT client_id, COUNT(*) AS calls,
+                          SUM(CASE WHEN is_error != 0 THEN 1 ELSE 0 END) AS errors,
+                          MAX(created_at) AS last_at
+                   FROM mcp_activity_calls
+                   WHERE client_id IS NOT NULL AND client_id != ''
+                   GROUP BY client_id
+                 ) g
+                 ORDER BY g.last_at DESC`,
+              )
+              .all() as Array<Record<string, unknown>>;
+            clientActivityStats = statRows.map((r) => {
+              const lastTool = String(r.last_tool ?? "");
+              return {
+                clientId: String(r.client_id ?? ""),
+                calls: Number(r.calls ?? 0),
+                errors: Number(r.errors ?? 0),
+                lastAt: String(r.last_at ?? ""),
+                lastTool,
+                lastText: lastTool ? summarizeActionDetail(lastTool, String(r.last_args ?? "{}")) : "",
+              };
+            });
+          }
         }
       } catch {
         // Fall back to minimal stopped snapshot if DB is unreadable.
@@ -1283,6 +1837,16 @@ export class WorkspaceRuntime {
       ? (cfg.clientAliases?.[lastClient] ?? lastClient)
       : "";
     const { progress, progressText } = formatProgress(todos, taskStatus);
+    const accountSummaries = buildAccountSummaryList({
+      registered: registeredClients,
+      activityStats: clientActivityStats,
+      sessions: sessionSummaries,
+      leases: [],
+      openSessionIds: [],
+      clientAliases: cfg.clientAliases ?? {},
+      now: Date.now(),
+      stopped: true,
+    });
 
     return {
       id: cfg.id,
@@ -1293,6 +1857,8 @@ export class WorkspaceRuntime {
       status: "stopped",
       sessions: 0,
       subagents: 0,
+      activeSessions: 0,
+      runningJobs: 0,
       updated: taskUpdatedAt || activities[0]?.createdAt || "",
       lastClient,
       clientAlias,
@@ -1305,15 +1871,53 @@ export class WorkspaceRuntime {
       jobs,
       skills,
       activities,
+      activityTotal,
       progress,
       progressText,
       readOnly,
       pathJail,
       codeMode,
       writeLease: null,
+      writeLeases: [],
       archivedCount,
       sessionSummaries,
+      accountSummaries,
     };
+  }
+
+  /** Read recent activity history for a workspace that is not currently running. */
+  static readStoppedActivities(
+    cfg: WorkspaceConfig,
+    stateDir: string,
+    limit = 300,
+  ): ActivityItem[] {
+    const dbFile = databasePath(stateDir);
+    if (!existsSync(dbFile)) return [];
+    const safeLimit = Math.max(1, Math.min(limit, DEFAULT_MAX_ACTIVITY_CALLS));
+    let sqlite: DatabaseSync | undefined;
+    try {
+      sqlite = new DatabaseSync(dbFile, { readOnly: true });
+      if (!tableExists(sqlite, "mcp_activity_calls")) return [];
+      const withClientId = hasColumn(sqlite, "mcp_activity_calls", "client_id");
+      const selectCols = activitySelectColumns(sqlite, withClientId);
+      const rows = sqlite
+        .prepare(
+          `SELECT ${selectCols}
+           FROM mcp_activity_calls
+           ORDER BY id DESC
+           LIMIT ?`,
+        )
+        .all(safeLimit) as Array<Record<string, unknown>>;
+      return rows.map((r) => activityItemFromRow(r, cfg.clientAliases));
+    } catch {
+      return [];
+    } finally {
+      try {
+        sqlite?.close();
+      } catch {
+        // Ignore close failure.
+      }
+    }
   }
 }
 

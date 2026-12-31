@@ -28,6 +28,10 @@ interface FastToolDefinition {
 type FastResult = { text: string; isError?: boolean };
 
 const CWD = { type: "string", description: "Absolute workspace directory (or ~/...)." };
+const INTENT = {
+  type: "string",
+  description: "Optional brief reason (<=30 chars) for why this tool is called, shown in the local console trace.",
+};
 
 const DEFINITIONS: FastToolDefinition[] = [
   {
@@ -61,6 +65,7 @@ const DEFINITIONS: FastToolDefinition[] = [
           },
         },
         maxChars: { type: "integer", minimum: 500, maximum: 32768 },
+        intent: INTENT,
       },
       required: ["cwd", "queries"],
     },
@@ -105,6 +110,7 @@ const DEFINITIONS: FastToolDefinition[] = [
         verify: { type: "string" },
         verifyTimeoutSec: { type: "integer", minimum: 1, maximum: MCP_CALL_BUDGET_SEC },
         maxVerifyChars: { type: "integer", minimum: 300, maximum: 24000 },
+        intent: INTENT,
       },
       required: ["cwd", "edits"],
     },
@@ -136,6 +142,7 @@ const DEFINITIONS: FastToolDefinition[] = [
         },
         lineRanges: { type: "array", maxItems: 30, items: { type: "string" } },
         maxChars: { type: "integer", minimum: 1000, maximum: 32768 },
+        intent: INTENT,
       },
       required: ["cwd"],
     },
@@ -150,6 +157,7 @@ const DEFINITIONS: FastToolDefinition[] = [
         cwd: CWD,
         paths: { type: "array", minItems: 1, maxItems: 40, items: { type: "string" } },
         maxChars: { type: "integer", minimum: 1000, maximum: 32768 },
+        intent: INTENT,
       },
       required: ["cwd", "paths"],
     },

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
@@ -228,6 +228,72 @@ describe("Gemini Workspace Lite v1.0.0 security & isolation", () => {
     }
   });
 
+  it("allows read-only access to agy-fast spill output under path jail and denies writes", async () => {
+    const cacheDir = join(rootDir, "agy-fast-cache");
+    const spillDir = join(cacheDir, "spills");
+    mkdirSync(spillDir, { recursive: true });
+    const spillFile = join(spillDir, "spill-1-test-abcd.txt");
+    writeFileSync(spillFile, "SPILLED_LONG_OUTPUT\n", "utf8");
+
+    const prevCacheDir = process.env.AGY_FAST_CACHE_DIR;
+    process.env.AGY_FAST_CACHE_DIR = cacheDir;
+    const cfgStore = new ConfigStore(join(rootDir, "spill-data"));
+    const cfg = cfgStore.addWorkspace({
+      name: "spill-ws",
+      path: wsDir,
+      host: "spill.example.com",
+      readOnly: false,
+      pathJail: true,
+    });
+    const gateway = new McpGateway({ configStore: cfgStore });
+    await gateway.listen(0, "127.0.0.1");
+    const mcpPort = gateway.getPort();
+    try {
+      await gateway.startWorkspace(cfg);
+      const client = await authClient(mcpPort, "spill.example.com", cfgStore.getOwnerToken(cfg.id), "SPILL");
+      const init = await rpc(mcpPort, "spill.example.com", client.accessToken, {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "spill", version: "1" } },
+      });
+      const sid = init.sessionId!;
+
+      // Spill directory is in the runtime's readOnlyDirs allowlist: read_file succeeds under path jail
+      const readRes = await rpc(
+        mcpPort,
+        "spill.example.com",
+        client.accessToken,
+        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "read_file", arguments: { Path: spillFile } } },
+        sid,
+      );
+      assert.ok(!(readRes.json.result as { isError?: boolean }).isError, "Spill file must be readable under path jail");
+      const readText = ((readRes.json.result as { content: Array<{ text: string }> }).content[0]?.text) ?? "";
+      assert.ok(readText.includes("SPILLED_LONG_OUTPUT"), `Unexpected spill read output: ${readText.slice(0, 200)}`);
+
+      // The allowlist is read-only: writing into the spill directory is still denied
+      const blockedWrite = join(spillDir, "blocked.txt");
+      const writeRes = await rpc(
+        mcpPort,
+        "spill.example.com",
+        client.accessToken,
+        {
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: { name: "write_file", arguments: { Path: blockedWrite, Content: "x", Overwrite: true } },
+        },
+        sid,
+      );
+      assert.equal((writeRes.json.result as { isError?: boolean }).isError, true, "Writing into the spill directory must be denied");
+      assert.equal(existsSync(blockedWrite), false, "Denied write must not create a file");
+    } finally {
+      await gateway.close();
+      if (prevCacheDir === undefined) delete process.env.AGY_FAST_CACHE_DIR;
+      else process.env.AGY_FAST_CACHE_DIR = prevCacheDir;
+    }
+  });
+
   it("redacts Bearer tokens, PEM blocks, and ownerToken fields", () => {
     const raw = [
       'Authorization: Bearer super-secret-jwt-123456',
@@ -409,27 +475,77 @@ describe("Gemini Workspace Lite v1.0.0 security & isolation", () => {
       const cmText = ((cmRes.json.result as { content: Array<{ text: string }> }).content[0]?.text) ?? "";
       assert.ok(cmText.includes("undefined"), `Code mode must not expose fetch, got: ${cmText}`);
 
-      // Account B (DIFFERENT clientId) write MUST be blocked by lease
-      const wBBlocked = await rpc(
+      // P0: a read-only command does not acquire or widen any lease.
+      const readonlyCmd = await rpc(
         mcpPort, "rw.example.com", clientB.accessToken,
-        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "write_file", arguments: { Path: join(rwDir, "b.txt"), Content: "b", Overwrite: true } } },
+        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "run_command", arguments: { CommandLine: "node -v", toolSummary: "Check node version", WaitMsBeforeAsync: 2000 } } },
         initB.sessionId,
       );
-      assert.equal((wBBlocked.json.result as { isError?: boolean }).isError, true, "Different clientId must be blocked by write lease");
+      assert.ok(!(readonlyCmd.json.result as { isError?: boolean }).isError, "node -v should be treated as read-only");
+      const afterReadState = JSON.parse((await httpReq(consolePort, { path: "/api/state", headers: { cookie } })).body) as { workspaces: Array<{ id: string; writeLeases: Array<{ holderClientId: string; scope: string; path?: string }> }> };
+      const afterReadLeases = afterReadState.workspaces.find((w) => w.id === rwCfg.id)!.writeLeases;
+      assert.ok(afterReadLeases.every((l) => l.scope === "file" && l.holderClientId === clientA.clientId), "Read-only command must not add a workspace lease or B lease");
 
-      // Force release lease via console API -> Account B write now succeeds
-      const rel = await httpReq(consolePort, {
+      // Account B (DIFFERENT clientId) editing a DIFFERENT file MUST succeed under path-level leases.
+      const bPath = join(rwDir, "b.txt");
+      const wBDifferent = await rpc(
+        mcpPort, "rw.example.com", clientB.accessToken,
+        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "write_file", arguments: { Path: bPath, Content: "b", Overwrite: true } } },
+        initB.sessionId,
+      );
+      assert.ok(!(wBDifferent.json.result as { isError?: boolean }).isError, "Different account editing a different file must succeed");
+
+      // Account B writing the SAME file held by Account A MUST be blocked with holder/path/release hint.
+      const a1Path = join(rwDir, "a1.txt");
+      const wBBlocked = await rpc(
+        mcpPort, "rw.example.com", clientB.accessToken,
+        { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "write_file", arguments: { Path: a1Path, Content: "b", Overwrite: true } } },
+        initB.sessionId,
+      );
+      assert.equal((wBBlocked.json.result as { isError?: boolean }).isError, true, "Different clientId must be blocked when editing the same file");
+      const conflictText = ((wBBlocked.json.result as { content: Array<{ text: string }> }).content[0]?.text) ?? "";
+      assert.ok(conflictText.includes(clientA.clientId), `Conflict must name the holder: ${conflictText}`);
+      assert.ok(conflictText.includes("a1.txt"), `Conflict must name the path: ${conflictText}`);
+      assert.ok(conflictText.includes("剩余") && conflictText.includes("释放"), `Conflict must include remaining window and release hint: ${conflictText}`);
+
+      // Single-path release removes only that path lease; Account B can then write it.
+      const relOne = await httpReq(consolePort, {
+        method: "POST",
+        path: `/api/workspaces/${rwCfg.id}/lease/release`,
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ path: a1Path }),
+      });
+      assert.equal(relOne.status, 200);
+      const afterOne = JSON.parse(relOne.body) as { writeLeases: Array<{ holderClientId: string; path?: string }> };
+      assert.ok(!afterOne.writeLeases.some((l) => l.path?.toLowerCase() === a1Path.toLowerCase()), "Single-path release must remove the target path lease");
+      assert.ok(afterOne.writeLeases.some((l) => l.path?.toLowerCase() === join(rwDir, "a2.txt").toLowerCase()), "Other path leases must remain");
+      const wBAllowed = await rpc(
+        mcpPort, "rw.example.com", clientB.accessToken,
+        { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "write_file", arguments: { Path: a1Path, Content: "b", Overwrite: true } } },
+        initB.sessionId,
+      );
+      assert.ok(!(wBAllowed.json.result as { isError?: boolean }).isError, "Account B must succeed after releasing the conflicting path lease");
+
+      // Release by clientId removes only Account B's leases; Account A's remaining path lease stays.
+      const relB = await httpReq(consolePort, {
+        method: "POST",
+        path: `/api/workspaces/${rwCfg.id}/lease/release`,
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ clientId: clientB.clientId }),
+      });
+      assert.equal(relB.status, 200);
+      const afterRelB = JSON.parse(relB.body) as { writeLeases: Array<{ holderClientId: string }> };
+      assert.ok(afterRelB.writeLeases.every((l) => l.holderClientId !== clientB.clientId), "clientId release must remove all leases of that account");
+      assert.ok(afterRelB.writeLeases.some((l) => l.holderClientId === clientA.clientId), "Other account leases must remain");
+
+      // Empty body keeps legacy release-all semantics.
+      const relAll = await httpReq(consolePort, {
         method: "POST",
         path: `/api/workspaces/${rwCfg.id}/lease/release`,
         headers: { cookie },
       });
-      assert.equal(rel.status, 200);
-      const wBAllowed = await rpc(
-        mcpPort, "rw.example.com", clientB.accessToken,
-        { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "write_file", arguments: { Path: join(rwDir, "b.txt"), Content: "b", Overwrite: true } } },
-        initB.sessionId,
-      );
-      assert.ok(!(wBAllowed.json.result as { isError?: boolean }).isError, "Account B must succeed after lease release");
+      assert.equal(relAll.status, 200);
+      assert.deepEqual((JSON.parse(relAll.body) as { writeLeases: unknown[] }).writeLeases, []);
     } finally {
       consoleHandle.closeSseClients();
       await new Promise<void>((r) => consoleServer.close(() => r()));

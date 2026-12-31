@@ -109,6 +109,9 @@ async function main(): Promise<void> {
     getOwnerToken: (id: string) => configStore.getOwnerToken(id),
     getMcpPort: () => configStore.getPorts().mcpPort,
     listWorkspaces: () => configStore.listWorkspaces(),
+    setClientAlias: (id, clientId, alias) => {
+      configStore.setClientAlias(id, clientId, alias);
+    },
     onEvent: (ev: ConsoleSseEvent) => {
       broadcastFn?.(ev);
     },

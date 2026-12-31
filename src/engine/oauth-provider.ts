@@ -20,6 +20,8 @@ export interface OAuthConfig {
   scopes: string[];
   allowedResourceUrls: string[];
   allowedRedirectHosts: string[];
+  /** Optional hook fired after a valid Owner password submit with an account label. */
+  onClientAuthorized?: (clientId: string, accountLabel?: string) => void;
 }
 
 interface AuthorizationCodeRecord {
@@ -58,9 +60,11 @@ function formHtml(params: {
   scopes: string[];
   resource?: URL;
   fields: Record<string, string | undefined>;
+  accountLabel?: string;
 }): string {
   const scopeText = params.scopes.length > 0 ? params.scopes.join(" ") : "gemini-workspace";
   const resourceText = params.resource?.href ?? "Gemini Workspace MCP endpoint";
+  const accountLabelValue = htmlEscape(params.accountLabel ?? "");
 
   const error = params.error
     ? `<p class="error">${htmlEscape(params.error)}</p>`
@@ -106,6 +110,8 @@ function formHtml(params: {
 ${hiddenFields}
         <label for="owner_token">Owner password</label>
         <input id="owner_token" name="owner_token" type="password" autocomplete="current-password" autofocus required />
+        <label for="account_label">账号名称 / 备注（可选，用于在控制台区分多账号）</label>
+        <input id="account_label" name="account_label" type="text" maxlength="60" value="${accountLabelValue}" placeholder="例如：主号 Pro · alice@gmail.com" autocomplete="off" />
         <button type="submit">Authorize Gemini Workspace</button>
       </form>
     </main>
@@ -178,6 +184,10 @@ export class SingleUserOAuthProvider implements OAuthServerProvider {
     }
 
     const providedToken = String(res.req.body?.owner_token ?? "");
+    const rawAccountLabel = typeof res.req.body?.account_label === "string"
+      ? res.req.body.account_label
+      : "";
+    const accountLabel = sanitizeAccountLabel(rawAccountLabel);
 
     if (!safeEquals(providedToken, this.config.ownerToken)) {
       res.status(401).setHeader("Content-Type", "text/html; charset=utf-8");
@@ -188,10 +198,19 @@ export class SingleUserOAuthProvider implements OAuthServerProvider {
           scopes: params.scopes ?? this.config.scopes,
           resource: params.resource,
           fields: authorizationFormFields(client, params),
+          accountLabel: rawAccountLabel.slice(0, 60),
         }),
       );
 
       return;
+    }
+
+    if (accountLabel) {
+      try {
+        this.config.onClientAuthorized?.(client.client_id, accountLabel);
+      } catch {
+        // Alias persistence must never block a valid OAuth authorization.
+      }
     }
 
     const code = `code-${randomUUID()}`;
@@ -321,6 +340,11 @@ export class SingleUserOAuthProvider implements OAuthServerProvider {
     this.oauthStore.close();
   }
 
+  /** Read-only registered client directory for account aggregation. */
+  listRegisteredClients() {
+    return this.oauthStore.listRegisteredClients();
+  }
+
   isResourceAllowed(resource: URL): boolean {
     return checkResourceAllowed({
       requestedResource: resource,
@@ -401,6 +425,13 @@ function authorizationFormFields(
     state: params.state,
     resource: params.resource?.href,
   };
+}
+
+function sanitizeAccountLabel(raw: string): string {
+  return String(raw ?? "")
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .trim()
+    .slice(0, 60);
 }
 
 function hashToken(token: string): string {

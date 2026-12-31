@@ -8,6 +8,46 @@ import { cleanGeminiToolSchema } from "./schema-clean.js";
 export interface CodeModeOptions {
   readOnly?: boolean;
   pathJail?: PathJailPolicy;
+  /**
+   * Lease/security guard invoked right before each internal `tools.*` call.
+   * Return `{ ok: true, release }` for an acquired lease (released after the call),
+   * or `{ ok: false, message }` to deny the call with a user-facing error.
+   */
+  beforeToolCall?: (
+    clientId: string,
+    toolName: string,
+    toolArgs: Record<string, unknown>,
+  ) => CodeModeToolGuardResult | Promise<CodeModeToolGuardResult>;
+  onChildToolStart?: (info: CodeModeChildToolStart) => void;
+  onChildToolFinish?: (info: CodeModeChildToolFinish) => void;
+}
+
+export interface CodeModeCallContext {
+  clientId?: string;
+  clientAlias?: string;
+  /** Top-level `execute` call id; child activities link to it via `parentCallId`. */
+  callId?: string;
+}
+
+export type CodeModeToolGuardResult =
+  | { ok: true; release?: () => void }
+  | { ok: false; message: string };
+
+export interface CodeModeChildToolStart {
+  callId: string;
+  parentCallId?: string;
+  clientId?: string;
+  clientAlias?: string;
+  mcpSessionId: string;
+  tool: string;
+  args: Record<string, unknown>;
+  startedAt: string;
+}
+
+export interface CodeModeChildToolFinish extends CodeModeChildToolStart {
+  durationMs: number;
+  isError: boolean;
+  outputText: string;
 }
 
 const MAX_RUNNING_EXECUTIONS = 6;
@@ -36,6 +76,9 @@ export interface CodeExecutionSnapshot {
 interface ActiveExecution {
   id: string;
   mcpSessionId: string;
+  clientId?: string;
+  clientAlias?: string;
+  parentCallId?: string;
   status: CodeExecutionStatus;
   controller: AbortController;
   logs: string[];
@@ -75,6 +118,10 @@ export function codeModeToolDefinitions(holdMs: number): ExposedMcpTool[] {
             minimum: 500,
             maximum: holdMs,
             description: `Optional max milliseconds to wait before returning execution_id (up to ${holdMs}).`,
+          },
+          intent: {
+            type: "string",
+            description: "Optional brief reason (<=30 chars) for why this tool is called, shown in the local console trace.",
           },
         },
         required: ["code"],
@@ -135,6 +182,7 @@ export class CodeModeManager {
     mcpSessionId: string | undefined,
     name: string,
     rawArgs: Record<string, unknown> | undefined,
+    context?: CodeModeCallContext,
   ): Promise<BridgeToolCallResult> {
     if (this.options.readOnly) {
       return errorResult("Code Mode (execute) is disabled because this workspace is in read-only mode.");
@@ -149,7 +197,7 @@ export class CodeModeManager {
           return errorResult("execute requires a non-empty `code` string.");
         }
         const yieldMs = clampYieldMs(args.yield_time_ms, this.defaultHoldMs);
-        const snap = await this.start(sessionKey, code, yieldMs);
+        const snap = await this.start(sessionKey, code, yieldMs, context);
         return snapshotToResult(snap);
       }
 
@@ -172,7 +220,12 @@ export class CodeModeManager {
     }
   }
 
-  async start(mcpSessionId: string, code: string, yieldMs: number): Promise<CodeExecutionSnapshot> {
+  async start(
+    mcpSessionId: string,
+    code: string,
+    yieldMs: number,
+    context?: CodeModeCallContext,
+  ): Promise<CodeExecutionSnapshot> {
     if (this.closed) {
       throw new Error("Server is shutting down; Code Mode cannot start new scripts.");
     }
@@ -187,6 +240,9 @@ export class CodeModeManager {
     const execution: ActiveExecution = {
       id,
       mcpSessionId,
+      ...(context?.clientId ? { clientId: context.clientId } : {}),
+      ...(context?.clientAlias ? { clientAlias: context.clientAlias } : {}),
+      ...(context?.callId ? { parentCallId: context.callId } : {}),
       status: "running",
       controller: new AbortController(),
       logs: [],
@@ -271,6 +327,14 @@ export class CodeModeManager {
     }, MAX_SCRIPT_MS);
 
     let callCount = 0;
+    const safeHook = <T>(hook: ((info: T) => void) | undefined, info: T): void => {
+      if (!hook) return;
+      try {
+        hook(info);
+      } catch {
+        // Console/SSE hooks must never break the user's script.
+      }
+    };
     const makeToolWrapper = (toolName: string) => async (toolArgs: Record<string, unknown> = {}) => {
       if (signal.aborted) {
         throw new Error(String(signal.reason instanceof Error ? signal.reason.message : "Execution cancelled."));
@@ -279,25 +343,87 @@ export class CodeModeManager {
       if (callCount > MAX_CALLS_PER_SCRIPT) {
         throw new Error(`Code Mode script exceeded limit of ${MAX_CALLS_PER_SCRIPT} tool calls.`);
       }
+      const argsObj: Record<string, unknown> =
+        toolArgs && typeof toolArgs === "object" && !Array.isArray(toolArgs)
+          ? toolArgs
+          : {};
       const t0 = Date.now();
-      const res = isFastTool(toolName)
-        ? await callFastTool(toolName, toolArgs, {
-          readOnly: this.options.readOnly,
-          pathJail: this.options.pathJail,
-        })
-        : await this.bridge.callTool(execution.mcpSessionId, toolName, toolArgs);
+      const childCallId = randomUUID();
+      const startInfo: CodeModeChildToolStart = {
+        callId: childCallId,
+        ...(execution.parentCallId ? { parentCallId: execution.parentCallId } : {}),
+        ...(execution.clientId ? { clientId: execution.clientId } : {}),
+        ...(execution.clientAlias ? { clientAlias: execution.clientAlias } : {}),
+        mcpSessionId: execution.mcpSessionId,
+        tool: toolName,
+        args: argsObj,
+        startedAt: new Date(t0).toISOString(),
+      };
+      safeHook(this.options.onChildToolStart, startInfo);
+
+      let res: BridgeToolCallResult;
+      let deniedByGuard = false;
+      let releaseGuard: (() => void) | undefined;
+      try {
+        let decision: CodeModeToolGuardResult | undefined;
+        if (this.options.beforeToolCall) {
+          decision = await this.options.beforeToolCall(execution.clientId ?? "", toolName, argsObj);
+        }
+        if (decision && !decision.ok) {
+          deniedByGuard = true;
+          res = {
+            content: [{ type: "text", text: decision.message }],
+            isError: true,
+          };
+        } else {
+          releaseGuard = decision?.release;
+          try {
+            res = isFastTool(toolName)
+              ? await callFastTool(toolName, argsObj, {
+                readOnly: this.options.readOnly,
+                pathJail: this.options.pathJail,
+              })
+              : await this.bridge.callTool(execution.mcpSessionId, toolName, argsObj);
+          } catch (err) {
+            res = {
+              content: [{ type: "text", text: err instanceof Error ? err.message : String(err) }],
+              isError: true,
+            };
+          }
+        }
+      } catch (err) {
+        res = {
+          content: [{ type: "text", text: err instanceof Error ? err.message : String(err) }],
+          isError: true,
+        };
+      } finally {
+        try {
+          releaseGuard?.();
+        } catch {
+          // Ignore lease release failures here; bookkeeping already ran.
+        }
+      }
+
       const durationMs = Date.now() - t0;
       const text = res.content
         .map((c) => (c.type === "text" ? c.text : ""))
         .filter(Boolean)
         .join("\n");
+      const isError = Boolean(res.isError);
       execution.calls.push({
         tool: toolName,
         durationMs,
-        isError: Boolean(res.isError),
+        isError,
       });
-      if (res.isError) {
-        throw new Error(`${toolName} failed: ${text}`);
+      const finishInfo: CodeModeChildToolFinish = {
+        ...startInfo,
+        durationMs,
+        isError,
+        outputText: text,
+      };
+      safeHook(this.options.onChildToolFinish, finishInfo);
+      if (isError) {
+        throw new Error(deniedByGuard ? text : `${toolName} failed: ${text}`);
       }
       return { text, isError: false, content: res.content };
     };

@@ -247,7 +247,23 @@ function cloneWorkspace(ws: WorkspaceConfig): WorkspaceConfig {
     pathJail: ws.pathJail !== false,
     ...(ws.writeLeaseTtlMs !== undefined ? { writeLeaseTtlMs: ws.writeLeaseTtlMs } : {}),
     clientAliases: ws.clientAliases ? { ...ws.clientAliases } : {},
+    sessionAliases: ws.sessionAliases ? { ...ws.sessionAliases } : {},
   };
+}
+
+const MAX_SESSION_ALIASES = 200;
+const MAX_SESSION_ALIAS_LENGTH = 24;
+
+function sanitizeSessionAliases(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v !== "string") continue;
+    const key = k.trim();
+    const val = v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, MAX_SESSION_ALIAS_LENGTH);
+    if (key && val) out[key] = val;
+  }
+  return out;
 }
 
 function normalizeLoadedConfig(raw: unknown): GlobalConfig {
@@ -309,6 +325,7 @@ function normalizeLoadedConfig(raw: unknown): GlobalConfig {
             clientAliases: w.clientAliases && typeof w.clientAliases === "object"
               ? { ...w.clientAliases }
               : {},
+            sessionAliases: sanitizeSessionAliases(w.sessionAliases),
             createdAt: typeof w.createdAt === "string" && w.createdAt ? w.createdAt : new Date().toISOString(),
           };
         })
@@ -502,6 +519,7 @@ export class ConfigStore {
       ...(writeLeaseTtlMs !== undefined ? { writeLeaseTtlMs } : {}),
       autoStart: Boolean(input.autoStart),
       clientAliases: {},
+      sessionAliases: {},
       createdAt: new Date().toISOString(),
     };
 
@@ -553,6 +571,7 @@ export class ConfigStore {
         : current.clientAliases
           ? { ...current.clientAliases }
           : {},
+      sessionAliases: current.sessionAliases ? { ...current.sessionAliases } : {},
     };
 
     this.config.workspaces[idx] = updated;
@@ -584,7 +603,7 @@ export class ConfigStore {
     }
     const current = this.config.workspaces[idx]!;
     const aliases: Record<string, string> = current.clientAliases ? { ...current.clientAliases } : {};
-    const trimmedAlias = alias.trim();
+    const trimmedAlias = alias.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60);
     if (trimmedAlias) {
       aliases[trimmedClient] = trimmedAlias;
     } else {
@@ -594,6 +613,39 @@ export class ConfigStore {
     const updated: WorkspaceConfig = {
       ...current,
       clientAliases: aliases,
+    };
+    this.config.workspaces[idx] = updated;
+    this.save();
+    return cloneWorkspace(updated);
+  }
+
+  setSessionAlias(id: string, sessionId: string, alias: string): WorkspaceConfig {
+    const idx = this.config.workspaces.findIndex((w) => w.id === id);
+    if (idx < 0) {
+      throw new Error(`未找到工作区：“${id}”。`);
+    }
+    const trimmedSession = sessionId.trim();
+    if (!trimmedSession) {
+      throw new Error("会话 ID 不能为空。");
+    }
+    if (trimmedSession === "stateless") {
+      throw new Error("会话 ID 无效：无会话 ID 的直连调用不能重命名。");
+    }
+    const current = this.config.workspaces[idx]!;
+    const aliases: Record<string, string> = current.sessionAliases ? { ...current.sessionAliases } : {};
+    const trimmedAlias = alias.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, MAX_SESSION_ALIAS_LENGTH);
+    if (trimmedAlias) {
+      if (!aliases[trimmedSession] && Object.keys(aliases).length >= MAX_SESSION_ALIASES) {
+        throw new Error(`会话别名数量已达上限（${MAX_SESSION_ALIASES}），请先清除部分旧别名。`);
+      }
+      aliases[trimmedSession] = trimmedAlias;
+    } else {
+      delete aliases[trimmedSession];
+    }
+
+    const updated: WorkspaceConfig = {
+      ...current,
+      sessionAliases: aliases,
     };
     this.config.workspaces[idx] = updated;
     this.save();

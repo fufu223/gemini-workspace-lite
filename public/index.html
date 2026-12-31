@@ -7,37 +7,40 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%231c2a25'/%3E%3Ccircle cx='16' cy='16' r='4' fill='none' stroke='%23fffdf8' stroke-width='2'/%3E%3Ccircle cx='23' cy='9' r='2.5' fill='%23f07a5a'/%3E%3C/svg%3E">
 <style>
   :root{
-    --bg-canvas:#f5f1ea;
+    --bg-app:#f3efe8;
+    --bg-canvas:#f3efe8;
+    --bg-sidebar:#eee9e0;
     --bg-surface:#fffdf8;
-    --bg-surface-soft:rgba(255,253,248,.82);
-    --bg-subtle:#f3eee5;
-    --bg-ink:#1c2a25;
+    --bg-surface-soft:rgba(255,253,248,.92);
+    --bg-subtle:#f4f0e8;
+    --bg-ink:#17231e;
     --text-primary:#1c2a25;
-    --text-heading:#16241f;
-    --text-secondary:#5b6960;
-    --text-muted:#7c7265;
-    --border-default:rgba(28,42,37,.08);
-    --border-strong:rgba(28,42,37,.18);
+    --text-heading:#14211c;
+    --text-secondary:#59685f;
+    --text-muted:#7c7367;
+    --border-default:rgba(28,42,37,.09);
+    --border-strong:rgba(28,42,37,.16);
     --accent-primary:#1f6b54;
-    --accent-primary-hover:#24775e;
+    --accent-primary-hover:#257a60;
     --accent-foreground:#fffdf8;
     --accent-coral:#f07a5a;
     --accent-coral-text:#b34c2d;
-    --status-success:#287a5e;
+    --status-success:#257458;
     --status-success-bg:#dcefe5;
-    --status-warning-bg:#ffe5d9;
+    --status-warn-bg:#ffe6db;
+    --status-warning-bg:#ffe6db;
     --status-error:#b64d2c;
-    --status-error-bg:#ffe7db;
-    --sans:"Segoe UI Variable Text","Noto Sans SC","Microsoft YaHei UI",sans-serif;
-    --mono:"Cascadia Code","Cascadia Mono","Noto Sans SC",monospace;
-    --radius-sm:9px;
+    --status-error-bg:#ffe6db;
+    --sans:"Segoe UI Variable Text","Noto Sans SC","Microsoft YaHei UI",system-ui,sans-serif;
+    --mono:"Cascadia Code","Cascadia Mono","JetBrains Mono","Noto Sans SC",monospace;
+    --radius-sm:8px;
     --radius-md:12px;
     --radius-lg:16px;
     --radius-xl:18px;
     --radius-pill:999px;
     --shadow-hero:0 10px 28px rgba(92,72,44,.05);
-    --shadow-card:0 4px 16px rgba(92,72,44,.03);
-    --shadow-cta:0 6px 16px rgba(31,107,84,.16);
+    --shadow-card:0 4px 16px rgba(64,52,36,.035);
+    --shadow-cta:0 5px 12px rgba(31,107,84,.16);
     --shadow-sm:0 2px 8px rgba(42,34,24,.04);
     --shadow-float:0 16px 40px rgba(24,36,31,.15),0 2px 6px rgba(24,36,31,.06);
     --ease:cubic-bezier(.2,.8,.2,1);
@@ -256,8 +259,8 @@
   .dot-live.off{background:#b4a89a}
 
   .thread-row-wrap{
-    position:relative;display:flex;align-items:center;gap:2px;margin-bottom:2px;border-radius:10px;
-    border:1px solid transparent;transition:background .14s var(--ease),border-color .14s var(--ease),box-shadow .14s var(--ease);
+    position:relative;display:flex;align-items:center;margin-bottom:2px;border-radius:10px;
+    border:1px solid transparent;transition:all .14s var(--ease);
   }
   .thread-row-wrap:hover{background:rgba(255,253,248,.68)}
   .thread-row-wrap.on{
@@ -265,24 +268,24 @@
     box-shadow:0 3px 10px rgba(64,52,36,.055);
   }
   .thread-row{
-    flex:1;min-width:0;text-align:left;padding:7px 8px 7px 9px;border-radius:10px;
-    display:flex;align-items:center;gap:7px;
+    flex:1;min-width:0;text-align:left;padding:8px 10px;border-radius:10px;
+    display:flex;align-items:center;gap:8px;
   }
-  .thread-row-dot{width:6px;height:6px;border-radius:50%;flex:none;background:#c5bbb0}
-  .thread-row-dot.running{background:var(--accent-coral);box-shadow:0 0 0 2.5px rgba(240,122,90,.18);animation:blink 1.4s infinite}
-  .thread-row-dot.active{background:#3c9d7a}
   .thread-row-title{
     flex:1;min-width:0;font-size:12.5px;font-weight:500;color:var(--text-primary);
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
   .thread-row-wrap.on .thread-row-title{font-weight:600;color:var(--text-heading)}
-  .thread-row-time{font-family:var(--mono);font-size:11px;color:var(--text-muted);flex:none}
+  .thread-row-time{font-family:var(--mono);font-size:11px;color:var(--text-muted);flex:none;transition:opacity .12s var(--ease)}
   .thread-row-rename{
-    width:24px;height:24px;border-radius:7px;flex:none;margin-right:4px;
-    display:grid;place-items:center;color:var(--text-muted);
-    opacity:0;transition:opacity .14s var(--ease),background .14s var(--ease),color .14s var(--ease);
+    position:absolute;right:6px;top:50%;transform:translateY(-50%);
+    width:24px;height:24px;border-radius:7px;flex:none;
+    display:grid;place-items:center;color:var(--text-muted);background:var(--bg-surface);
+    border:1px solid var(--border-default);
+    opacity:0;pointer-events:none;transition:opacity .12s var(--ease),background .14s var(--ease),color .14s var(--ease);
   }
-  .thread-row-wrap:hover .thread-row-rename,.thread-row-wrap.on .thread-row-rename,.thread-row-rename:focus-visible{opacity:1}
+  .thread-row-wrap.has-rename:hover .thread-row-rename,.thread-row-rename:focus-visible{opacity:1;pointer-events:auto}
+  .thread-row-wrap.has-rename:hover .thread-row-time{opacity:0}
   .thread-row-rename:hover{background:var(--bg-subtle);color:var(--accent-primary)}
   .thread-row-rename svg{width:12px;height:12px}
   .sb-empty{padding:14px 8px;font-size:12px;color:var(--text-muted);line-height:1.55}
@@ -520,25 +523,26 @@
     display:flex;align-items:center;gap:10px;flex-wrap:wrap;
   }
   .btn-primary{
-    height:36px;padding:0 16px;border-radius:var(--radius-md);
-    display:inline-flex;align-items:center;gap:7px;
+    height:32px;padding:0 13px;border-radius:var(--radius-pill);
+    display:inline-flex;align-items:center;gap:6px;
     background:var(--accent-primary);color:var(--accent-foreground);
-    font-size:13px;font-weight:500;letter-spacing:0;
+    font-size:12.5px;font-weight:500;letter-spacing:0;
     box-shadow:var(--shadow-cta);white-space:nowrap;
-    transition:transform .16s var(--ease),background .18s var(--ease),box-shadow .18s var(--ease);
+    transition:transform .15s var(--ease),background .15s var(--ease),box-shadow .15s var(--ease);
   }
-  .btn-primary:hover:not(:disabled){transform:translateY(-1px);background:var(--accent-primary-hover);box-shadow:0 12px 24px rgba(31,107,84,.24)}
+  .btn-primary:hover:not(:disabled){transform:translateY(-1px);background:var(--accent-primary-hover);box-shadow:0 8px 18px rgba(31,107,84,.22)}
   .btn-primary:active:not(:disabled){transform:scale(.985)}
   .btn-primary:disabled{opacity:.38;cursor:not-allowed;box-shadow:none}
   .btn-ghost{
-    height:36px;padding:0 14px;border-radius:var(--radius-md);
-    display:inline-flex;align-items:center;gap:7px;
+    height:32px;padding:0 13px;border-radius:var(--radius-pill);
+    display:inline-flex;align-items:center;gap:6px;
     background:rgba(31,107,84,.07);color:var(--accent-primary);
-    font-size:13px;font-weight:500;white-space:nowrap;
-    transition:background .18s var(--ease),transform .16s var(--ease);
+    font-size:12.5px;font-weight:500;white-space:nowrap;
+    transition:background .16s var(--ease),transform .15s var(--ease);
   }
   .btn-ghost:hover:not(:disabled){background:rgba(31,107,84,.13);transform:translateY(-1px)}
   .btn-ghost:disabled{opacity:.45;cursor:not-allowed}
+  .ov-foot .btn-primary,.ov-foot .btn-ghost{height:36px;border-radius:var(--radius-md);padding:0 15px;font-size:13px}
   .hero-last{
     margin-left:auto;
     height:32px;
@@ -584,20 +588,104 @@
 
   /* ---------- Section Cards ---------- */
   .card{
-    background:var(--bg-surface-soft);
+    background:var(--bg-surface);
     border:1px solid var(--border-default);
     border-radius:var(--radius-lg);
-    padding:16px 20px;
+    padding:16px 18px;
     box-shadow:var(--shadow-card);
-    flex:none;
+    display:flex;flex-direction:column;gap:12px;min-width:0;
   }
   .card-head{
-    display:flex;align-items:center;justify-content:space-between;gap:12px;
-    margin-bottom:8px;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    min-height:24px;margin-bottom:0;
   }
   .card-head h2,.card-head h3{
-    margin:0;font-size:15px;font-weight:600;line-height:1.3;
+    margin:0;font-size:14px;font-weight:650;line-height:1.3;
     letter-spacing:0;color:var(--text-heading);
+  }
+
+  /* ---------- v4 Monitor 2x2 Grid & Account Tiles ---------- */
+  .mon-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(320px,1fr);gap:14px;align-items:stretch}
+  .mon-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .mon-col > .card.grow{flex:1}
+  .acct-tile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+  .acct-tile{
+    padding:12px 14px;border-radius:12px;background:var(--bg-subtle);border:1px solid rgba(28,42,37,.06);
+    display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-width:0;
+    transition:border-color .15s var(--ease),background .15s var(--ease);
+  }
+  .acct-tile:hover{border-color:rgba(31,107,84,.2)}
+  .acct-tile.status-running{border-color:rgba(240,122,90,.28);background:linear-gradient(135deg,#f8f4ed 45%,#fff1ea)}
+  .acct-tile-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+  .acct-tile-name{
+    font-size:13.5px;font-weight:650;color:var(--text-heading);
+    display:inline-flex;align-items:center;gap:7px;min-width:0;text-align:left;
+  }
+  .acct-tile-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .acct-tile-name:hover{color:var(--accent-primary)}
+  .acct-tile-right{display:inline-flex;align-items:center;gap:4px;flex:none}
+  .acct-tile-desc{
+    font-size:12px;color:var(--text-secondary);line-height:1.55;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
+  .acct-tile-foot{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    font-family:var(--mono);font-size:11.5px;color:var(--text-muted);
+  }
+  .acct-tile-rename{
+    width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:var(--text-muted);
+    transition:background .14s var(--ease),color .14s var(--ease);
+  }
+  .acct-tile-rename:hover{background:rgba(255,253,248,.9);color:var(--accent-primary)}
+  .acct-tile-rename svg{width:12px;height:12px}
+  .list-stack{display:flex;flex-direction:column;gap:7px}
+  .list-row{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:8px 11px;border-radius:10px;background:var(--bg-subtle);font-size:12.5px;color:var(--text-primary);min-width:0;
+  }
+  .list-row-main{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden}
+  .list-row-main svg{width:14px;height:14px;flex:none;color:var(--accent-primary)}
+  .list-row.done{color:var(--text-muted);text-decoration:line-through}
+  .list-row.done svg{color:var(--status-success)}
+  .list-row.clickable{width:100%;text-align:left;border:1px solid transparent;transition:all .14s var(--ease)}
+  .list-row.clickable:hover{background:#eaf2ed;border-color:rgba(31,107,84,.22)}
+  .c-add{color:#1f7a53}.c-del{color:#c04d2c}
+
+  /* Inline File Chips & Step File Buttons (1:1 v4 Preview Triggers) */
+  .step-file-btn{
+    display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;
+    font-family:var(--mono);font-size:12px;font-weight:500;color:var(--accent-primary);
+    text-decoration:underline;text-decoration-color:rgba(31,107,84,.32);text-underline-offset:3px;
+    padding:1px 5px;border-radius:5px;transition:all .14s var(--ease);
+  }
+  .step-file-btn:hover{background:var(--accent-soft);text-decoration-color:var(--accent-primary)}
+  .step-file-btn .step-file-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .tag-html{
+    font-family:var(--mono);font-size:10.5px;padding:0 5px;height:17px;line-height:17px;flex:none;
+    border-radius:4px;background:rgba(240,122,90,.16);color:var(--accent-coral-text);text-decoration:none;
+  }
+  .inline-file-chip{
+    display:inline-flex;align-items:center;gap:5px;padding:0 7px;height:22px;
+    border-radius:6px;background:var(--accent-soft);border:1px solid rgba(31,107,84,.18);
+    font-family:var(--mono);font-size:12px;color:var(--accent-primary);vertical-align:middle;
+    transition:all .14s var(--ease);
+  }
+  .inline-file-chip svg{width:13px;height:13px;flex:none}
+  .inline-file-chip:hover{background:rgba(31,107,84,.16);transform:translateY(-1px)}
+
+  /* Centered Modal for Skill SKILL.md Viewer (1:1 v4) */
+  .modal-mask{
+    position:fixed;inset:0;z-index:115;background:rgba(20,33,28,.3);
+    backdrop-filter:blur(3px);display:grid;place-items:center;padding:20px;
+  }
+  .modal-box{
+    width:min(680px,100%);max-height:80vh;background:var(--bg-surface);
+    border:1px solid var(--border-strong);border-radius:16px;box-shadow:var(--shadow-float);
+    display:flex;flex-direction:column;overflow:hidden;
+  }
+  .modal-code{
+    flex:1;margin:0;padding:16px 20px;font-family:var(--mono);font-size:12px;line-height:1.68;
+    background:var(--bg-surface);color:#1d2b26;overflow:auto;white-space:pre-wrap;word-break:break-word;
   }
   .pill-count{
     display:inline-flex;align-items:center;height:24px;padding:0 10px;
@@ -977,10 +1065,10 @@
     display:flex;flex-direction:column;align-items:flex-end;gap:4px;
   }
   .prompt-bubble{
-    max-width:min(78%,580px);
-    padding:10px 14px;border-radius:16px 16px 4px 16px;
-    background:#eef5fe;border:1px solid rgba(59,130,246,.14);
-    color:#1c3554;font-size:13.5px;line-height:1.62;
+    max-width:82%;
+    padding:10px 15px;border-radius:16px 16px 4px 16px;
+    background:#edf4f0;border:1px solid rgba(31,107,84,.14);
+    color:var(--text-heading);font-size:13.5px;line-height:1.62;
     overflow-wrap:anywhere;text-align:left;
   }
   .prompt-meta{
@@ -1176,10 +1264,10 @@
     color:var(--text-muted);
   }
   .act-ic svg{width:14px;height:14px;stroke-width:1.65}
-  .act-ic.kind-read{color:#5e7484}
-  .act-ic.kind-edit{color:#b65c36}
+  .act-ic.kind-read{color:#4d6d85}
+  .act-ic.kind-edit{color:#b85a32}
   .act-ic.kind-search{color:#6d6094}
-  .act-ic.kind-shell{color:#5c726b}
+  .act-ic.kind-shell{color:#2d6e5a}
   .act-ic.kind-script{color:#75528a}
   .act-ic.kind-handoff{color:#867458}
   .act-ic.kind-generic{color:var(--text-muted)}
@@ -1760,28 +1848,29 @@
 
   /* ---------- Toast ---------- */
   #toast{
-    position:fixed;left:50%;bottom:24px;z-index:130;
+    position:fixed;left:50%;bottom:22px;z-index:130;
     transform:translate(-50%,14px);opacity:0;pointer-events:none;
-    background:var(--accent-primary);color:var(--accent-foreground);
-    border-radius:var(--radius-pill);padding:10px 18px;
-    font-size:13px;font-weight:500;max-width:min(92vw,520px);
+    background:var(--bg-ink);color:#fffdf8;
+    border-radius:var(--radius-pill);padding:8px 16px;
+    font-size:12.5px;font-weight:500;max-width:min(92vw,520px);
     display:inline-flex;align-items:center;gap:8px;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis;
-    box-shadow:0 14px 36px rgba(28,42,37,.22);
-    transition:transform .22s var(--ease),opacity .18s var(--ease);
+    box-shadow:0 10px 26px rgba(28,42,37,.22);
+    transition:transform .2s var(--ease),opacity .18s var(--ease);
   }
   #toast.error{background:var(--status-error)}
   #toast.show{transform:translate(-50%,0);opacity:1}
-  #toast svg{color:#ffe2d5}
+  #toast svg{color:#9ae0c2}
+  #toast.error svg{color:#ffe2d5}
 
   /* ---------- Responsive ---------- */
   @media (max-width:1180px){
     .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
     .skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
     .routes-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .grid{grid-template-columns:1fr}
+    .mon-grid,.grid{grid-template-columns:1fr}
   }
-  @media (max-width:960px){
+  @media (max-width:860px){
     html,body{height:auto;overflow-x:clip;overflow-y:auto;width:100%}
     .shell,.app{flex-direction:column;height:auto;min-height:100vh;width:100%;max-width:100vw;overflow:visible}
     .sidebar,.sidebar.collapsed{width:100%;height:auto;border-right:0;border-bottom:1px solid var(--border-default)}
@@ -1819,7 +1908,7 @@
     .code-preview,.diff-body,.search-results,.term-panel{max-height:250px}
     .diff-head{padding:6px 8px}
     .raw-io-grid{grid-template-columns:1fr}
-    .kpi-grid,.skill-grid,.routes-grid,.acct-grid{grid-template-columns:1fr}
+    .kpi-grid,.skill-grid,.routes-grid,.acct-grid,.acct-tile-grid{grid-template-columns:1fr}
     .grid{display:flex;flex-direction:column;gap:12px}
     .maincol,.rail{width:100%;max-width:100%;min-width:0}
     .hero,.card,.orbit-card,.job-bar,.state-card,.home-conv-group{width:100%;max-width:100%;min-width:0}
@@ -1927,8 +2016,10 @@ const state = {
   previewViewport: 'desktop',
   previewExpanded: false,
   previewWidthPct: 48,
+  filePreviewCache: new Map(),
   skillSearch: '',
   skillFilter: 'all',
+  skillModal: { open: false, name: '', path: '', content: '', loading: false, error: '' },
   logFilter: 'ALL',
   actFilterQuery: '',
   actClientFilter: '',
@@ -2978,7 +3069,77 @@ const collectThreadFiles = (ws, thr, childrenMap) => {
   };
 
   for (const item of ordered) visitItem(item);
+  // Hydrate full content from safe /file-preview cache when already fetched.
+  if (ws && state.filePreviewCache) {
+    for (const entry of byKey.values()) {
+      const cacheKey = `${ws.id}:${entry.key}`;
+      const cached = state.filePreviewCache.get(cacheKey);
+      if (cached && cached.loaded && typeof cached.content === 'string') {
+        entry.rawText = cached.content;
+        entry.codeLines = cached.content.replace(/\r\n/g, '\n').split('\n').map((text, idx) => ({ n: String(idx + 1), text }));
+        entry.hasCode = true;
+        entry.fullLoaded = true;
+        entry.truncated = Boolean(cached.truncated);
+      }
+    }
+  }
   return { list: [...byKey.values()], byKey };
+};
+
+const collectWorkspaceRecentFiles = (ws) => {
+  if (!ws) return [];
+  const source = sidebarActivitySource(ws);
+  const byKey = new Map();
+  const ordered = [...source].sort((a, b) => {
+    const ta = Date.parse(a.createdAt) || 0;
+    const tb = Date.parse(b.createdAt) || 0;
+    return tb - ta || String(b.id).localeCompare(String(a.id));
+  });
+  for (const item of ordered) {
+    const kind = activityKindOf(item);
+    if (kind !== 'edit' && kind !== 'read') continue;
+    const meta = item.meta || {};
+    const tid = threadIdOfItem(item, ws);
+    if (kind === 'edit') {
+      const files = Array.isArray(meta.files) ? meta.files : [];
+      for (const f of files) {
+        if (!f || !f.path) continue;
+        const norm = normalizeFilePreviewKey(f.path, ws);
+        if (byKey.has(norm.key)) continue;
+        byKey.set(norm.key, {
+          key: norm.key,
+          displayPath: norm.displayPath,
+          rawPath: norm.rawPath,
+          kind: detectPreviewKind(norm.displayPath),
+          threadId: tid,
+          added: Number(f.added) || 0,
+          removed: Number(f.removed) || 0,
+          isEdit: true
+        });
+      }
+    } else if (kind === 'read') {
+      const paths = Array.isArray(meta.paths) ? meta.paths : (meta.path ? [meta.path] : []);
+      if (paths[0]) {
+        const norm = normalizeFilePreviewKey(paths[0], ws);
+        if (!byKey.has(norm.key)) {
+          byKey.set(norm.key, {
+            key: norm.key,
+            displayPath: norm.displayPath,
+            rawPath: norm.rawPath,
+            kind: detectPreviewKind(norm.displayPath),
+            threadId: tid,
+            added: 0,
+            removed: 0,
+            isEdit: false
+          });
+        }
+      }
+    }
+    if (byKey.size >= 8) break;
+  }
+  const list = [...byKey.values()];
+  list.sort((a, b) => (b.isEdit ? 1 : 0) - (a.isEdit ? 1 : 0));
+  return list.slice(0, 6);
 };
 
 const editDetailHtml = (ws, item) => {
@@ -3135,8 +3296,14 @@ const activityTitleParts = (ws, item) => {
     const hasRange = Number.isFinite(Number(meta.startLine)) || Number.isFinite(Number(meta.endLine));
     const start = Number(meta.startLine) || 1;
     const end = Number(meta.endLine) || Number(meta.totalLines) || start;
-    const rangeTxt = hasRange ? `<span class="act-range">#L${start}-${end}</span>` : '';
-    titleHtml = `<span class="act-file-link" title="${esc(primary || display)}">${esc(display)}</span>${more}${rangeTxt}`;
+    const rangeTxt = hasRange ? `<span class="act-range">${start}–${end} 行</span>` : '';
+    if (primary) {
+      const norm = normalizeFilePreviewKey(primary, ws);
+      const fk = detectPreviewKind(norm.displayPath);
+      titleHtml = `<button type="button" class="step-file-btn" data-action="open-file-preview" data-file-key="${esc(norm.key)}" title="点击在右侧预览 ${esc(norm.displayPath)}"><span class="step-file-name">${esc(display)}</span>${fk === 'html' ? '<span class="tag-html">HTML 预览</span>' : ''}</button>${more}${rangeTxt}`;
+    } else {
+      titleHtml = `<span class="act-file-link" title="${esc(display)}">${esc(display)}</span>${more}${rangeTxt}`;
+    }
   } else if (kind === 'edit') {
     const files = Array.isArray(meta.files) ? meta.files : [];
     const primary = files[0] || null;
@@ -3154,7 +3321,13 @@ const activityTitleParts = (ws, item) => {
     const added = files.reduce((sum, f) => sum + (Number(f.added) || 0), 0);
     const removed = files.reduce((sum, f) => sum + (Number(f.removed) || 0), 0);
     const statInline = files.length ? `<span class="diff-stat"><span class="add">+${added}</span><span class="del">-${removed}</span></span>` : '';
-    titleHtml = `<span class="act-file-link" title="${esc((primary && primary.path) || display)}">${esc(display)}</span>${more}${meta.dryRun ? '<span class="act-range">dryRun</span>' : ''}${statInline}`;
+    if (primary && primary.path) {
+      const norm = normalizeFilePreviewKey(primary.path, ws);
+      const fk = detectPreviewKind(norm.displayPath);
+      titleHtml = `<button type="button" class="step-file-btn" data-action="open-file-preview" data-file-key="${esc(norm.key)}" title="点击在右侧预览 ${esc(norm.displayPath)}"><span class="step-file-name">${esc(display)}</span>${fk === 'html' ? '<span class="tag-html">HTML 预览</span>' : ''}</button>${more}${meta.dryRun ? '<span class="act-range">dryRun</span>' : ''}${statInline}`;
+    } else {
+      titleHtml = `<span class="act-file-link" title="${esc(display)}">${esc(display)}</span>${more}${meta.dryRun ? '<span class="act-range">dryRun</span>' : ''}${statInline}`;
+    }
   } else if (kind === 'search') {
     verb = live ? '正在搜索' : '搜索文件内容';
     const queries = Array.isArray(meta.queries) ? meta.queries : [];
@@ -3214,15 +3387,11 @@ function activityCardHtml(ws, item, ctx = {}) {
   const durText = live ? '执行中…' : fmtDuration(item.durationMs);
   const previewInfo = !ctx.compact ? primaryPreviewInfoOfItem(ws, item) : null;
   const previewActive = Boolean(previewInfo && state.previewFile && state.previewFile === previewInfo.key);
-  const previewBtnHtml = previewInfo
-    ? `<button type="button" class="act-preview-btn${previewInfo.kind === 'html' ? ' html' : ''}${previewActive ? ' on' : ''}" data-action="open-file-preview" data-file-key="${esc(previewInfo.key)}" title="在右侧栏预览 ${esc(previewInfo.displayPath)}">${icon(previewInfo.kind === 'html' ? 'globe' : previewInfo.kind === 'md' ? 'fileText' : 'code')}<span>${previewInfo.kind === 'html' ? 'HTML 预览' : '预览'}</span></button>`
-    : '';
   const headHtml = `
     <div class="act-row-wrap">
-      <button class="act-card-head" data-action="toggle-act" data-key="${esc(key)}" data-ws="${esc(ws.id)}" data-act-id="${esc(item.id)}" aria-expanded="${open}" title="${esc(`${item.time || ''} · ${acctName} · 点击展开详情`)}">
+      <div class="act-card-head" role="button" tabindex="0" data-action="toggle-act" data-key="${esc(key)}" data-ws="${esc(ws.id)}" data-act-id="${esc(item.id)}" aria-expanded="${open}" title="${esc(`${item.time || ''} · ${acctName} · 点击展开详情`)}">
         <span class="act-ic kind-${kind}">${icon(title.iconName)}</span>
         <span class="act-verb">${esc(title.verb)}</span>
-        <span class="act-sep">·</span>
         <span class="act-main">
           <span class="act-title-line">${title.titleHtml}${title.errPillHtml}</span>
         </span>
@@ -3230,8 +3399,7 @@ function activityCardHtml(ws, item, ctx = {}) {
           <span class="act-sub">${esc(durText)}</span>
         </span>
         <span class="act-chev">${icon('chevronRight')}</span>
-      </button>
-      ${previewBtnHtml}
+      </div>
       ${ctx.compact ? `<button type="button" class="act-jump" data-action="locate-activity" data-call="${esc(item.callId || item.id)}" data-thread="${esc(threadIdOfItem(item, ws))}" title="在对话流中定位" aria-label="在对话流中定位">${icon('arrowRight')}</button>` : ''}
     </div>`;
   const inlineOutHtml = ctx.allowInlineOutput ? inlineStepPreviewHtml(ws, item, key, open) : '';
@@ -3297,11 +3465,18 @@ const inlineStepPreviewHtml = (ws, item, key, open) => {
   return '';
 };
 
-const renderInlineMd = (raw) => {
+const renderInlineMd = (raw, previewLookup = null) => {
   const codeSpans = [];
   let text = String(raw || '').replace(/`([^`\n]+)`/g, (_m, code) => {
     const idx = codeSpans.length;
-    codeSpans.push(`<code class="md-inline">${esc(code)}</code>`);
+    const normCode = String(code || '').trim().replaceAll('\\', '/').toLowerCase();
+    const matchedFile = previewLookup && normCode ? previewLookup.get(normCode) : null;
+    if (matchedFile) {
+      const ico = matchedFile.kind === 'html' ? 'globe' : (matchedFile.kind === 'md' ? 'fileText' : 'code');
+      codeSpans.push(`<button type="button" class="inline-file-chip" data-action="open-file-preview" data-file-key="${esc(matchedFile.key)}" title="点击在右侧预览 ${esc(matchedFile.displayPath)}">${icon(ico)}${esc(code)}</button>`);
+    } else {
+      codeSpans.push(`<code class="md-inline">${esc(code)}</code>`);
+    }
     return `\u0000CODE${idx}\u0000`;
   });
   text = esc(text);
@@ -3314,7 +3489,8 @@ const renderInlineMd = (raw) => {
   return text;
 };
 
-const renderMarkdown = (rawMd, streaming = false) => {
+const renderMarkdown = (rawMd, streaming = false, previewLookup = null) => {
+  const inline = (s) => renderInlineMd(s, previewLookup);
   const src = String(rawMd || '').replace(/\r\n/g, '\n').trim();
   if (!src) return streaming ? '<span class="stream-cursor"></span>' : '';
   const codeBlocks = [];
@@ -3360,7 +3536,7 @@ const renderMarkdown = (rawMd, streaming = false) => {
     const headMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
     if (headMatch) {
       const lvl = headMatch[1].length;
-      out.push(`<h${lvl}>${renderInlineMd(headMatch[2])}</h${lvl}>`);
+      out.push(`<h${lvl}>${inline(headMatch[2])}</h${lvl}>`);
       i += 1;
       continue;
     }
@@ -3371,7 +3547,7 @@ const renderMarkdown = (rawMd, streaming = false) => {
         qLines.push(lines[i].trim().replace(/^>\s?/, ''));
         i += 1;
       }
-      out.push(`<blockquote>${qLines.map(renderInlineMd).join('<br>')}</blockquote>`);
+      out.push(`<blockquote>${qLines.map(inline).join('<br>')}</blockquote>`);
       continue;
     }
 
@@ -3390,8 +3566,8 @@ const renderMarkdown = (rawMd, streaming = false) => {
       }
       out.push(`
         <div class="md-table-wrap"><table class="md-table">
-          <thead><tr>${headers.map(h => `<th>${renderInlineMd(h)}</th>`).join('')}</tr></thead>
-          <tbody>${rows.map(r => `<tr>${headers.map((_h, idx) => `<td>${renderInlineMd(r[idx] || '')}</td>`).join('')}</tr>`).join('')}</tbody>
+          <thead><tr>${headers.map(h => `<th>${inline(h)}</th>`).join('')}</tr></thead>
+          <tbody>${rows.map(r => `<tr>${headers.map((_h, idx) => `<td>${inline(r[idx] || '')}</td>`).join('')}</tr>`).join('')}</tbody>
         </table></div>`);
       continue;
     }
@@ -3402,7 +3578,7 @@ const renderMarkdown = (rawMd, streaming = false) => {
         items.push(lines[i].replace(/^\s*[-*+]\s+/, ''));
         i += 1;
       }
-      out.push(`<ul>${items.map(it => `<li>${renderInlineMd(it)}</li>`).join('')}</ul>`);
+      out.push(`<ul>${items.map(it => `<li>${inline(it)}</li>`).join('')}</ul>`);
       continue;
     }
 
@@ -3412,7 +3588,7 @@ const renderMarkdown = (rawMd, streaming = false) => {
         items.push(lines[i].replace(/^\s*\d+\.\s+/, ''));
         i += 1;
       }
-      out.push(`<ol>${items.map(it => `<li>${renderInlineMd(it)}</li>`).join('')}</ol>`);
+      out.push(`<ol>${items.map(it => `<li>${inline(it)}</li>`).join('')}</ol>`);
       continue;
     }
 
@@ -3430,7 +3606,7 @@ const renderMarkdown = (rawMd, streaming = false) => {
       para.push(lines[i].trim());
       i += 1;
     }
-    out.push(`<p>${para.map(renderInlineMd).join('<br>')}</p>`);
+    out.push(`<p>${para.map(inline).join('<br>')}</p>`);
   }
 
   let html = out.join('');
@@ -3572,9 +3748,8 @@ const renderSidebarThreadsHtml = (ws, model, selectedId) => {
           const active = state.tab === 'activity' && selectedId === thr.id;
           const timeStr = fmtCompactTimestamp(thr.updatedAt || thr.createdAt);
           return `
-            <div class="thread-row-wrap${active ? ' on' : ''}">
+            <div class="thread-row-wrap${active ? ' on' : ''}${isReal ? ' has-rename' : ''}">
               <button type="button" class="thread-row" data-action="open-thread" data-thread="${esc(thr.id)}" title="${esc(thr.title)}">
-                <i class="thread-row-dot ${thr.displayStatus}"></i>
                 <span class="thread-row-title">${esc(thr.title)}</span>
                 <span class="thread-row-time">${esc(timeStr)}</span>
               </button>
@@ -3595,17 +3770,12 @@ const renderSidebarThreadsHtml = (ws, model, selectedId) => {
 };
 
 const renderActivityStageHeadHtml = (ws, thr, ready, sourceLen, filteredLen) => {
-  const mirroredCount = ws ? (ws.threads || []).filter(t => Boolean(t.webChatId)).length : 0;
   const isReal = thr && !String(thr.id).startsWith('legacy:');
   const statusCls = !thr ? 'muted' : ((thr.mirrorStreaming || thr.isRunning) ? 'run' : (thr.status === 'archived' ? 'muted' : 'ok'));
   const statusLabel = !thr
     ? '● 待命'
     : (thr.mirrorStreaming ? '● 生成中' : (thr.isRunning ? '● 进行中' : (thr.status === 'archived' ? '● 已归档' : '● 已同步')));
   const titleText = thr ? thr.title : (ws ? `${ws.name} · 对话活动` : '对话活动');
-  const hasNarrow = Boolean(state.actClientFilter || state.actSessionFilter || state.actFilterQuery.trim());
-  const countTxt = ready
-    ? (hasNarrow ? `${filteredLen}/${sourceLen}` : `${sourceLen} 条`)
-    : `${Number(ws && ws.activityTotal) || (ws && ws.activities ? ws.activities.length : 0)} 条`;
   return `
     <div class="stage-head-left">
       <span class="stage-badge ${statusCls}">${statusLabel}</span>
@@ -3615,14 +3785,28 @@ const renderActivityStageHeadHtml = (ws, thr, ready, sourceLen, filteredLen) => 
       ${state.actSessionFilter && ws ? `<button type="button" class="filter-chip" data-action="clear-act-session" title="清除连接筛选">连接：${esc(sessionLabelOf(ws, state.actSessionFilter))} ${icon('x')}</button>` : ''}
     </div>
     <div class="stage-head-right">
-      <span class="stage-pill-mono" id="actCountPill">${esc(countTxt)}</span>
       <button type="button" class="btn-compact${state.streamShowOutputs ? ' on' : ''}" data-action="toggle-stream-outputs" title="切换是否在步骤下方直接内联预览命令输出与 Diff">${icon('terminalBox')}<span>${state.streamShowOutputs ? '内联输出：开' : '内联输出'}</span></button>
-      <button type="button" class="btn-compact${mirroredCount > 0 ? ' mirror-on' : ''}" data-action="open-mirror-setup" title="配置本地只读浏览器扩展，同步完整思考过程与最终 Markdown 回复">${mirroredCount > 0 ? '<i class="m-dot"></i>' : icon('globe')}<span>${mirroredCount > 0 ? `镜像 · ${mirroredCount}` : '浏览器镜像'}</span></button>
-      <button type="button" class="btn-compact" data-action="export-diagnostics" title="导出脱敏诊断包">${icon('download')}<span>诊断</span></button>
     </div>`;
 };
 
-const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter) => {
+const buildPreviewLookup = (filesData) => {
+  const map = new Map();
+  if (!filesData || !Array.isArray(filesData.list)) return map;
+  const nameCounts = new Map();
+  for (const f of filesData.list) {
+    const n = String(f.name || '').toLowerCase();
+    nameCounts.set(n, (nameCounts.get(n) || 0) + 1);
+  }
+  for (const f of filesData.list) {
+    map.set(f.key, f);
+    map.set(String(f.displayPath || '').replaceAll('\\', '/').toLowerCase(), f);
+    const n = String(f.name || '').toLowerCase();
+    if (n && nameCounts.get(n) === 1) map.set(n, f);
+  }
+  return map;
+};
+
+const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter, filesData = null) => {
   if (!thr) {
     return `
       <div class="stream-body-wrap">
@@ -3651,6 +3835,7 @@ const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter) => {
     });
   }
   const hasMirror = Boolean(thr.webChatId || mirrorTurns.some(t => t.threadId === thr.id));
+  const previewLookup = buildPreviewLookup(filesData);
   const turnsHtml = turns.length
     ? turns.map((turn, turnIdx) => {
         const hasSteps = Array.isArray(turn.items) && turn.items.length > 0;
@@ -3670,11 +3855,10 @@ const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter) => {
         const thoughtHtml = turn.thoughtsText ? `
           <div class="thought-row${thoughtOpen ? ' open' : ''}">
             <button type="button" class="thought-toggle" data-action="toggle-thought" data-thought-key="${esc(thoughtKey)}" data-auto-open="${autoOpenThought ? '1' : '0'}" aria-expanded="${thoughtOpen}">
-              ${icon('sparkle')}
+              ${icon(thoughtOpen ? 'chevronDown' : 'chevronRight')}
               <span>${autoOpenThought ? '正在思考…' : '思考过程'}</span>
-              <span class="thought-chev">${icon('chevronRight')}</span>
             </button>
-            ${thoughtOpen ? `<div class="thought-body md-body">${renderMarkdown(turn.thoughtsText, autoOpenThought)}</div>` : ''}
+            ${thoughtOpen ? `<div class="thought-body md-body">${renderMarkdown(turn.thoughtsText, autoOpenThought, previewLookup)}</div>` : ''}
           </div>` : '';
         const stepsHtml = hasSteps ? `
           <div class="turn-steps">
@@ -3682,7 +3866,7 @@ const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter) => {
           </div>` : '';
         const replyHtml = (turn.assistantText || turn.streaming) ? `
           <div class="assistant-prose${turn.streaming ? ' streaming' : ''}">
-            <div class="md-body">${renderMarkdown(turn.assistantText, Boolean(turn.streaming))}</div>
+            <div class="md-body">${renderMarkdown(turn.assistantText, Boolean(turn.streaming), previewLookup)}</div>
             <div class="assistant-prose-foot">
               ${turn.streaming ? '<span class="assistant-streaming-pill"><i></i>生成中</span>' : ''}
               ${turn.assistantText ? `<button type="button" class="prose-copy-btn" data-action="copy-prompt-text" data-text="${esc(turn.assistantText)}" title="复制回复 Markdown" aria-label="复制回复">${icon('copy')}<span>复制</span></button>` : ''}
@@ -3733,6 +3917,7 @@ const buildPreviewSignature = (file, tabs, mode) => {
     mode,
     state.previewViewport,
     state.previewExpanded ? '1' : '0',
+    file.fullLoaded ? 'F' : 'P',
     file.lastCallId || '',
     file.rawText.length,
     file.codeLines.length,
@@ -3843,7 +4028,7 @@ const computeActivityStageData = (ws, list, opts = {}) => {
   const hasPreview = Boolean(activePreviewFile);
   const totalThreads = model.allThreads.length;
   const sidebarThreadsHtml = renderSidebarThreadsHtml(ws, model, selected ? selected.id : '');
-  const streamInnerHtml = buildStreamPaneInnerHtml(ws, selected, model.childrenMap, hasFilter);
+  const streamInnerHtml = buildStreamPaneInnerHtml(ws, selected, model.childrenMap, hasFilter, filesData);
   const previewInnerHtml = hasPreview ? renderPreviewInnerHtml(ws, filesData) : '';
   const previewSig = hasPreview ? buildPreviewSignature(activePreviewFile, filesData.list, state.previewMode) : '';
   return { model, selected, filesData, activePreviewFile, hasPreview, previewInnerHtml, previewSig, sidebarThreadsHtml, totalThreads, streamInnerHtml, hasFilter };
@@ -4160,7 +4345,7 @@ function computeSidebarThreadsHtml(ws) {
   return renderSidebarThreadsHtml(ws, model, state.selectedThreadId);
 }
 
-function renderSidebar(ws, sidebarThreadsHtml) {
+function renderSidebarInner(ws, sidebarThreadsHtml) {
   const tab = state.tab;
   const navReady = !state.exited && !state.loading;
   const skills = (ws && Array.isArray(ws.skills)) ? ws.skills : [];
@@ -4171,22 +4356,20 @@ function renderSidebar(ws, sidebarThreadsHtml) {
 
   if (state.sidebarCollapsed) {
     return `
-      <aside class="sidebar collapsed" aria-label="侧边导航">
-        <div class="sb-top">
-          <button type="button" class="sb-icon-btn" data-action="toggle-sidebar" title="展开侧边栏" aria-label="展开侧边栏">${icon('panelLeft')}</button>
-        </div>
-        ${navReady ? `
-          <div class="sb-rail">
-            <button type="button" class="rail-btn${tab === 'activity' ? ' on' : ''}" data-action="set-tab" data-tab="activity" title="对话活动" aria-label="对话活动"${tab === 'activity' ? ' aria-current="page"' : ''}>${icon('message')}</button>
-            <div class="rail-sep"></div>
-            <button type="button" class="rail-btn${tab === 'workspace' ? ' on' : ''}" data-action="set-tab" data-tab="workspace" title="运行监控" aria-label="运行监控"${tab === 'workspace' ? ' aria-current="page"' : ''}>${icon('activity')}</button>
-            <button type="button" class="rail-btn${tab === 'skills' ? ' on' : ''}" data-action="set-tab" data-tab="skills" title="技能管理" aria-label="技能管理"${tab === 'skills' ? ' aria-current="page"' : ''}>${icon('layers')}</button>
-            <button type="button" class="rail-btn${tab === 'tunnel' ? ' on' : ''}" data-action="set-tab" data-tab="tunnel" title="隧道路由与日志" aria-label="隧道路由与日志"${tab === 'tunnel' ? ' aria-current="page"' : ''}>${icon('cloud')}</button>
-          </div>` : `<div class="sb-rail"></div>`}
-        <div class="sb-foot" style="justify-content:center;padding:0">
-          <button type="button" class="sb-icon-btn" data-action="exit-all" title="全部停止并退出" aria-label="全部停止并退出" ${state.exited ? 'disabled' : ''}>${icon('power')}</button>
-        </div>
-      </aside>
+      <div class="sb-top">
+        <button type="button" class="sb-icon-btn" data-action="toggle-sidebar" title="展开侧边栏" aria-label="展开侧边栏">${icon('panelLeft')}</button>
+      </div>
+      ${navReady ? `
+        <div class="sb-rail">
+          <button type="button" class="rail-btn${tab === 'activity' ? ' on' : ''}" data-action="set-tab" data-tab="activity" title="对话活动" aria-label="对话活动"${tab === 'activity' ? ' aria-current="page"' : ''}>${icon('message')}</button>
+          <div class="rail-sep"></div>
+          <button type="button" class="rail-btn${tab === 'workspace' ? ' on' : ''}" data-action="set-tab" data-tab="workspace" title="运行监控" aria-label="运行监控"${tab === 'workspace' ? ' aria-current="page"' : ''}>${icon('activity')}</button>
+          <button type="button" class="rail-btn${tab === 'skills' ? ' on' : ''}" data-action="set-tab" data-tab="skills" title="技能管理" aria-label="技能管理"${tab === 'skills' ? ' aria-current="page"' : ''}>${icon('layers')}</button>
+          <button type="button" class="rail-btn${tab === 'tunnel' ? ' on' : ''}" data-action="set-tab" data-tab="tunnel" title="隧道路由与日志" aria-label="隧道路由与日志"${tab === 'tunnel' ? ' aria-current="page"' : ''}>${icon('cloud')}</button>
+        </div>` : `<div class="sb-rail"></div>`}
+      <div class="sb-foot" style="justify-content:center;padding:0">
+        <button type="button" class="sb-icon-btn" data-action="exit-all" title="全部停止并退出" aria-label="全部停止并退出" ${state.exited ? 'disabled' : ''}>${icon('power')}</button>
+      </div>
     `;
   }
 
@@ -4236,54 +4419,56 @@ function renderSidebar(ws, sidebarThreadsHtml) {
     : '';
 
   return `
-    <aside class="sidebar" aria-label="侧边导航">
-      <div class="sb-top">
-        <div class="brand-ws">
-          <span class="brand-mark" title="Lite 工作台">${icon('orbit')}</span>
-          ${wsPickerHtml}
-        </div>
-        <div class="sb-top-actions">
-          ${(ws && !state.exited) ? `
-            <div class="ws-more${state.wsMoreOpen && state.wsMoreAnchorId === 'wsMoreBtn' ? ' open' : ''}" id="wsMore">
-              <button type="button" class="sb-icon-btn" id="wsMoreBtn" data-action="toggle-ws-more" data-anchor="wsMoreBtn" aria-haspopup="menu" aria-expanded="${state.wsMoreOpen && state.wsMoreAnchorId === 'wsMoreBtn' ? 'true' : 'false'}" title="工作区目录与操作" aria-label="工作区目录与操作">${icon('more')}</button>
-            </div>` : ''}
-          <button type="button" class="sb-icon-btn" data-action="toggle-sidebar" title="收起侧边栏（看预览更宽）" aria-label="收起侧边栏">${icon('panelLeft')}</button>
-        </div>
+    <div class="sb-top">
+      <div class="brand-ws">
+        <span class="brand-mark" title="Lite 工作台">${icon('orbit')}</span>
+        ${wsPickerHtml}
       </div>
+      <div class="sb-top-actions">
+        ${(ws && !state.exited) ? `
+          <div class="ws-more${state.wsMoreOpen && state.wsMoreAnchorId === 'wsMoreBtn' ? ' open' : ''}" id="wsMore">
+            <button type="button" class="sb-icon-btn" id="wsMoreBtn" data-action="toggle-ws-more" data-anchor="wsMoreBtn" aria-haspopup="menu" aria-expanded="${state.wsMoreOpen && state.wsMoreAnchorId === 'wsMoreBtn' ? 'true' : 'false'}" title="工作区目录与操作" aria-label="工作区目录与操作">${icon('more')}</button>
+          </div>` : ''}
+        <button type="button" class="sb-icon-btn" data-action="toggle-sidebar" title="收起侧边栏（看预览更宽）" aria-label="收起侧边栏">${icon('panelLeft')}</button>
+      </div>
+    </div>
 
-      ${(ws && !state.exited) ? `
-        <div class="sb-actions">
-          <div class="search-box">
-            ${icon('search')}
-            <input id="actSearchInput" type="search" value="${esc(state.actFilterQuery)}" placeholder="搜索对话、路径或命令…" autocomplete="off" aria-label="搜索对话与活动">
-          </div>
-          ${acctPillsHtml}
+    ${(ws && !state.exited) ? `
+      <div class="sb-actions">
+        <div class="search-box">
+          ${icon('search')}
+          <input id="actSearchInput" type="search" value="${esc(state.actFilterQuery)}" placeholder="搜索对话或文件…" autocomplete="off" aria-label="搜索对话或文件">
         </div>
-        <div class="sb-threads" id="sbThreads">${sidebarThreadsHtml || ''}</div>` : `<div class="sb-threads" id="sbThreads"></div>`}
+        ${acctPillsHtml}
+      </div>
+      <div class="sb-threads" id="sbThreads">${sidebarThreadsHtml || ''}</div>` : `<div class="sb-threads" id="sbThreads"></div>`}
 
-      ${navReady ? `
-        <nav class="sb-mgmt" aria-label="工作区管理">
-          <div class="sb-mgmt-title">工作区管理</div>
-          <button type="button" class="nav-item${tab === 'workspace' ? ' on' : ''}" data-action="set-tab" data-tab="workspace"${tab === 'workspace' ? ' aria-current="page"' : ''}>
-            ${icon('activity')}<span>运行监控</span>${monitorPillHtml}
-          </button>
-          <button type="button" class="nav-item${tab === 'skills' ? ' on' : ''}" data-action="set-tab" data-tab="skills"${tab === 'skills' ? ' aria-current="page"' : ''}>
-            ${icon('layers')}<span>技能管理</span>${ws ? `<span class="nav-pill">${enabledSkills}/${skills.length}</span>` : ''}
-          </button>
-          <button type="button" class="nav-item${tab === 'tunnel' ? ' on' : ''}" data-action="set-tab" data-tab="tunnel"${tab === 'tunnel' ? ' aria-current="page"' : ''}>
-            ${icon('cloud')}<span>隧道路由</span><span class="nav-pill${state.tunnel.running ? ' ok' : ''}">${state.tunnel.running ? '正常' : '已停'}</span>
-          </button>
-        </nav>` : ''}
-
-      <div class="sb-foot">
-        <button type="button" class="mirror-status-btn" data-action="open-mirror-setup" title="配置本地浏览器只读镜像扩展">
-          <i class="dot-live${mirroredCount > 0 ? '' : ' off'}"></i>
-          <span>${mirroredCount > 0 ? `浏览器镜像 · ${mirroredCount} 对话` : '配置浏览器镜像'}</span>
+    ${navReady ? `
+      <nav class="sb-mgmt" aria-label="工作区管理">
+        <div class="sb-mgmt-title">工作区管理</div>
+        <button type="button" class="nav-item${tab === 'workspace' ? ' on' : ''}" data-action="set-tab" data-tab="workspace"${tab === 'workspace' ? ' aria-current="page"' : ''}>
+          ${icon('activity')}<span>运行监控</span>${monitorPillHtml}
         </button>
-        <button type="button" class="sb-icon-btn" data-action="exit-all" title="全部停止并退出" aria-label="全部停止并退出" ${state.exited ? 'disabled' : ''}>${icon('power')}</button>
-      </div>
-    </aside>
+        <button type="button" class="nav-item${tab === 'skills' ? ' on' : ''}" data-action="set-tab" data-tab="skills"${tab === 'skills' ? ' aria-current="page"' : ''}>
+          ${icon('layers')}<span>技能管理</span>${ws ? `<span class="nav-pill">${enabledSkills}/${skills.length}</span>` : ''}
+        </button>
+        <button type="button" class="nav-item${tab === 'tunnel' ? ' on' : ''}" data-action="set-tab" data-tab="tunnel"${tab === 'tunnel' ? ' aria-current="page"' : ''}>
+          ${icon('cloud')}<span>隧道路由</span><span class="nav-pill${state.tunnel.running ? ' ok' : ''}">${state.tunnel.running ? '正常' : '已停'}</span>
+        </button>
+      </nav>` : ''}
+
+    <div class="sb-foot">
+      <button type="button" class="mirror-status-btn" data-action="open-mirror-setup" title="配置本地浏览器只读镜像扩展">
+        <i class="dot-live${mirroredCount > 0 ? '' : ' off'}"></i>
+        <span>${mirroredCount > 0 ? `浏览器镜像 · 同步中` : '浏览器镜像 · 未配置'}</span>
+      </button>
+      <button type="button" class="sb-icon-btn" data-action="exit-all" title="全部停止并退出" aria-label="全部停止并退出" ${state.exited ? 'disabled' : ''}>${icon('power')}</button>
+    </div>
   `;
+}
+
+function renderSidebar(ws, sidebarThreadsHtml) {
+  return `<aside id="appSidebar" class="sidebar${state.sidebarCollapsed ? ' collapsed' : ''}" aria-label="侧边导航">${renderSidebarInner(ws, sidebarThreadsHtml)}</aside>`;
 }
 
 function renderMonitorStage(ws) {
@@ -4292,33 +4477,9 @@ function renderMonitorStage(ws) {
   const doneTodos = (ws.todos || []).filter(t => t.status === 'done');
   const openTodos = (ws.todos || []).filter(t => t.status !== 'done');
   const visibleTodos = state.showDoneTodos ? (ws.todos || []) : openTodos;
-  const todosHtml = !(ws.todos && ws.todos.length)
-    ? `<div class="empty-line">暂无待办</div>`
-    : `
-      ${doneTodos.length ? `
-        <button class="done-toggle ${state.showDoneTodos ? 'open' : ''}" data-action="toggle-done">
-          ${icon('chevronRight')}已完成 ${doneTodos.length} 项
-        </button>` : ''}
-      <div class="todos">
-        ${visibleTodos.map(t => {
-          const ts = safeTodoStatus(t.status);
-          return `
-            <div class="todo ${ts}">
-              <span class="tick">${icon(ts === 'done' ? 'check' : 'circleDot')}</span>
-              <span class="todo-text">${esc(t.text)}</span>
-              ${ts === 'doing' ? `<span class="todo-tag">进行中</span>` : ''}
-            </div>`;
-        }).join('')}
-      </div>`;
-
   const copyAllowed = canCopyPrompt(ws);
   const revealToken = state.revealedOwners.get(ws.id);
   const isRevealed = typeof revealToken === 'string' && revealToken.length > 0;
-  const spinning = ws.status === 'running' && ((ws.activeSessions || 0) > 0 || (ws.runningJobs || 0) > 0);
-  const lastLabel = ws.lastClient
-    ? `上次：${accountLabelOf({ clientId: ws.lastClient, clientAlias: ws.clientAlias }, ws)}`
-    : '尚未连接';
-  const lastCls = ws.status === 'idle' ? 'idle' : (ws.lastClient ? '' : 'none');
   const disabledTip = ws.status === 'stopped' ? '先启动工作区' : '暂无可续接的任务、待办或活动';
   const primaryLeaseName = ws.writeLease
     ? ((ws.writeLease.holderAlias && ws.writeLease.holderAlias !== ws.writeLease.holderClientId)
@@ -4341,6 +4502,68 @@ function renderMonitorStage(ws) {
     ? accounts.slice(0, 2).map(a => `${a.label || accountLabelOf(a, ws)}（${accountStatusInfo(a.status).label}）`).join(' · ')
     : '等待连接器接入';
 
+  const acctTilesHtml = accounts.length
+    ? `<div class="acct-tile-grid">${accounts.map(a => {
+        const info = accountStatusInfo(a.status);
+        const key = accountKeyOf(a);
+        const label = a.label || accountLabelOf(a, ws);
+        const dotCls = a.status === 'running' ? ' busy' : (a.status === 'offline' ? ' off' : '');
+        const badgeCls = a.status === 'running' ? 'run' : (a.status === 'offline' ? 'muted' : 'ok');
+        const actionLine = accountActionLine(a, ws);
+        const when = (a.calls > 0 || a.status !== 'offline') && a.lastAt ? fmtRelativeTime(a.lastAt) : '尚未调用';
+        const leasesHtml = (a.heldLeases || []).map(l => {
+          const isFile = l.scope === 'file' && Boolean(l.path);
+          const lPath = isFile ? String(l.path) : '';
+          const short = isFile ? fileDisplayPath(lPath, ws) : '工作区写锁';
+          return `<button type="button" class="acct-lease" data-action="open-release-path-lease" data-client="${esc(a.clientId)}" data-scope="${esc(l.scope)}" ${lPath ? `data-path="${esc(lPath)}"` : ''} data-alias="${esc(label)}" title="点击确认释放租约">${icon('lock')}<span>${esc(short)}</span></button>`;
+        }).join('');
+        return `
+          <div class="acct-tile status-${info.cls}">
+            <div class="acct-tile-top">
+              <button type="button" class="acct-tile-name" data-action="select-account" data-client="${esc(key)}" title="${esc(`查看「${label}」的对话活动`)}"><i class="dot-live${dotCls}"></i><span>${esc(label)}</span></button>
+              <span class="acct-tile-right">
+                <span class="stage-badge ${badgeCls}">${esc(info.label)}</span>
+                <button type="button" class="acct-tile-rename" data-action="open-account-alias" data-client="${esc(a.clientId)}" title="编辑账号名称" aria-label="编辑账号名称">${icon('pencil')}</button>
+              </span>
+            </div>
+            <div class="acct-tile-desc" title="${esc(actionLine)}">${esc(actionLine)}</div>
+            ${leasesHtml ? `<div class="acct-leases">${leasesHtml}</div>` : ''}
+            <div class="acct-tile-foot"><span>${a.calls} 次调用</span><span>${a.errors || 0} 错 · ${esc(when)}</span></div>
+          </div>`;
+      }).join('')}</div>`
+    : `<div class="empty-line">暂无账号记录。完成 OAuth 授权或发起第一次工具调用后会出现在这里。</div>`;
+
+  const handoffRows = [];
+  if (ws.handoff) {
+    handoffRows.push(`<div class="list-row"><span class="list-row-main">${icon('bookmark')}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(ws.handoff)}">${esc(ws.handoff)}</span></span><button type="button" class="text-link" style="font-size:11.5px" data-action="copy" ${copyAllowed ? '' : 'disabled'}>续接</button></div>`);
+  }
+  const todosListHtml = !(ws.todos && ws.todos.length) && !ws.handoff
+    ? `<div class="empty-line">暂无待办或交接摘要。</div>`
+    : `<div class="list-stack">
+        ${handoffRows.join('')}
+        ${visibleTodos.map(t => {
+          const ts = safeTodoStatus(t.status);
+          return `<div class="list-row${ts === 'done' ? ' done' : ''}"><span class="list-row-main">${icon(ts === 'done' ? 'check' : 'sparkle')}<span>${esc(t.text)}</span></span>${ts === 'doing' ? `<span class="stage-badge run">进行中</span>` : ''}</div>`;
+        }).join('')}
+      </div>
+      ${doneTodos.length ? `<button type="button" class="done-toggle${state.showDoneTodos ? ' open' : ''}" data-action="toggle-done" style="align-self:flex-start;margin:0">${icon('chevronRight')}${state.showDoneTodos ? '隐藏已完成' : `查看已完成 ${doneTodos.length} 项`}</button>` : ''}`;
+
+  const recentFiles = collectWorkspaceRecentFiles(ws);
+  const recentFilesHtml = recentFiles.length
+    ? `<div class="list-stack">
+        ${recentFiles.map(rf => `
+          <button type="button" class="list-row clickable" data-action="open-file-preview" data-file-key="${esc(rf.key)}" data-thread="${esc(rf.threadId)}" title="点击切至对话并在右侧预览 ${esc(rf.displayPath)}">
+            <span class="list-row-main">
+              ${icon(rf.kind === 'html' ? 'globe' : (rf.kind === 'md' ? 'fileText' : 'code'))}
+              <code style="color:var(--accent-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(rf.displayPath)}</code>
+            </span>
+            ${(rf.added || rf.removed) ? `<span class="diff-stat"><span class="c-add">+${rf.added}</span><span class="c-del">-${rf.removed}</span></span>` : `<span class="stage-pill-mono" style="height:20px;font-size:11px">读取</span>`}
+          </button>`).join('')}
+      </div>`
+    : `<div class="empty-line">暂无最近改动文件，发起文件读写后可在此一键直达预览。</div>`;
+
+  const hasSessions = Array.isArray(ws.sessionSummaries) && ws.sessionSummaries.length > 0;
+
   return `
     <main class="main-stage">
       <header class="stage-head">
@@ -4351,10 +4574,10 @@ function renderMonitorStage(ws) {
           <span class="stage-pill-mono">${icon('gitBranch')}${esc(ws.branch || '无 Git')}</span>
         </div>
         <div class="stage-head-right">
-          <button type="button" class="btn-primary" style="height:30px;padding:0 12px;border-radius:999px;font-size:12px" data-action="copy" ${copyAllowed ? '' : `disabled title="${esc(disabledTip)}"`}>
+          <button type="button" class="btn-primary" data-action="copy" ${copyAllowed ? '' : `disabled title="${esc(disabledTip)}"`}>
             ${icon('copy')}复制续接指令
           </button>
-          <button type="button" class="btn-compact" data-action="export-diagnostics">${icon('download')}导出诊断</button>
+          <button type="button" class="btn-compact" data-action="export-diagnostics">${icon('fileText')}导出诊断</button>
           <button type="button" class="btn-compact" data-action="toggle" data-id="${esc(ws.id)}" ${state.busy ? 'disabled' : ''}>
             ${icon(ws.status === 'stopped' ? 'play' : 'stop')}${ws.status === 'stopped' ? '启动工作区' : '停止工作区'}
           </button>
@@ -4369,9 +4592,9 @@ function renderMonitorStage(ws) {
             <div class="kpi-sub" title="${esc(acctSub)}">${runningCount > 0 ? `${runningCount} 个执行中 · ` : ''}${esc(acctSub)}</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-top"><span>活跃对话</span><span class="stage-pill-mono">${mirroredCount > 0 ? `镜像 ${mirroredCount}` : '未接镜像'}</span></div>
+            <div class="kpi-top"><span>活跃对话</span><span class="stage-pill-mono">${mirroredCount > 0 ? `镜像已开` : '未接镜像'}</span></div>
             <div class="kpi-val">${activeThreads || (ws.threads || []).length}</div>
-            <div class="kpi-sub">活动记录 ${esc(ws.activityTotal ?? ws.activities.length)} 条 · 活跃会话 ${ws.activeSessions || 0}</div>
+            <div class="kpi-sub">活动记录 ${esc(ws.activityTotal ?? ws.activities.length)} 条 · 会话 ${ws.activeSessions || 0}</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-top"><span>写入租约</span>${ws.writeLease ? `<button type="button" class="stage-badge run" data-action="open-release-lease" title="点击释放工作区全部写入租约">释放</button>` : `<span class="stage-badge ok">无冲突</span>`}</div>
@@ -4387,117 +4610,78 @@ function renderMonitorStage(ws) {
 
         ${jobBarHtml(ws)}
 
-        <div class="grid">
-          <div class="maincol">
-            <section class="hero">
-              <div class="hero-top">
-                <h1>${esc(ws.taskTitle || '等待新任务')}</h1>
-                <div class="hero-top-right">
-                  ${ws.readOnly ? `<span class="state-chip readonly">只读</span>` : ''}
-                  <span class="state-chip ${sm.cls}">${sm.label}</span>
-                  <button type="button" class="kebab${state.wsMoreOpen && state.wsMoreAnchorId === 'heroWsMoreBtn' ? ' open' : ''}" id="heroWsMoreBtn" data-action="toggle-ws-more" data-anchor="heroWsMoreBtn" aria-haspopup="menu" aria-expanded="${state.wsMoreOpen && state.wsMoreAnchorId === 'heroWsMoreBtn' ? 'true' : 'false'}" title="工作区目录与操作" aria-label="工作区操作">${icon('more')}</button>
+        <section class="mon-grid">
+          <div class="mon-col">
+            <div class="card">
+              <div class="card-head">
+                <h3>在线账户看板</h3>
+                <span class="stage-pill-mono">${accounts.length} 个账号</span>
+              </div>
+              ${acctTilesHtml}
+            </div>
+
+            <div class="card grow">
+              <div class="card-head">
+                <h3>当前交接与待办</h3>
+                <div class="card-head-actions">
+                  <span class="stage-pill-mono">${st.done} / ${st.total} 完成</span>
+                  <button type="button" class="text-link muted-link" data-action="open-history">${icon('history')}${esc(historyLabel)}</button>
+                  ${(ws.handoff || (ws.todos && ws.todos.length)) ? `<button type="button" class="text-link muted-link" data-action="archive-task">归档</button>` : ''}
                 </div>
               </div>
-              <div class="pathline">
-                <span class="path-code">${esc(ws.path)}</span>
-                <span class="sep">·</span>
-                <span class="branch">${icon('gitBranch')}${esc(ws.branch || '无 Git')}</span>
-              </div>
-              <div class="hero-actions">
-                <button class="btn-primary" data-action="copy" ${copyAllowed ? '' : `disabled title="${esc(disabledTip)}"`}>
-                  ${icon('copy')}复制续接指令
-                </button>
-                <button class="btn-ghost" data-action="toggle" data-id="${esc(ws.id)}" ${state.busy ? 'disabled' : ''}>
-                  ${icon(ws.status === 'stopped' ? 'play' : 'stop')}${ws.status === 'stopped' ? '启动工作区' : '停止工作区'}
-                </button>
-                ${ws.writeLease
-                  ? `<button class="lease-pill" data-action="open-release-lease" title="${esc(`点击释放工作区全部写入租约（${leaseCount} 项）；主持有者：${ws.writeLease.holderClientId}`)}"><i></i>${esc(leaseLabel)}</button>`
-                  : ''}
-                ${ws.lastClient
-                  ? `<button class="hero-last clickable ${lastCls}" data-action="open-alias" title="${esc(`${ws.lastClient} · 点击编辑别名`)}"><i></i>${esc(lastLabel)}</button>`
-                  : `<span class="hero-last ${lastCls}" title="等待首次连接"><i></i>${esc(lastLabel)}</span>`}
-              </div>
-            </section>
-
-            ${accountBoardHtml(ws)}
-
-            <section class="card">
-              <div class="card-head">
-                <h2>待办</h2>
-                <span class="pill-count">${st.done} / ${st.total}</span>
-              </div>
-              ${todosHtml}
-            </section>
-
-            <section class="card">
-              <div class="card-head">
-                <h2>最近调用</h2>
-                <button class="text-link" data-action="set-tab" data-tab="activity">全部 <span id="recentActCount">${esc(ws.activityTotal ?? ws.activities.length)}</span> 条 ${icon('arrowRight')}</button>
-              </div>
-              <div id="recentActList">${recentActivitiesHtml(ws)}</div>
-            </section>
+              ${todosListHtml}
+            </div>
           </div>
 
-          <aside class="rail">
-            <section class="orbit-card">
-              <div class="orbit-head">
-                <div class="orbit" style="--p:${orbitPct(ws)}%">
-                  <div class="orbit-ring ${spinning ? 'spinning' : ''}"></div>
-                  <div class="orbit-core">
-                    <span class="orbit-num">${ws.activeSessions || 0}</span>
-                  </div>
-                </div>
-                <div class="orbit-info">
-                  <span class="orbit-lbl">活跃会话</span>
-                  <div class="orbit-cap">${esc(ws.autoState || '暂无活动')}</div>
-                  ${(ws.runningJobs || 0) > 0 ? `<div class="orbit-jobs">${icon('terminal')}后台任务 ${ws.runningJobs} 个运行中</div>` : ''}
-                </div>
-              </div>
-              ${sessionRosterHtml(ws)}
-            </section>
-
-            <section class="card">
+          <div class="mon-col">
+            <div class="card">
               <div class="card-head">
-                <h3>交接</h3>
-                <div class="card-head-actions">
-                  <button class="text-link muted-link" data-action="open-history">${icon('history')}${esc(historyLabel)}</button>
-                  ${(ws.handoff || (ws.todos && ws.todos.length)) ? `<button class="text-link muted-link" data-action="archive-task">归档</button>` : ''}
-                </div>
+                <h3>连接凭据</h3>
+                <span class="stage-pill-mono">共享端口 :${esc(state.mcpPort)}</span>
               </div>
-              ${ws.handoff
-                ? `<p class="handoff-text">${esc(ws.handoff)}</p><button class="text-link" data-action="copy" ${copyAllowed ? '' : `disabled title="${esc(disabledTip)}"`}>查看续接指令 ${icon('arrowRight')}</button>`
-                : `<p class="handoff-empty">暂无摘要，将以自动快照兜底。</p>`}
-            </section>
-
-            <section class="card">
-              <div class="card-head">
-                <h3>连接</h3>
-                <span class="pill-count">:${esc(state.mcpPort)}</span>
-              </div>
-              <div class="conn-rows">
-                <button class="conn-row clickable" data-action="copy-url" title="复制完整 MCP 地址">
-                  <span class="conn-val">${esc(ws.host)}/mcp</span>
-                  <span class="mini-icon-btn" aria-hidden="true">${icon('copy')}</span>
-                </button>
-                <div class="conn-row">
-                  <span class="conn-label">密码</span>
-                  <span class="conn-val">${isRevealed ? esc(revealToken) : '••••••••••••'}</span>
-                  <button class="mini-icon-btn" data-action="toggle-owner" title="${isRevealed ? '隐藏' : '显示'}" aria-label="${isRevealed ? '隐藏密码' : '显示密码'}">
-                    ${icon(isRevealed ? 'eyeOff' : 'eye')}
-                  </button>
-                  <button class="mini-icon-btn" data-action="copy-owner" title="复制密码" aria-label="复制密码">
-                    ${icon('copy')}
-                  </button>
+              <div class="list-stack">
+                <div class="list-row">
+                  <span style="display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden">
+                    <span style="color:var(--text-muted);flex:none">公网入口</span>
+                    <code style="color:var(--accent-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">https://${esc(ws.host)}/mcp</code>
+                  </span>
+                  <button type="button" class="btn-compact" data-action="copy-url">${icon('copy')}复制</button>
                 </div>
-                <button class="conn-row clickable" data-action="open-mirror-setup" title="配置本地浏览器只读镜像扩展，同步完整思考过程与最终回复">
-                  <span class="conn-label">浏览器镜像</span>
-                  <span class="conn-val">${mirroredCount > 0 ? `已接入 ${mirroredCount} 个网页对话` : '配置本机扩展同步完整回复'}</span>
-                  <span class="mini-icon-btn" aria-hidden="true">${icon('globe')}</span>
+                <div class="list-row">
+                  <span style="display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden">
+                    <span style="color:var(--text-muted);flex:none">访问密码</span>
+                    <code style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${isRevealed ? esc(revealToken) : '••••••••••••'}</code>
+                  </span>
+                  <span style="display:inline-flex;align-items:center;gap:5px;flex:none">
+                    <button type="button" class="btn-compact" style="padding:0 9px" data-action="toggle-owner" title="${isRevealed ? '隐藏密码' : '显示密码'}" aria-label="${isRevealed ? '隐藏密码' : '显示密码'}">${icon(isRevealed ? 'eyeOff' : 'eye')}</button>
+                    <button type="button" class="btn-compact" data-action="copy-owner">${icon('copy')}复制</button>
+                  </span>
+                </div>
+                <button type="button" class="list-row clickable" data-action="open-mirror-setup" title="配置本地浏览器只读镜像扩展">
+                  <span class="list-row-main">${icon('globe')}<span>浏览器镜像</span></span>
+                  <span class="stage-pill-mono">${mirroredCount > 0 ? `已接入 ${mirroredCount} 对话` : '去配置'}</span>
                 </button>
               </div>
-            </section>
-          </aside>
-        </div>
+            </div>
+
+            <div class="card grow">
+              <div class="card-head">
+                <h3>最近改动文件（点击直达预览）</h3>
+                <span class="stage-pill-mono">${recentFiles.length} 个文件</span>
+              </div>
+              ${recentFilesHtml}
+            </div>
+          </div>
+        </section>
+
+        ${hasSessions ? `
+          <section class="card">
+            <div class="card-head">
+              <h3>活跃会话名册</h3>
+              <button type="button" class="text-link" data-action="set-tab" data-tab="activity">查看对话流 ${icon('arrowRight')}</button>
+            </div>
+            ${sessionRosterHtml(ws)}
+          </section>` : ''}
       </div>
     </main>
   `;
@@ -4513,7 +4697,7 @@ function renderSkillsStage(ws) {
     const src = String(sk.source || '').toLowerCase();
     if (f === 'enabled' && !enabled) return false;
     if (f === 'workspace' && src !== 'workspace') return false;
-    if (f === 'custom' && src !== 'custom') return false;
+    if (f === 'custom' && src === 'workspace') return false;
     if (q) {
       const hay = `${sk.name || ''} ${sk.description || ''} ${sk.path || ''} ${sk.source || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -4522,13 +4706,13 @@ function renderSkillsStage(ws) {
   });
 
   const gridHtml = !skills.length
-    ? `<section class="state-card"><h2>暂未发现可用技能</h2><p>在工作区 .skills 目录或工作区配置「附加技能目录」中添加 SKILL.md 后将自动显示。</p></section>`
+    ? `<section class="state-card"><h2>暂未发现可用技能</h2><p>在工作区 .agents/skills 目录或工作区配置「附加技能目录」中添加 SKILL.md 后将自动显示。</p></section>`
     : !filtered.length
       ? `<section class="state-card"><h2>无匹配技能</h2><p>请尝试清空搜索词或切换上方筛选标签。</p></section>`
       : `<section class="skill-grid">
           ${filtered.map(sk => {
             const enabled = sk.enabled !== false;
-            const srcLabel = sk.source === 'workspace' ? '工作区内置' : (sk.source === 'custom' ? '附加目录' : (sk.source || '技能'));
+            const srcLabel = sk.source === 'workspace' ? '工作区内置' : (sk.source === 'custom' ? '自定义目录' : (sk.source || '技能'));
             const skPath = sk.path || '';
             return `
               <article class="skill-item${enabled ? '' : ' disabled'}">
@@ -4545,11 +4729,33 @@ function renderSkillsStage(ws) {
                 <p>${esc(sk.description || '本地技能目录中的 SKILL.md。')}</p>
                 <div class="skill-foot">
                   <code title="${esc(skPath)}">${esc(skPath || '—')}</code>
-                  ${skPath ? `<button type="button" class="btn-compact" style="height:26px;padding:0 9px;flex:none" data-action="copy-prompt-text" data-text="${esc(skPath)}" title="复制路径">${icon('copy')}复制路径</button>` : ''}
+                  <button type="button" class="btn-compact" style="height:26px;padding:0 9px;flex:none" data-action="open-skill-modal" data-skill="${esc(sk.name)}">查看正文</button>
                 </div>
               </article>`;
           }).join('')}
         </section>`;
+
+  const sm = state.skillModal;
+  const modalHtml = sm && sm.open ? `
+    <div class="modal-mask" data-action="close-skill-modal">
+      <div class="modal-box" role="dialog" aria-modal="true" onclick="event.stopPropagation()">
+        <div class="stage-head">
+          <div class="stage-head-left">
+            ${icon('layers')}
+            <h2 class="stage-head-title">${esc(sm.name)} · SKILL.md</h2>
+          </div>
+          <div class="stage-head-right">
+            ${sm.path ? `<button type="button" class="btn-compact" style="height:28px;padding:0 10px" data-action="copy-prompt-text" data-text="${esc(sm.path)}">${icon('copy')}复制路径</button>` : ''}
+            <button type="button" class="sb-icon-btn" data-action="close-skill-modal" aria-label="关闭">${icon('x')}</button>
+          </div>
+        </div>
+        ${sm.loading
+          ? `<div class="preview-empty" style="min-height:200px">正在读取 SKILL.md…</div>`
+          : sm.error
+            ? `<div class="preview-empty" style="min-height:200px;color:var(--status-error)">${esc(sm.error)}</div>`
+            : `<pre class="modal-code">${esc(sm.content || '（空文件）')}</pre>`}
+      </div>
+    </div>` : '';
 
   return `
     <main class="main-stage">
@@ -4571,6 +4777,7 @@ function renderSkillsStage(ws) {
         </div>
       </header>
       <div class="stage-scroll">${gridHtml}</div>
+      ${modalHtml}
     </main>
   `;
 }
@@ -4865,6 +5072,71 @@ function updatePreviewPaneDOM() {
   lastPreviewRenderSig = res.data.previewSig;
 }
 
+async function ensureFilePreviewContent(ws, file) {
+  if (!ws || !file || !file.rawPath) return;
+  const cacheKey = `${ws.id}:${file.key}`;
+  const existing = state.filePreviewCache.get(cacheKey);
+  if (existing && (existing.loaded || existing.loading)) return;
+  state.filePreviewCache.set(cacheKey, { loading: true, loaded: false, content: '', truncated: false });
+  try {
+    const data = await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}/file-preview?path=${encodeURIComponent(file.rawPath)}`, { cache: 'no-store' });
+    if (data && typeof data.content === 'string') {
+      state.filePreviewCache.set(cacheKey, {
+        loading: false,
+        loaded: true,
+        content: data.content,
+        truncated: Boolean(data.truncated)
+      });
+      if (state.tab === 'activity' && activeWs()?.id === ws.id && state.previewFile === file.key) {
+        updatePreviewPaneDOM();
+      }
+    } else {
+      state.filePreviewCache.set(cacheKey, { loading: false, loaded: false, error: '无内容' });
+    }
+  } catch {
+    state.filePreviewCache.set(cacheKey, { loading: false, loaded: false, failed: true });
+  }
+}
+
+async function openSkillModal(skillName) {
+  const ws = activeWs();
+  if (!ws || !skillName) return;
+  const sk = (ws.skills || []).find(s => s.name === skillName);
+  state.skillModal = {
+    open: true,
+    name: skillName,
+    path: (sk && sk.path) || '',
+    content: '',
+    loading: true,
+    error: ''
+  };
+  render();
+  try {
+    const data = await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}/skill-content?name=${encodeURIComponent(skillName)}`, { cache: 'no-store' });
+    if (!state.skillModal.open || state.skillModal.name !== skillName) return;
+    state.skillModal = {
+      open: true,
+      name: String(data?.name || skillName),
+      path: String(data?.path || (sk && sk.path) || ''),
+      content: String(data?.content || ''),
+      loading: false,
+      error: ''
+    };
+    render();
+  } catch (err) {
+    if (!state.skillModal.open || state.skillModal.name !== skillName) return;
+    state.skillModal = {
+      open: true,
+      name: skillName,
+      path: (sk && sk.path) || '',
+      content: '',
+      loading: false,
+      error: err instanceof Error ? err.message : '读取技能正文失败'
+    };
+    render();
+  }
+}
+
 function openFilePreview(fileKey, opts = {}) {
   const normKey = String(fileKey || '').trim().toLowerCase();
   if (!normKey) return;
@@ -4893,7 +5165,10 @@ function openFilePreview(fileKey, opts = {}) {
     }
 
     const isSameFile = state.previewFile === file.key && pane.classList.contains('is-open');
-    if (isSameFile) return;
+    if (isSameFile) {
+      void ensureFilePreviewContent(ws, file);
+      return;
+    }
 
     const wasOpen = Boolean(state.previewFile) && pane.classList.contains('is-open');
     state.previewFile = file.key;
@@ -4902,12 +5177,13 @@ function openFilePreview(fileKey, opts = {}) {
     inner.innerHTML = renderPreviewInnerHtml(ws, filesData);
     lastPreviewRenderSig = buildPreviewSignature(file, filesData.list, state.previewMode);
     syncActivePreviewRows();
+    void ensureFilePreviewContent(ws, file);
 
     if (!wasOpen) {
-      if (window.innerWidth > 960 && stage.clientWidth > 0) {
+      if (window.innerWidth > 860 && stage.clientWidth > 0) {
         const targetW = state.previewExpanded
           ? stage.clientWidth
-          : Math.max(Math.min(360, stage.clientWidth * 0.5), stage.clientWidth * (state.previewWidthPct / 100));
+          : Math.max(Math.min(360, stage.clientWidth * 0.52), stage.clientWidth * (state.previewWidthPct / 100));
         inner.style.minWidth = `${Math.round(targetW)}px`;
         previewCloseTimer = setTimeout(() => {
           if (state.previewFile && inner) inner.style.minWidth = '';
@@ -4959,7 +5235,7 @@ function closeFilePreview(opts = {}) {
     return;
   }
 
-  if (window.innerWidth > 960 && pane.offsetWidth > 0) {
+  if (window.innerWidth > 860 && pane.offsetWidth > 0) {
     inner.style.minWidth = `${Math.max(340, pane.offsetWidth)}px`;
   }
   stage.classList.remove('has-preview', 'preview-expanded', 'is-resizing');
@@ -5041,7 +5317,7 @@ function render(opts = {}) {
         const pane = document.getElementById('panePreview');
         const inner = document.getElementById('previewInner');
         if (stage && pane) {
-          if (inner && window.innerWidth > 960 && stage.clientWidth > 0) {
+          if (inner && window.innerWidth > 860 && stage.clientWidth > 0) {
             const targetW = state.previewExpanded
               ? stage.clientWidth
               : Math.max(Math.min(360, stage.clientWidth * 0.52), stage.clientWidth * (state.previewWidthPct / 100));
@@ -5136,6 +5412,9 @@ function render(opts = {}) {
     const actRes = renderActivityStage(ws, opts);
     sidebarThreadsHtml = actRes.data.sidebarThreadsHtml;
     stageHtml = actRes.html;
+    if (actRes.data.activePreviewFile) {
+      queueMicrotask(() => void ensureFilePreviewContent(ws, actRes.data.activePreviewFile));
+    }
   } else if (tab === 'tunnel') {
     sidebarThreadsHtml = computeSidebarThreadsHtml(ws);
     stageHtml = renderTunnelStage();
@@ -6059,6 +6338,24 @@ async function handleAppActionClick(e) {
     state.sidebarCollapsed = !state.sidebarCollapsed;
     state.wsMenuOpen = false;
     closeWsMore();
+    const sb = document.getElementById('appSidebar');
+    if (sb) {
+      const sbThreadsHtml = ws ? computeSidebarThreadsHtml(ws) : '';
+      sb.classList.toggle('collapsed', state.sidebarCollapsed);
+      sb.innerHTML = renderSidebarInner(ws, sbThreadsHtml);
+      renderWsMorePortal();
+    } else {
+      render();
+    }
+    return;
+  }
+  if (action === 'open-skill-modal' && skill) {
+    closeAllMenusInPlace();
+    await openSkillModal(skill);
+    return;
+  }
+  if (action === 'close-skill-modal') {
+    state.skillModal = { open: false, name: '', path: '', content: '', loading: false, error: '' };
     render();
     return;
   }
@@ -6137,6 +6434,7 @@ async function handleAppActionClick(e) {
     return;
   }
   if (action === 'open-file-preview' && fileKey) {
+    e.stopPropagation();
     openFilePreview(fileKey, { threadId: thread || '' });
     return;
   }
@@ -6201,6 +6499,7 @@ async function handleAppActionClick(e) {
     state.actSessionFilter = '';
     state.skillSearch = '';
     state.skillFilter = 'all';
+    state.skillModal = { open: false, name: '', path: '', content: '', loading: false, error: '' };
     state.focusCallId = '';
     render();
     if (state.tab === 'activity') {
@@ -6214,6 +6513,9 @@ async function handleAppActionClick(e) {
     state.tab = tab;
     state.wsMenuOpen = false;
     state.focusCallId = '';
+    if (tab !== 'skills' && state.skillModal.open) {
+      state.skillModal = { open: false, name: '', path: '', content: '', loading: false, error: '' };
+    }
     render();
     if (tab === 'activity') {
       const cur = activeWs();
@@ -6815,8 +7117,18 @@ document.getElementById('overlay').addEventListener('click', async (e) => {
   }
 });
 
+document.getElementById('app').addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.classList && e.target.classList.contains('act-card-head')) {
+    e.preventDefault();
+    e.target.click();
+  }
+});
+
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && (state.wsMoreOpen || state.wsMenuOpen)) {
+  if (e.key === 'Escape' && state.skillModal && state.skillModal.open) {
+    state.skillModal = { open: false, name: '', path: '', content: '', loading: false, error: '' };
+    render();
+  } else if (e.key === 'Escape' && (state.wsMoreOpen || state.wsMenuOpen)) {
     closeAllMenusInPlace();
   } else if (e.key === 'Escape' && state.overlay) {
     state.overlay = null;

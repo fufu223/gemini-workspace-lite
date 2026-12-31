@@ -1,5 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { basename, isAbsolute, resolve } from "node:path";
 import express, { type NextFunction, type Request, type Response } from "express";
+import { assertPathAllowed, buildDefaultDeniedPaths } from "../engine/path-jail.js";
+import { redactSecrets as redactSecretText } from "../engine/sanitize.js";
+import { discoverLocalSkills } from "../engine/skills.js";
 import type { ConfigStore, UpdateWorkspacePatch } from "../runtime/config-store.js";
 import type { McpGateway } from "../runtime/mcp-gateway.js";
 import type { TunnelManager } from "../runtime/tunnel-manager.js";
@@ -645,6 +650,114 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
       res.json({ activities, mirrorTurns });
     } catch (err) {
       sendError(res, isNotFoundError(err) ? 404 : 500, getErrorMessage(err, "读取活动记录失败。"));
+    }
+  });
+
+  app.get("/api/workspaces/:id/skill-content", (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    const ws = configStore.getWorkspace(id);
+    if (!ws) {
+      sendError(res, 404, `未找到工作区：“${id}”。`);
+      return;
+    }
+    const rawName = typeof req.query.name === "string" ? req.query.name.trim() : "";
+    if (!rawName) {
+      sendError(res, 400, "缺少技能名称参数 name。");
+      return;
+    }
+    try {
+      const discovered = discoverLocalSkills({
+        enabled: true,
+        paths: ws.skillPaths ?? [],
+        workspaceDir: ws.path,
+        disabledSkills: ws.disabledSkills ?? [],
+      });
+      const hit = discovered.find((s) => s.name === rawName);
+      if (!hit || !hit.path || !existsSync(hit.path)) {
+        sendError(res, 404, `未找到技能：“${rawName}”。`);
+        return;
+      }
+      const stat = statSync(hit.path);
+      if (!stat.isFile()) {
+        sendError(res, 400, "技能路径不是有效文件。");
+        return;
+      }
+      const MAX_SKILL_BYTES = 128 * 1024;
+      const buf = readFileSync(hit.path);
+      const truncated = buf.length > MAX_SKILL_BYTES;
+      const text = (truncated ? buf.subarray(0, MAX_SKILL_BYTES) : buf).toString("utf8");
+      res.setHeader("Cache-Control", "no-store");
+      res.json({
+        name: hit.name,
+        path: hit.path,
+        source: hit.source,
+        content: redactSecretText(text),
+        truncated,
+      });
+    } catch (err) {
+      sendError(res, 500, getErrorMessage(err, "读取技能正文失败。"));
+    }
+  });
+
+  app.get("/api/workspaces/:id/file-preview", (req: Request, res: Response) => {
+    const id = getParam(req.params.id);
+    const ws = configStore.getWorkspace(id);
+    if (!ws) {
+      sendError(res, 404, `未找到工作区：“${id}”。`);
+      return;
+    }
+    const rawPath = typeof req.query.path === "string" ? req.query.path.trim() : "";
+    if (!rawPath) {
+      sendError(res, 400, "缺少文件路径参数 path。");
+      return;
+    }
+    const targetPath = isAbsolute(rawPath) ? resolve(rawPath) : resolve(ws.path, rawPath);
+    let resolved = targetPath;
+    try {
+      resolved = assertPathAllowed(targetPath, "read", {
+        enabled: true,
+        workspaceRoot: ws.path,
+        readOnlyDirs: [],
+        deniedPaths: buildDefaultDeniedPaths([configStore.getDataDir()]),
+      });
+    } catch (err) {
+      sendError(res, 403, getErrorMessage(err, "禁止预览工作区边界外或受保护的文件。"));
+      return;
+    }
+    if (basename(resolved).toLowerCase() === "auth.json") {
+      sendError(res, 403, "禁止预览受保护的认证文件。");
+      return;
+    }
+    if (!existsSync(resolved)) {
+      sendError(res, 404, "未找到目标文件。");
+      return;
+    }
+    try {
+      const stat = statSync(resolved);
+      if (!stat.isFile()) {
+        sendError(res, 400, "目标路径不是普通文件。");
+        return;
+      }
+      const MAX_PREVIEW_BYTES = 256 * 1024;
+      const buf = readFileSync(resolved);
+      const sampleLen = Math.min(buf.length, 4096);
+      for (let i = 0; i < sampleLen; i += 1) {
+        if (buf[i] === 0) {
+          sendError(res, 415, "不支持预览二进制文件。");
+          return;
+        }
+      }
+      const truncated = buf.length > MAX_PREVIEW_BYTES;
+      const text = (truncated ? buf.subarray(0, MAX_PREVIEW_BYTES) : buf).toString("utf8");
+      res.setHeader("Cache-Control", "no-store");
+      res.json({
+        path: resolved,
+        content: redactSecretText(text),
+        truncated,
+        size: stat.size,
+      });
+    } catch (err) {
+      sendError(res, 500, getErrorMessage(err, "读取文件预览失败。"));
     }
   });
 

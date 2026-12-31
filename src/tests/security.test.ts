@@ -621,6 +621,53 @@ describe("Gemini Workspace Lite v1.0.0 security & isolation", () => {
         headers: { origin: extOrigin, "x-lite-mirror-token": nextToken },
       });
       assert.equal(freshPing.status, 200, "New mirrorToken must work immediately after rotation");
+
+      // 7. Read-only console preview endpoints (/skill-content & /file-preview)
+      const demoSkillDir = join(rwDir, ".agents", "skills", "demo-preview-skill");
+      mkdirSync(demoSkillDir, { recursive: true });
+      writeFileSync(
+        join(demoSkillDir, "SKILL.md"),
+        "---\nname: demo-preview-skill\ndescription: Demo skill\n---\n# Demo Skill Body\nAuthorization: Bearer super-secret-token-value\n",
+        "utf8",
+      );
+      const okSkillRes = await httpReq(consolePort, {
+        path: `/api/workspaces/${rwCfg.id}/skill-content?name=demo-preview-skill`,
+        headers: { cookie },
+      });
+      assert.equal(okSkillRes.status, 200, okSkillRes.body);
+      const okSkillBody = JSON.parse(okSkillRes.body) as { name: string; content: string };
+      assert.equal(okSkillBody.name, "demo-preview-skill");
+      assert.ok(okSkillBody.content.includes("# Demo Skill Body"));
+      assert.ok(!okSkillBody.content.includes("super-secret-token-value"), "skill-content must redact secrets");
+
+      const missingSkillRes = await httpReq(consolePort, {
+        path: `/api/workspaces/${rwCfg.id}/skill-content?name=does-not-exist-skill`,
+        headers: { cookie },
+      });
+      assert.equal(missingSkillRes.status, 404);
+
+      const previewHtmlPath = join(rwDir, "preview-test.html");
+      writeFileSync(previewHtmlPath, "<html><body><h1>Hello</h1><!-- Bearer sk-1234567890abcdef --></body></html>", "utf8");
+      const okPreviewRes = await httpReq(consolePort, {
+        path: `/api/workspaces/${rwCfg.id}/file-preview?path=${encodeURIComponent(previewHtmlPath)}`,
+        headers: { cookie },
+      });
+      assert.equal(okPreviewRes.status, 200, okPreviewRes.body);
+      const okPreviewBody = JSON.parse(okPreviewRes.body) as { content: string };
+      assert.ok(okPreviewBody.content.includes("<h1>Hello</h1>"));
+      assert.ok(!okPreviewBody.content.includes("sk-1234567890abcdef"), "file-preview must redact secrets");
+
+      const escapePreviewRes = await httpReq(consolePort, {
+        path: `/api/workspaces/${rwCfg.id}/file-preview?path=${encodeURIComponent("../outside.txt")}`,
+        headers: { cookie },
+      });
+      assert.equal(escapePreviewRes.status, 403, "Path traversal outside workspace root must return 403");
+
+      const authPreviewRes = await httpReq(consolePort, {
+        path: `/api/workspaces/${rwCfg.id}/file-preview?path=${encodeURIComponent(join(rwDir, "auth.json"))}`,
+        headers: { cookie },
+      });
+      assert.equal(authPreviewRes.status, 403, "auth.json must be blocked by file-preview");
     } finally {
       consoleHandle.closeSseClients();
       await new Promise<void>((r) => consoleServer.close(() => r()));

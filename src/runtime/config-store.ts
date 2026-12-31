@@ -419,6 +419,10 @@ export class ConfigStore {
     return found ? cloneWorkspace(found) : undefined;
   }
 
+  getDataDir(): string {
+    return this.dataDir;
+  }
+
   getWorkspaceDataDir(id: string): string {
     if (!SAFE_ID_RE.test(id)) {
       throw new Error(`非法的工作区 ID：“${id}”。`);

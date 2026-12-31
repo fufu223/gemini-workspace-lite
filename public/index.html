@@ -416,15 +416,25 @@
     display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--mono);font-size:12px;min-width:0;
   }
   .route-host{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-heading);min-width:0}
-  .tunnel-log-card{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+  .stage-fill .card-head{margin-bottom:0;min-height:24px}
+  .stage-fill .card-head h3{font-size:14px;font-weight:650}
+  .card.tunnel-routes-card{
+    flex:none;background:var(--bg-surface);padding:14px 16px;
+    display:flex;flex-direction:column;gap:10px;min-width:0;
+  }
+  .card.tunnel-log-card{
+    flex:1;min-height:0;background:var(--bg-surface);padding:16px 18px;
+    display:flex;flex-direction:column;gap:10px;min-width:0;
+  }
   .tunnel-log-box{
     flex:1;min-height:0;overflow:auto;padding:14px 16px;border-radius:12px;margin:0;
     background:#17221e;color:#ebe6dc;font-family:var(--mono);font-size:12px;line-height:1.72;
-    white-space:pre-wrap;word-break:break-word;
   }
-  .log-line{display:flex;gap:10px;white-space:pre-wrap;word-break:break-word}
-  .log-lv{font-weight:600;flex:none}
+  .log-line{display:flex;align-items:baseline;gap:10px}
+  .log-ts{color:#789288;flex:none}
+  .log-lv{width:38px;flex:none;font-weight:600}
   .log-lv.INF{color:#66cfa2}.log-lv.WRN{color:#f0b65a}.log-lv.ERR{color:#f28366}
+  .log-msg{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word}
 
   /* ---------- Content Container (Fallback State Pages) ---------- */
   .content{
@@ -1780,7 +1790,7 @@
     .stage-head{height:auto;min-height:52px;padding:10px 14px;flex-wrap:wrap;gap:8px}
     .stage-scroll{padding:12px 14px 24px;overflow:visible}
     .stage-fill{height:auto;min-height:74vh;padding:12px 14px 20px;overflow:visible}
-    .tunnel-log-card{min-height:400px}
+    .card.tunnel-log-card{min-height:420px}
     .act-stage{flex-direction:column;height:auto;overflow:visible}
     .stream-pane{width:100%;min-width:0;height:auto;overflow:visible}
     .act-stage.preview-expanded .stream-pane{display:none}
@@ -3541,27 +3551,6 @@ const threadBadgeLabel = (status, thr) => {
   return status === 'running' ? '进行中' : status === 'archived' ? '已归档' : '对话中';
 };
 
-const renderThreadCardHtml = (ws, thr, selected) => {
-  const isReal = !String(thr.id).startsWith('legacy:');
-  const timeStr = fmtCompactTimestamp(thr.updatedAt || thr.createdAt);
-  return `
-    <div class="conv-card ${thr.displayStatus}${selected ? ' selected' : ''}" role="button" tabindex="0" data-action="open-thread" data-thread="${esc(thr.id)}">
-      <div class="conv-card-top">
-        <span class="conv-dot ${thr.displayStatus}"></span>
-        <span class="conv-title" title="${esc(thr.title)}">${esc(thr.title)}</span>
-        ${isReal ? `<button type="button" class="conv-rename" data-action="open-thread-rename" data-thread="${esc(thr.id)}" title="重命名对话" aria-label="重命名对话">${icon('pencil')}</button>` : ''}
-      </div>
-      <div class="conv-card-foot">
-        <span class="conv-foot-left">
-          <span class="conv-badge ${thr.displayStatus}">${esc(threadBadgeLabel(thr.displayStatus, thr))}</span>
-          ${thr.webChatId ? `<span class="conv-mirror-tag" title="已接入浏览器完整对话镜像">${icon('globe')}镜像</span>` : ''}
-        </span>
-        <span class="conv-time">${esc(timeStr)}</span>
-      </div>
-    </div>`;
-};
-
-const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter) => {
 const sidebarActivitySource = (ws) => {
   if (!ws) return [];
   return activityLogReady(ws) ? currentActivityList(ws) : allDisplayActivities(ws);
@@ -4120,15 +4109,88 @@ function sessionRosterHtml(ws) {
     </div>`;
 }
 
-function renderTopbar(tab, showNav = true) {
-  const ws = activeWs();
-  const navHtml = showNav
-    ? [['workspace','工作区'],['activity','活动'],['skills','技能'],['tunnel','隧道']]
-        .map(([k, lbl]) => `<button class="${tab === k ? 'on' : ''}" data-action="set-tab" data-tab="${k}" ${tab === k ? 'aria-current="page"' : ''}>${lbl}</button>`)
-        .join('')
-    : '';
-  const wsSwitcherHtml = showNav && !state.exited && ws ? `
-    <span class="brand-slash" aria-hidden="true">/</span>
+function parseTunnelLogLine(line) {
+  const raw = String(line ?? '').trim();
+  let ts = '';
+  let tag = '';
+  let body = raw;
+
+  const mOuter = raw.match(/^\[(\d{2}:\d{2}:\d{2}(?:\.\d+)?)\]\s+\[([^\]]+)\]\s*(.*)$/);
+  if (mOuter) {
+    ts = mOuter[1] || '';
+    tag = (mOuter[2] || '').toLowerCase();
+    body = mOuter[3] || '';
+  }
+
+  const mIso = body.match(/^\d{4}-\d{2}-\d{2}T(\d{2}:\d{2}:\d{2})(?:\.\d+)?Z?\s+(INF|WRN|ERR|DBG|FTL)\b\s*(.*)$/i);
+  if (mIso) {
+    const k = mIso[2].toUpperCase();
+    const lv = (k === 'ERR' || k === 'FTL') ? 'ERR' : (k === 'WRN' ? 'WRN' : 'INF');
+    return { ts: ts || mIso[1], lv, msg: mIso[3] || '' };
+  }
+
+  const mPrefix = body.match(/^(?:(\d{2}:\d{2}:\d{2}(?:\.\d+)?)\s+)?(INF|WRN|ERR|DBG|FTL)\b\s*(.*)$/i);
+  if (mPrefix) {
+    const k = mPrefix[2].toUpperCase();
+    const lv = (k === 'ERR' || k === 'FTL') ? 'ERR' : (k === 'WRN' ? 'WRN' : 'INF');
+    return { ts: ts || mPrefix[1] || '', lv, msg: mPrefix[3] || '' };
+  }
+
+  let lv = '';
+  if (tag === 'error' || tag === 'err' || tag === 'fatal') lv = 'ERR';
+  else if (tag === 'warn' || tag === 'warning' || tag === 'wrn') lv = 'WRN';
+  else {
+    const mLevel = body.match(/\b(?:level|lvl)=(info|warn|warning|error|err|fatal)\b/i);
+    if (mLevel) {
+      const k = mLevel[1].toLowerCase();
+      lv = (k.startsWith('err') || k === 'fatal') ? 'ERR' : (k.startsWith('warn') ? 'WRN' : 'INF');
+    } else if (/\b(ERR|ERROR|FATAL)\b/i.test(body)) lv = 'ERR';
+    else if (/\b(WRN|WARN|WARNING)\b/i.test(body)) lv = 'WRN';
+    else lv = 'INF';
+  }
+  return { ts, lv, msg: body };
+}
+
+function computeSidebarThreadsHtml(ws) {
+  if (!ws) return `<div class="sb-empty">暂无工作区</div>`;
+  const source = sidebarActivitySource(ws);
+  const filtered = filterActivities(source, ws);
+  const hasFilter = Boolean(state.actSessionFilter || state.actFilterQuery.trim());
+  const model = buildThreadModel(filtered, ws, { includeEmpty: !hasFilter, query: state.actFilterQuery });
+  return renderSidebarThreadsHtml(ws, model, state.selectedThreadId);
+}
+
+function renderSidebar(ws, sidebarThreadsHtml) {
+  const tab = state.tab;
+  const navReady = !state.exited && !state.loading;
+  const skills = (ws && Array.isArray(ws.skills)) ? ws.skills : [];
+  const enabledSkills = skills.filter(sk => sk.enabled !== false).length;
+  const accounts = ws ? aggregateAccountSummaries(ws) : [];
+  const onlineAccounts = accounts.filter(a => a.status !== 'offline').length;
+  const mirroredCount = ws ? (ws.threads || []).filter(t => Boolean(t.webChatId)).length : 0;
+
+  if (state.sidebarCollapsed) {
+    return `
+      <aside class="sidebar collapsed" aria-label="侧边导航">
+        <div class="sb-top">
+          <button type="button" class="sb-icon-btn" data-action="toggle-sidebar" title="展开侧边栏" aria-label="展开侧边栏">${icon('panelLeft')}</button>
+        </div>
+        ${navReady ? `
+          <div class="sb-rail">
+            <button type="button" class="rail-btn${tab === 'activity' ? ' on' : ''}" data-action="set-tab" data-tab="activity" title="对话活动" aria-label="对话活动"${tab === 'activity' ? ' aria-current="page"' : ''}>${icon('message')}</button>
+            <div class="rail-sep"></div>
+            <button type="button" class="rail-btn${tab === 'workspace' ? ' on' : ''}" data-action="set-tab" data-tab="workspace" title="运行监控" aria-label="运行监控"${tab === 'workspace' ? ' aria-current="page"' : ''}>${icon('activity')}</button>
+            <button type="button" class="rail-btn${tab === 'skills' ? ' on' : ''}" data-action="set-tab" data-tab="skills" title="技能管理" aria-label="技能管理"${tab === 'skills' ? ' aria-current="page"' : ''}>${icon('layers')}</button>
+            <button type="button" class="rail-btn${tab === 'tunnel' ? ' on' : ''}" data-action="set-tab" data-tab="tunnel" title="隧道路由与日志" aria-label="隧道路由与日志"${tab === 'tunnel' ? ' aria-current="page"' : ''}>${icon('cloud')}</button>
+          </div>` : `<div class="sb-rail"></div>`}
+        <div class="sb-foot" style="justify-content:center;padding:0">
+          <button type="button" class="sb-icon-btn" data-action="exit-all" title="全部停止并退出" aria-label="全部停止并退出" ${state.exited ? 'disabled' : ''}>${icon('power')}</button>
+        </div>
+      </aside>
+    `;
+  }
+
+  const wsPickerHtml = (ws && !state.exited) ? `
     <div class="ws-picker${state.wsMenuOpen ? ' open' : ''}" id="wsPicker">
       <button type="button" class="ws-trigger ${ws.status}" id="wsTrigger" data-action="toggle-ws-menu" aria-haspopup="listbox" aria-expanded="${Boolean(state.wsMenuOpen)}" title="切换工作区">
         <i class="ws-dot ${ws.status}"></i>
@@ -4156,78 +4218,442 @@ function renderTopbar(tab, showNav = true) {
             <button type="button" class="ws-menu-add" data-action="open-add">${icon('plus')}<span>新增工作区</span></button>
           </div>
         </div>` : ''}
-    </div>
-    <div class="ws-more${state.wsMoreOpen && state.wsMoreAnchorId === 'wsMoreBtn' ? ' open' : ''}" id="wsMore">
-      <button type="button" class="ws-more-btn" id="wsMoreBtn" data-action="toggle-ws-more" data-anchor="wsMoreBtn" aria-haspopup="menu" aria-expanded="${state.wsMoreOpen && state.wsMoreAnchorId === 'wsMoreBtn' ? 'true' : 'false'}" title="工作区目录与操作" aria-label="工作区目录与操作">${icon('more')}</button>
+    </div>` : `<span class="stage-head-title" style="font-size:14px">Lite</span>`;
+
+  const acctPillsHtml = (ws && !state.exited && (accounts.length > 0 || state.actClientFilter)) ? `
+    <div class="acct-pills">
+      <button type="button" class="acct-pill${!state.actClientFilter ? ' on' : ''}" data-action="set-acct-filter" data-client="">全部</button>
+      ${accounts.map(a => {
+        const label = a.label || accountLabelOf(a, ws);
+        return `<button type="button" class="acct-pill${state.actClientFilter === a.key ? ' on' : ''}" data-action="set-acct-filter" data-client="${esc(a.key)}" title="${esc(label)}">${esc(label)}</button>`;
+      }).join('')}
     </div>` : '';
+
+  const monitorPillHtml = ws
+    ? (accounts.length > 0
+        ? `<span class="nav-pill${onlineAccounts > 0 ? ' ok' : ''}">${onlineAccounts} 在线</span>`
+        : `<span class="nav-pill${ws.status === 'running' ? ' ok' : ''}">${esc(statusInfo(ws).label)}</span>`)
+    : '';
+
   return `
-    <header class="topbar">
-      <div class="topbar-inner">
-        <div class="brand-group">
-          <div class="brand"><span class="brand-mark">${icon('orbit')}</span><b>Lite</b></div>
-          ${wsSwitcherHtml}
+    <aside class="sidebar" aria-label="侧边导航">
+      <div class="sb-top">
+        <div class="brand-ws">
+          <span class="brand-mark" title="Lite 工作台">${icon('orbit')}</span>
+          ${wsPickerHtml}
         </div>
-        <nav class="topnav" aria-label="主导航">${navHtml}</nav>
-        <div class="top-right">
-          <button class="tunnel-pill ${state.tunnel.running ? '' : 'off'}" data-action="set-tab" data-tab="tunnel">
-            <i></i>${state.tunnel.running ? '隧道正常' : '隧道已停'}
+        <div class="sb-top-actions">
+          ${(ws && !state.exited) ? `
+            <div class="ws-more${state.wsMoreOpen && state.wsMoreAnchorId === 'wsMoreBtn' ? ' open' : ''}" id="wsMore">
+              <button type="button" class="sb-icon-btn" id="wsMoreBtn" data-action="toggle-ws-more" data-anchor="wsMoreBtn" aria-haspopup="menu" aria-expanded="${state.wsMoreOpen && state.wsMoreAnchorId === 'wsMoreBtn' ? 'true' : 'false'}" title="工作区目录与操作" aria-label="工作区目录与操作">${icon('more')}</button>
+            </div>` : ''}
+          <button type="button" class="sb-icon-btn" data-action="toggle-sidebar" title="收起侧边栏（看预览更宽）" aria-label="收起侧边栏">${icon('panelLeft')}</button>
+        </div>
+      </div>
+
+      ${(ws && !state.exited) ? `
+        <div class="sb-actions">
+          <div class="search-box">
+            ${icon('search')}
+            <input id="actSearchInput" type="search" value="${esc(state.actFilterQuery)}" placeholder="搜索对话、路径或命令…" autocomplete="off" aria-label="搜索对话与活动">
+          </div>
+          ${acctPillsHtml}
+        </div>
+        <div class="sb-threads" id="sbThreads">${sidebarThreadsHtml || ''}</div>` : `<div class="sb-threads" id="sbThreads"></div>`}
+
+      ${navReady ? `
+        <nav class="sb-mgmt" aria-label="工作区管理">
+          <div class="sb-mgmt-title">工作区管理</div>
+          <button type="button" class="nav-item${tab === 'workspace' ? ' on' : ''}" data-action="set-tab" data-tab="workspace"${tab === 'workspace' ? ' aria-current="page"' : ''}>
+            ${icon('activity')}<span>运行监控</span>${monitorPillHtml}
           </button>
-          <button class="icon-circle" data-action="exit-all" title="全部停止并退出" aria-label="全部停止并退出" ${state.exited ? 'disabled' : ''}>${icon('power')}</button>
-        </div>
-      </div>
-    </header>
-  `;
-}
+          <button type="button" class="nav-item${tab === 'skills' ? ' on' : ''}" data-action="set-tab" data-tab="skills"${tab === 'skills' ? ' aria-current="page"' : ''}>
+            ${icon('layers')}<span>技能管理</span>${ws ? `<span class="nav-pill">${enabledSkills}/${skills.length}</span>` : ''}
+          </button>
+          <button type="button" class="nav-item${tab === 'tunnel' ? ' on' : ''}" data-action="set-tab" data-tab="tunnel"${tab === 'tunnel' ? ' aria-current="page"' : ''}>
+            ${icon('cloud')}<span>隧道路由</span><span class="nav-pill${state.tunnel.running ? ' ok' : ''}">${state.tunnel.running ? '正常' : '已停'}</span>
+          </button>
+        </nav>` : ''}
 
-function renderTunnelView() {
-  const t = state.tunnel;
-  return `
-    <div class="subview">
-      <div class="subhead">
-        <div>
-          <h1>隧道</h1>
-          <p>统一转发至 127.0.0.1:${esc(state.mcpPort)}，增删工作区不重启隧道。</p>
-        </div>
-        <button class="btn-primary" data-action="toggle-tunnel" ${state.busy ? 'disabled' : ''}>
-          ${icon(t.running ? 'stop' : 'play')}${t.running ? '停止隧道' : '启动隧道'}
+      <div class="sb-foot">
+        <button type="button" class="mirror-status-btn" data-action="open-mirror-setup" title="配置本地浏览器只读镜像扩展">
+          <i class="dot-live${mirroredCount > 0 ? '' : ' off'}"></i>
+          <span>${mirroredCount > 0 ? `浏览器镜像 · ${mirroredCount} 对话` : '配置浏览器镜像'}</span>
         </button>
+        <button type="button" class="sb-icon-btn" data-action="exit-all" title="全部停止并退出" aria-label="全部停止并退出" ${state.exited ? 'disabled' : ''}>${icon('power')}</button>
       </div>
-      ${!t.binExists ? `<div class="tunnel-warn">未检测到 cloudflared 可执行文件，请检查本机安装路径配置。</div>` : ''}
-      ${t.lastError ? `<div class="tunnel-warn">最近错误：${esc(t.lastError)}</div>` : ''}
-      <div class="card">
-        ${t.configPath ? `<div class="tunnel-meta">配置文件：${esc(t.configPath)}${t.pid ? ` · PID ${esc(t.pid)}` : ''}</div>` : ''}
-        ${state.workspaces.length
-          ? state.workspaces.map(w => {
-              const hosts = [{ host: w.host, isAlias: false }, ...(w.aliasHosts || []).map(h => ({ host: h, isAlias: true }))];
-              return hosts.map(({ host, isAlias }) => `
-                <div class="tunnel-row">
-                  <span class="tunnel-host-cell">${icon('cloud')} <span>${esc(host)} → :${esc(state.mcpPort)}</span>${isAlias ? `<span class="tunnel-alias-tag">别名</span>` : ''}</span>
-                  <span class="tunnel-state ${w.status !== 'stopped' && t.running ? 'on' : ''}">${t.running ? statusInfo(w).label : '隧道已停'}</span>
-                </div>`).join('');
-            }).join('')
-          : `<div class="empty-line">暂无工作区路由</div>`}
-      </div>
-      <div class="card">
-        <div class="card-head"><h3>最近日志</h3></div>
-        <pre class="tunnel-log">${esc((t.logs && t.logs.length) ? t.logs.join('\n') : '暂无隧道日志')}</pre>
-      </div>
-    </div>
+    </aside>
   `;
 }
 
-const SCROLL_SELECTORS = ['.conv-pane-scroll', '.stream-body', '.tunnel-log'];
+function renderMonitorStage(ws) {
+  const sm = statusInfo(ws);
+  const st = todoStats(ws);
+  const doneTodos = (ws.todos || []).filter(t => t.status === 'done');
+  const openTodos = (ws.todos || []).filter(t => t.status !== 'done');
+  const visibleTodos = state.showDoneTodos ? (ws.todos || []) : openTodos;
+  const todosHtml = !(ws.todos && ws.todos.length)
+    ? `<div class="empty-line">暂无待办</div>`
+    : `
+      ${doneTodos.length ? `
+        <button class="done-toggle ${state.showDoneTodos ? 'open' : ''}" data-action="toggle-done">
+          ${icon('chevronRight')}已完成 ${doneTodos.length} 项
+        </button>` : ''}
+      <div class="todos">
+        ${visibleTodos.map(t => {
+          const ts = safeTodoStatus(t.status);
+          return `
+            <div class="todo ${ts}">
+              <span class="tick">${icon(ts === 'done' ? 'check' : 'circleDot')}</span>
+              <span class="todo-text">${esc(t.text)}</span>
+              ${ts === 'doing' ? `<span class="todo-tag">进行中</span>` : ''}
+            </div>`;
+        }).join('')}
+      </div>`;
 
-function syncActStageHeight() {
-  const stage = document.getElementById('actStage');
-  if (!stage) return;
-  if (window.innerWidth <= 960 || !stage.classList.contains('split')) {
-    stage.style.removeProperty('--act-stage-h');
-    return;
-  }
-  const rect = stage.getBoundingClientRect();
-  const avail = Math.max(420, Math.floor(window.innerHeight - rect.top - 16));
-  stage.style.setProperty('--act-stage-h', `${avail}px`);
+  const copyAllowed = canCopyPrompt(ws);
+  const revealToken = state.revealedOwners.get(ws.id);
+  const isRevealed = typeof revealToken === 'string' && revealToken.length > 0;
+  const spinning = ws.status === 'running' && ((ws.activeSessions || 0) > 0 || (ws.runningJobs || 0) > 0);
+  const lastLabel = ws.lastClient
+    ? `上次：${accountLabelOf({ clientId: ws.lastClient, clientAlias: ws.clientAlias }, ws)}`
+    : '尚未连接';
+  const lastCls = ws.status === 'idle' ? 'idle' : (ws.lastClient ? '' : 'none');
+  const disabledTip = ws.status === 'stopped' ? '先启动工作区' : '暂无可续接的任务、待办或活动';
+  const primaryLeaseName = ws.writeLease
+    ? ((ws.writeLease.holderAlias && ws.writeLease.holderAlias !== ws.writeLease.holderClientId)
+        ? ws.writeLease.holderAlias
+        : shortClientId(ws.writeLease.holderClientId))
+    : '';
+  const leaseCount = Array.isArray(ws.writeLeases) ? ws.writeLeases.length : (ws.writeLease ? 1 : 0);
+  const leaseLabel = ws.writeLease
+    ? `写入：${primaryLeaseName}${leaseCount > 1 ? ` 等 ${leaseCount} 项` : ''}`
+    : '';
+  const historyLabel = ws.archivedCount > 0 ? `历史 ${ws.archivedCount}` : '历史';
+
+  const accounts = aggregateAccountSummaries(ws);
+  const onlineCount = accounts.filter(a => a.status !== 'offline').length;
+  const runningCount = accounts.filter(a => a.status === 'running').length;
+  const activeThreads = (ws.threads || []).filter(t => t.status === 'active').length;
+  const mirroredCount = (ws.threads || []).filter(t => Boolean(t.webChatId)).length;
+  const headBadgeCls = ws.status === 'running' ? 'ok' : (ws.status === 'idle' ? 'run' : 'muted');
+  const acctSub = accounts.length
+    ? accounts.slice(0, 2).map(a => `${a.label || accountLabelOf(a, ws)}（${accountStatusInfo(a.status).label}）`).join(' · ')
+    : '等待连接器接入';
+
+  return `
+    <main class="main-stage">
+      <header class="stage-head">
+        <div class="stage-head-left">
+          <h1 class="stage-head-title">${esc(ws.name)} · 运行监控</h1>
+          <span class="stage-badge ${headBadgeCls}">● ${sm.label}</span>
+          ${ws.readOnly ? `<span class="state-chip readonly">只读</span>` : ''}
+          <span class="stage-pill-mono">${icon('gitBranch')}${esc(ws.branch || '无 Git')}</span>
+        </div>
+        <div class="stage-head-right">
+          <button type="button" class="btn-primary" style="height:30px;padding:0 12px;border-radius:999px;font-size:12px" data-action="copy" ${copyAllowed ? '' : `disabled title="${esc(disabledTip)}"`}>
+            ${icon('copy')}复制续接指令
+          </button>
+          <button type="button" class="btn-compact" data-action="export-diagnostics">${icon('download')}导出诊断</button>
+          <button type="button" class="btn-compact" data-action="toggle" data-id="${esc(ws.id)}" ${state.busy ? 'disabled' : ''}>
+            ${icon(ws.status === 'stopped' ? 'play' : 'stop')}${ws.status === 'stopped' ? '启动工作区' : '停止工作区'}
+          </button>
+        </div>
+      </header>
+
+      <div class="stage-scroll">
+        <section class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-top"><span>在线账号</span><span class="stage-badge ${onlineCount > 0 ? 'ok' : 'muted'}">${onlineCount} / ${accounts.length}</span></div>
+            <div class="kpi-val">${onlineCount}</div>
+            <div class="kpi-sub" title="${esc(acctSub)}">${runningCount > 0 ? `${runningCount} 个执行中 · ` : ''}${esc(acctSub)}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>活跃对话</span><span class="stage-pill-mono">${mirroredCount > 0 ? `镜像 ${mirroredCount}` : '未接镜像'}</span></div>
+            <div class="kpi-val">${activeThreads || (ws.threads || []).length}</div>
+            <div class="kpi-sub">活动记录 ${esc(ws.activityTotal ?? ws.activities.length)} 条 · 活跃会话 ${ws.activeSessions || 0}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>写入租约</span>${ws.writeLease ? `<button type="button" class="stage-badge run" data-action="open-release-lease" title="点击释放工作区全部写入租约">释放</button>` : `<span class="stage-badge ok">无冲突</span>`}</div>
+            <div class="kpi-val">${leaseCount}</div>
+            <div class="kpi-sub">${ws.writeLease ? esc(leaseLabel) : '路径级细粒度锁就绪'}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-top"><span>任务待办</span><span class="stage-pill-mono">${st.done} / ${st.total}</span></div>
+            <div class="kpi-val">${st.pct}%</div>
+            <div class="kpi-sub" title="${esc(ws.taskTitle || '等待新任务')}">${esc(ws.taskTitle || '等待新任务')}</div>
+          </div>
+        </section>
+
+        ${jobBarHtml(ws)}
+
+        <div class="grid">
+          <div class="maincol">
+            <section class="hero">
+              <div class="hero-top">
+                <h1>${esc(ws.taskTitle || '等待新任务')}</h1>
+                <div class="hero-top-right">
+                  ${ws.readOnly ? `<span class="state-chip readonly">只读</span>` : ''}
+                  <span class="state-chip ${sm.cls}">${sm.label}</span>
+                  <button type="button" class="kebab${state.wsMoreOpen && state.wsMoreAnchorId === 'heroWsMoreBtn' ? ' open' : ''}" id="heroWsMoreBtn" data-action="toggle-ws-more" data-anchor="heroWsMoreBtn" aria-haspopup="menu" aria-expanded="${state.wsMoreOpen && state.wsMoreAnchorId === 'heroWsMoreBtn' ? 'true' : 'false'}" title="工作区目录与操作" aria-label="工作区操作">${icon('more')}</button>
+                </div>
+              </div>
+              <div class="pathline">
+                <span class="path-code">${esc(ws.path)}</span>
+                <span class="sep">·</span>
+                <span class="branch">${icon('gitBranch')}${esc(ws.branch || '无 Git')}</span>
+              </div>
+              <div class="hero-actions">
+                <button class="btn-primary" data-action="copy" ${copyAllowed ? '' : `disabled title="${esc(disabledTip)}"`}>
+                  ${icon('copy')}复制续接指令
+                </button>
+                <button class="btn-ghost" data-action="toggle" data-id="${esc(ws.id)}" ${state.busy ? 'disabled' : ''}>
+                  ${icon(ws.status === 'stopped' ? 'play' : 'stop')}${ws.status === 'stopped' ? '启动工作区' : '停止工作区'}
+                </button>
+                ${ws.writeLease
+                  ? `<button class="lease-pill" data-action="open-release-lease" title="${esc(`点击释放工作区全部写入租约（${leaseCount} 项）；主持有者：${ws.writeLease.holderClientId}`)}"><i></i>${esc(leaseLabel)}</button>`
+                  : ''}
+                ${ws.lastClient
+                  ? `<button class="hero-last clickable ${lastCls}" data-action="open-alias" title="${esc(`${ws.lastClient} · 点击编辑别名`)}"><i></i>${esc(lastLabel)}</button>`
+                  : `<span class="hero-last ${lastCls}" title="等待首次连接"><i></i>${esc(lastLabel)}</span>`}
+              </div>
+            </section>
+
+            ${accountBoardHtml(ws)}
+
+            <section class="card">
+              <div class="card-head">
+                <h2>待办</h2>
+                <span class="pill-count">${st.done} / ${st.total}</span>
+              </div>
+              ${todosHtml}
+            </section>
+
+            <section class="card">
+              <div class="card-head">
+                <h2>最近调用</h2>
+                <button class="text-link" data-action="set-tab" data-tab="activity">全部 <span id="recentActCount">${esc(ws.activityTotal ?? ws.activities.length)}</span> 条 ${icon('arrowRight')}</button>
+              </div>
+              <div id="recentActList">${recentActivitiesHtml(ws)}</div>
+            </section>
+          </div>
+
+          <aside class="rail">
+            <section class="orbit-card">
+              <div class="orbit-head">
+                <div class="orbit" style="--p:${orbitPct(ws)}%">
+                  <div class="orbit-ring ${spinning ? 'spinning' : ''}"></div>
+                  <div class="orbit-core">
+                    <span class="orbit-num">${ws.activeSessions || 0}</span>
+                  </div>
+                </div>
+                <div class="orbit-info">
+                  <span class="orbit-lbl">活跃会话</span>
+                  <div class="orbit-cap">${esc(ws.autoState || '暂无活动')}</div>
+                  ${(ws.runningJobs || 0) > 0 ? `<div class="orbit-jobs">${icon('terminal')}后台任务 ${ws.runningJobs} 个运行中</div>` : ''}
+                </div>
+              </div>
+              ${sessionRosterHtml(ws)}
+            </section>
+
+            <section class="card">
+              <div class="card-head">
+                <h3>交接</h3>
+                <div class="card-head-actions">
+                  <button class="text-link muted-link" data-action="open-history">${icon('history')}${esc(historyLabel)}</button>
+                  ${(ws.handoff || (ws.todos && ws.todos.length)) ? `<button class="text-link muted-link" data-action="archive-task">归档</button>` : ''}
+                </div>
+              </div>
+              ${ws.handoff
+                ? `<p class="handoff-text">${esc(ws.handoff)}</p><button class="text-link" data-action="copy" ${copyAllowed ? '' : `disabled title="${esc(disabledTip)}"`}>查看续接指令 ${icon('arrowRight')}</button>`
+                : `<p class="handoff-empty">暂无摘要，将以自动快照兜底。</p>`}
+            </section>
+
+            <section class="card">
+              <div class="card-head">
+                <h3>连接</h3>
+                <span class="pill-count">:${esc(state.mcpPort)}</span>
+              </div>
+              <div class="conn-rows">
+                <button class="conn-row clickable" data-action="copy-url" title="复制完整 MCP 地址">
+                  <span class="conn-val">${esc(ws.host)}/mcp</span>
+                  <span class="mini-icon-btn" aria-hidden="true">${icon('copy')}</span>
+                </button>
+                <div class="conn-row">
+                  <span class="conn-label">密码</span>
+                  <span class="conn-val">${isRevealed ? esc(revealToken) : '••••••••••••'}</span>
+                  <button class="mini-icon-btn" data-action="toggle-owner" title="${isRevealed ? '隐藏' : '显示'}" aria-label="${isRevealed ? '隐藏密码' : '显示密码'}">
+                    ${icon(isRevealed ? 'eyeOff' : 'eye')}
+                  </button>
+                  <button class="mini-icon-btn" data-action="copy-owner" title="复制密码" aria-label="复制密码">
+                    ${icon('copy')}
+                  </button>
+                </div>
+                <button class="conn-row clickable" data-action="open-mirror-setup" title="配置本地浏览器只读镜像扩展，同步完整思考过程与最终回复">
+                  <span class="conn-label">浏览器镜像</span>
+                  <span class="conn-val">${mirroredCount > 0 ? `已接入 ${mirroredCount} 个网页对话` : '配置本机扩展同步完整回复'}</span>
+                  <span class="mini-icon-btn" aria-hidden="true">${icon('globe')}</span>
+                </button>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </main>
+  `;
 }
+
+function renderSkillsStage(ws) {
+  const skills = Array.isArray(ws.skills) ? ws.skills : [];
+  const enabledCount = skills.filter(sk => sk.enabled !== false).length;
+  const q = state.skillSearch.trim().toLowerCase();
+  const f = state.skillFilter || 'all';
+  const filtered = skills.filter(sk => {
+    const enabled = sk.enabled !== false;
+    const src = String(sk.source || '').toLowerCase();
+    if (f === 'enabled' && !enabled) return false;
+    if (f === 'workspace' && src !== 'workspace') return false;
+    if (f === 'custom' && src !== 'custom') return false;
+    if (q) {
+      const hay = `${sk.name || ''} ${sk.description || ''} ${sk.path || ''} ${sk.source || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const gridHtml = !skills.length
+    ? `<section class="state-card"><h2>暂未发现可用技能</h2><p>在工作区 .skills 目录或工作区配置「附加技能目录」中添加 SKILL.md 后将自动显示。</p></section>`
+    : !filtered.length
+      ? `<section class="state-card"><h2>无匹配技能</h2><p>请尝试清空搜索词或切换上方筛选标签。</p></section>`
+      : `<section class="skill-grid">
+          ${filtered.map(sk => {
+            const enabled = sk.enabled !== false;
+            const srcLabel = sk.source === 'workspace' ? '工作区内置' : (sk.source === 'custom' ? '附加目录' : (sk.source || '技能'));
+            const skPath = sk.path || '';
+            return `
+              <article class="skill-item${enabled ? '' : ' disabled'}">
+                <div class="skill-head">
+                  <div class="skill-id">
+                    <div class="skill-ic">${icon('layers')}</div>
+                    <div class="skill-title-wrap">
+                      <h3 title="${esc(sk.name)}">${esc(sk.name)}</h3>
+                      <span class="skill-source">${esc(srcLabel)} · ${enabled ? '已注入' : '已停用'}</span>
+                    </div>
+                  </div>
+                  <button type="button" class="skill-switch${enabled ? ' on' : ''}" role="switch" aria-checked="${enabled}" aria-label="${enabled ? '停用' : '启用'}技能 ${esc(sk.name)}" data-action="toggle-skill" data-skill="${esc(sk.name)}" ${state.busy ? 'disabled' : ''}></button>
+                </div>
+                <p>${esc(sk.description || '本地技能目录中的 SKILL.md。')}</p>
+                <div class="skill-foot">
+                  <code title="${esc(skPath)}">${esc(skPath || '—')}</code>
+                  ${skPath ? `<button type="button" class="btn-compact" style="height:26px;padding:0 9px;flex:none" data-action="copy-prompt-text" data-text="${esc(skPath)}" title="复制路径">${icon('copy')}复制路径</button>` : ''}
+                </div>
+              </article>`;
+          }).join('')}
+        </section>`;
+
+  return `
+    <main class="main-stage">
+      <header class="stage-head">
+        <div class="stage-head-left">
+          <h1 class="stage-head-title">技能管理</h1>
+          <span class="stage-pill-mono">${enabledCount} / ${skills.length} 启用</span>
+          <div class="seg-group">
+            ${[['all','全部'],['enabled','已启用'],['workspace','工作区'],['custom','附加目录']].map(([k, lbl]) => `
+              <button type="button" class="seg-btn${f === k ? ' on' : ''}" data-action="set-skill-filter" data-val="${k}">${lbl}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="stage-head-right">
+          <div class="search-box" style="width:220px">
+            ${icon('search')}
+            <input id="skillSearchInput" type="search" value="${esc(state.skillSearch)}" placeholder="搜索技能名称或用途…" autocomplete="off" aria-label="搜索技能">
+          </div>
+        </div>
+      </header>
+      <div class="stage-scroll">${gridHtml}</div>
+    </main>
+  `;
+}
+
+function renderTunnelStage() {
+  const t = state.tunnel;
+  const rawLogs = Array.isArray(t.logs) ? t.logs : [];
+  const parsedLogs = rawLogs.map(parseTunnelLogLine);
+  const f = state.logFilter || 'ALL';
+  const filteredLogs = parsedLogs.filter(l => f === 'ALL' || l.lv === f);
+
+  const routes = [];
+  for (const w of state.workspaces) {
+    routes.push({ host: w.host, wsName: w.name, running: w.status !== 'stopped' && t.running, statusLabel: t.running ? statusInfo(w).label : '隧道已停', isAlias: false });
+    for (const h of (w.aliasHosts || [])) {
+      routes.push({ host: h, wsName: w.name, running: w.status !== 'stopped' && t.running, statusLabel: '别名', isAlias: true });
+    }
+  }
+
+  return `
+    <main class="main-stage">
+      <header class="stage-head">
+        <div class="stage-head-left">
+          <h1 class="stage-head-title">隧道路由与实时日志</h1>
+          <span class="stage-badge ${t.running ? 'ok' : 'muted'}">${t.running ? `● 运行中${t.pid ? ` · PID ${esc(t.pid)}` : ''}` : '● 已停止'}</span>
+          <span class="stage-pill-mono">统一转发 :${esc(state.mcpPort)}</span>
+        </div>
+        <div class="stage-head-right">
+          <button type="button" class="btn-primary" style="height:32px;padding:0 13px;border-radius:999px;font-size:12.5px" data-action="toggle-tunnel" ${state.busy ? 'disabled' : ''}>
+            ${icon(t.running ? 'stop' : 'play')}${t.running ? '停止隧道' : '启动隧道'}
+          </button>
+        </div>
+      </header>
+
+      <div class="stage-fill">
+        ${!t.binExists ? `<div class="tunnel-warn">未检测到 cloudflared 可执行文件，请检查本机安装路径配置。</div>` : ''}
+        ${t.lastError ? `<div class="tunnel-warn">最近错误：${esc(t.lastError)}</div>` : ''}
+
+        <section class="card tunnel-routes-card">
+          <div class="card-head">
+            <h3>公网子域映射（增删工作区无需重启隧道）</h3>
+            ${t.configPath ? `<span style="font-family:var(--mono);font-size:11.5px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46%" title="${esc(t.configPath)}">${esc(t.configPath)}</span>` : ''}
+          </div>
+          ${routes.length
+            ? `<div class="routes-grid">
+                ${routes.map(r => `
+                  <div class="route-tile">
+                    <span class="route-host" title="${esc(`${r.host} → :${state.mcpPort}`)}">${esc(r.host)} → :${esc(state.mcpPort)}</span>
+                    ${r.isAlias
+                      ? `<span class="stage-pill-mono">别名</span>`
+                      : `<span class="stage-badge ${r.running ? 'ok' : 'muted'}" title="${esc(r.statusLabel)}">${esc(r.wsName)}</span>`}
+                  </div>`).join('')}
+              </div>`
+            : `<div class="empty-line">暂无工作区路由</div>`}
+        </section>
+
+        <section class="card tunnel-log-card">
+          <div class="card-head" style="flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:10px">
+              <h3>实时隧道日志</h3>
+              <span class="stage-pill-mono">${filteredLogs.length}${f !== 'ALL' ? ` / ${parsedLogs.length}` : ''} 行</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <div class="seg-group">
+                ${[['ALL','全部'],['INF','INFO'],['WRN','WARN'],['ERR','ERR']].map(([lv, lbl]) => `
+                  <button type="button" class="seg-btn${f === lv ? ' on' : ''}" data-action="set-log-filter" data-val="${lv}">${lbl}</button>
+                `).join('')}
+              </div>
+              <button type="button" class="btn-compact" data-action="copy-tunnel-logs">${icon('copy')}复制日志</button>
+            </div>
+          </div>
+          <div class="tunnel-log-box">
+            ${filteredLogs.length
+              ? filteredLogs.map(l => `<div class="log-line">${l.ts ? `<span class="log-ts">${esc(l.ts)}</span>` : ''}<span class="log-lv ${l.lv}">${l.lv}</span><span class="log-msg">${esc(l.msg)}</span></div>`).join('')
+              : `<div style="color:#8fa59c">${rawLogs.length ? '当前日志级别筛选下无匹配记录' : '暂无隧道日志'}</div>`}
+          </div>
+        </section>
+      </div>
+    </main>
+  `;
+}
+
+const SCROLL_SELECTORS = ['.sb-threads', '.stream-body', '.stage-scroll', '.tunnel-log-box'];
 
 function captureViewState(root) {
   const active = document.activeElement;
@@ -4350,7 +4776,7 @@ function renderWsMorePortal() {
   const anchor = getWsMoreAnchor();
   if (!portal) return;
 
-  if (!state.wsMoreOpen || state.exited || !ws || !anchor) {
+  if (!state.wsMoreOpen || state.exited || !ws || !anchor || (state.sidebarCollapsed && state.wsMoreAnchorId === 'wsMoreBtn')) {
     state.wsMoreOpen = false;
     state.wsMoreAnchorId = '';
     syncWsMoreTriggerStates();
@@ -4418,7 +4844,7 @@ function getCurrentThreadFilesData() {
   const source = currentActivityList(ws);
   const filtered = filterActivities(source, ws);
   const data = computeActivityStageData(ws, filtered, { filtered: source.length > 0 });
-  return data.isSplit ? { ws, data } : null;
+  return { ws, data };
 }
 
 function syncActivePreviewRows() {
@@ -4450,7 +4876,7 @@ function openFilePreview(fileKey, opts = {}) {
   const inner = document.getElementById('previewInner');
   const targetThread = opts.threadId || state.selectedThreadId;
 
-  if (state.tab === 'activity' && stage && pane && inner && stage.classList.contains('split') && (!opts.threadId || opts.threadId === state.selectedThreadId)) {
+  if (state.tab === 'activity' && stage && pane && inner && (!opts.threadId || opts.threadId === state.selectedThreadId)) {
     const ws = activeWs();
     if (!ws || !activityLogReady(ws)) return;
     const source = currentActivityList(ws);
@@ -4571,14 +4997,11 @@ function bindResizer() {
     stage.classList.add('is-resizing');
     document.body.classList.add('col-resizing');
     const rect = stage.getBoundingClientRect();
-    const convPane = document.getElementById('convPane');
-    const convW = convPane ? convPane.getBoundingClientRect().width : 0;
     const onMove = (ev) => {
       const rightPx = rect.right - ev.clientX;
       const totalW = Math.max(rect.width, 1);
-      const minPct = Math.min(42, (360 / totalW) * 100);
-      const maxAvailablePx = Math.max(360, totalW - convW - 290);
-      const maxPct = Math.max(minPct, Math.min(68, (maxAvailablePx / totalW) * 100));
+      const minPct = Math.min(45, (360 / totalW) * 100);
+      const maxPct = Math.max(minPct, Math.min(72, ((totalW - 280) / totalW) * 100));
       const pct = Math.round(Math.max(minPct, Math.min(maxPct, (rightPx / totalW) * 100)) * 10) / 10;
       state.previewWidthPct = pct;
       state.previewExpanded = false;
@@ -4604,22 +5027,24 @@ function render(opts = {}) {
   clearPreviewCloseCleanup();
   const appEl = document.getElementById('app');
   const viewSnap = captureViewState(appEl);
+  const ws = activeWs();
+  const tab = state.tab;
+
   const finishRender = () => {
     restoreViewState(appEl, viewSnap);
     renderWsMorePortal();
-    if (state.tab === 'activity') {
-      syncActStageHeight();
+    if (tab === 'activity') {
       bindStreamScrollTracking();
       bindResizer();
       if (opts.animatePreviewEnter && state.previewFile) {
         const stage = document.getElementById('actStage');
         const pane = document.getElementById('panePreview');
         const inner = document.getElementById('previewInner');
-        if (stage && pane && stage.classList.contains('split')) {
+        if (stage && pane) {
           if (inner && window.innerWidth > 960 && stage.clientWidth > 0) {
             const targetW = state.previewExpanded
               ? stage.clientWidth
-              : Math.max(Math.min(360, stage.clientWidth * 0.5), stage.clientWidth * (state.previewWidthPct / 100));
+              : Math.max(Math.min(360, stage.clientWidth * 0.52), stage.clientWidth * (state.previewWidthPct / 100));
             inner.style.minWidth = `${Math.round(targetW)}px`;
             previewCloseTimer = setTimeout(() => {
               if (state.previewFile && inner) inner.style.minWidth = '';
@@ -4644,324 +5069,85 @@ function render(opts = {}) {
   };
 
   if (state.exited) {
-    appEl.innerHTML = `
-      ${renderTopbar('workspace', false)}
-      <main class="content">
-        <section class="state-card">
-          <h2>Lite 已退出</h2>
-          <p>全部工作区、后台任务与隧道已停止。如需继续使用，请重新运行启动脚本。</p>
-        </section>
+    appEl.innerHTML = `${renderSidebar(ws, '')}
+      <main class="main-stage">
+        <header class="stage-head"><div class="stage-head-left"><h1 class="stage-head-title">Lite · 已退出</h1></div></header>
+        <div class="content">
+          <section class="state-card">
+            <h2>Lite 已退出</h2>
+            <p>全部工作区、后台任务与隧道已停止。如需继续使用，请重新运行启动脚本。</p>
+          </section>
+        </div>
       </main>`;
     renderWsMorePortal();
     return;
   }
 
   if (state.loading) {
-    appEl.innerHTML = `
-      ${renderTopbar('workspace', false)}
-      <main class="content">
-        <section class="state-card">
-          <h2>正在连接控制台…</h2>
-          <p>正在读取工作区与隧道状态。</p>
-        </section>
+    appEl.innerHTML = `${renderSidebar(ws, '')}
+      <main class="main-stage">
+        <header class="stage-head"><div class="stage-head-left"><h1 class="stage-head-title">Lite · 正在连接</h1></div></header>
+        <div class="content">
+          <section class="state-card">
+            <h2>正在连接控制台…</h2>
+            <p>正在读取工作区与隧道状态。</p>
+          </section>
+        </div>
       </main>`;
     renderWsMorePortal();
     return;
   }
 
   if (state.loadError && !state.workspaces.length) {
-    appEl.innerHTML = `
-      ${renderTopbar('workspace', false)}
-      <main class="content">
-        <section class="state-card">
-          <h2>无法连接本地控制台</h2>
-          <p class="err-text">${esc(state.loadError)}</p>
-          <button class="btn-primary" data-action="reload-state">重试连接</button>
-        </section>
+    appEl.innerHTML = `${renderSidebar(ws, '')}
+      <main class="main-stage">
+        <header class="stage-head"><div class="stage-head-left"><h1 class="stage-head-title">Lite · 连接失败</h1></div></header>
+        <div class="content">
+          <section class="state-card">
+            <h2>无法连接本地控制台</h2>
+            <p class="err-text">${esc(state.loadError)}</p>
+            <button class="btn-primary" data-action="reload-state">重试连接</button>
+          </section>
+        </div>
       </main>`;
     renderWsMorePortal();
     return;
   }
-
-  const ws = activeWs();
-  const tab = state.tab;
-  const topbar = renderTopbar(tab, true);
 
   if (!ws && tab !== 'tunnel') {
-    appEl.innerHTML = `
-      ${topbar}
-      <main class="content">
-        <section class="state-card">
-          <h2>尚未添加工作区</h2>
-          <p>添加一个本地项目目录与公网子域，所有工作区共享本地端口 :${esc(state.mcpPort)}。</p>
-          <button class="btn-primary" data-action="open-add">${icon('plus')}新增工作区</button>
-        </section>
+    appEl.innerHTML = `${renderSidebar(null, '')}
+      <main class="main-stage">
+        <header class="stage-head"><div class="stage-head-left"><h1 class="stage-head-title">Lite · 工作台</h1></div></header>
+        <div class="content">
+          <section class="state-card">
+            <h2>尚未添加工作区</h2>
+            <p>添加一个本地项目目录与公网子域，所有工作区共享本地端口 :${esc(state.mcpPort)}。</p>
+            <button class="btn-primary" data-action="open-add">${icon('plus')}新增工作区</button>
+          </section>
+        </div>
       </main>`;
     renderWsMorePortal();
     return;
   }
 
-  const chipsHtml = '';
-
-  let bodyHtml = '';
-  if (tab === 'tunnel') {
-    bodyHtml = renderTunnelView();
-  } else if (tab === 'workspace') {
-    const sm = statusInfo(ws);
-    const st = todoStats(ws);
-    const doneTodos = (ws.todos || []).filter(t => t.status === 'done');
-    const openTodos = (ws.todos || []).filter(t => t.status !== 'done');
-    const visibleTodos = state.showDoneTodos ? (ws.todos || []) : openTodos;
-    const todosHtml = !(ws.todos && ws.todos.length)
-      ? `<div class="empty-line">暂无待办</div>`
-      : `
-        ${doneTodos.length ? `
-          <button class="done-toggle ${state.showDoneTodos ? 'open' : ''}" data-action="toggle-done">
-            ${icon('chevronRight')}已完成 ${doneTodos.length} 项
-          </button>` : ''}
-        <div class="todos">
-          ${visibleTodos.map(t => {
-            const ts = safeTodoStatus(t.status);
-            return `
-              <div class="todo ${ts}">
-                <span class="tick">${icon(ts === 'done' ? 'check' : 'circleDot')}</span>
-                <span class="todo-text">${esc(t.text)}</span>
-                ${ts === 'doing' ? `<span class="todo-tag">进行中</span>` : ''}
-              </div>`;
-          }).join('')}
-        </div>`;
-
-    const copyAllowed = canCopyPrompt(ws);
-    const revealToken = state.revealedOwners.get(ws.id);
-    const isRevealed = typeof revealToken === 'string' && revealToken.length > 0;
-    const spinning = ws.status === 'running' && ((ws.activeSessions || 0) > 0 || (ws.runningJobs || 0) > 0);
-    const lastLabel = ws.lastClient
-      ? `上次：${accountLabelOf({ clientId: ws.lastClient, clientAlias: ws.clientAlias }, ws)}`
-      : '尚未连接';
-    const lastCls = ws.status === 'idle' ? 'idle' : (ws.lastClient ? '' : 'none');
-    const disabledTip = ws.status === 'stopped' ? '先启动工作区' : '暂无可续接的任务、待办或活动';
-    const primaryLeaseName = ws.writeLease
-      ? ((ws.writeLease.holderAlias && ws.writeLease.holderAlias !== ws.writeLease.holderClientId)
-          ? ws.writeLease.holderAlias
-          : shortClientId(ws.writeLease.holderClientId))
-      : '';
-    const leaseLabel = ws.writeLease
-      ? `写入：${primaryLeaseName}${(ws.writeLeases && ws.writeLeases.length > 1) ? ` 等 ${ws.writeLeases.length} 项` : ''}`
-      : '';
-    const historyLabel = ws.archivedCount > 0 ? `历史 ${ws.archivedCount}` : '历史';
-
-    bodyHtml = `
-      <div class="grid">
-        <div class="maincol">
-          <section class="hero">
-            <div class="hero-top">
-              <h1>${esc(ws.taskTitle || '等待新任务')}</h1>
-              <div class="hero-top-right">
-                ${ws.readOnly ? `<span class="state-chip readonly">只读</span>` : ''}
-                <span class="state-chip ${sm.cls}">${sm.label}</span>
-                <button type="button" class="kebab${state.wsMoreOpen && state.wsMoreAnchorId === 'heroWsMoreBtn' ? ' open' : ''}" id="heroWsMoreBtn" data-action="toggle-ws-more" data-anchor="heroWsMoreBtn" aria-haspopup="menu" aria-expanded="${state.wsMoreOpen && state.wsMoreAnchorId === 'heroWsMoreBtn' ? 'true' : 'false'}" title="工作区目录与操作" aria-label="工作区操作">${icon('more')}</button>
-              </div>
-            </div>
-            <div class="pathline">
-              <span class="path-code">${esc(ws.path)}</span>
-              <span class="sep">·</span>
-              <span class="branch">${icon('gitBranch')}${esc(ws.branch || '无 Git')}</span>
-            </div>
-            <div class="hero-actions">
-              <button class="btn-primary" data-action="copy" ${copyAllowed ? '' : `disabled title="${esc(disabledTip)}"`}>
-                ${icon('copy')}复制续接指令
-              </button>
-              <button class="btn-ghost" data-action="toggle" data-id="${esc(ws.id)}" ${state.busy ? 'disabled' : ''}>
-                ${icon(ws.status === 'stopped' ? 'play' : 'stop')}${ws.status === 'stopped' ? '启动工作区' : '停止工作区'}
-              </button>
-              ${ws.writeLease
-                ? `<button class="lease-pill" data-action="open-release-lease" title="${esc(`点击释放工作区全部写入租约（${ws.writeLeases.length || 1} 项）；主持有者：${ws.writeLease.holderClientId}`)}"><i></i>${esc(leaseLabel)}</button>`
-                : ''}
-              ${ws.lastClient
-                ? `<button class="hero-last clickable ${lastCls}" data-action="open-alias" title="${esc(`${ws.lastClient} · 点击编辑别名`)}"><i></i>${esc(lastLabel)}</button>`
-                : `<span class="hero-last ${lastCls}" title="等待首次连接"><i></i>${esc(lastLabel)}</span>`}
-            </div>
-          </section>
-
-          ${jobBarHtml(ws)}
-
-          ${accountBoardHtml(ws)}
-
-          <section class="card">
-            <div class="card-head">
-              <h2>待办</h2>
-              <span class="pill-count">${st.done} / ${st.total}</span>
-            </div>
-            ${todosHtml}
-          </section>
-
-          <section class="card">
-            <div class="card-head">
-              <h2>最近调用</h2>
-              <button class="text-link" data-action="set-tab" data-tab="activity">全部 <span id="recentActCount">${esc(ws.activityTotal ?? ws.activities.length)}</span> 条 ${icon('arrowRight')}</button>
-            </div>
-            <div id="recentActList">${recentActivitiesHtml(ws)}</div>
-          </section>
-        </div>
-
-        <aside class="rail">
-          <section class="orbit-card">
-            <div class="orbit-head">
-              <div class="orbit" style="--p:${orbitPct(ws)}%">
-                <div class="orbit-ring ${spinning ? 'spinning' : ''}"></div>
-                <div class="orbit-core">
-                  <span class="orbit-num">${ws.activeSessions || 0}</span>
-                </div>
-              </div>
-              <div class="orbit-info">
-                <span class="orbit-lbl">活跃会话</span>
-                <div class="orbit-cap">${esc(ws.autoState || '暂无活动')}</div>
-                ${(ws.runningJobs || 0) > 0 ? `<div class="orbit-jobs">${icon('terminal')}后台任务 ${ws.runningJobs} 个运行中</div>` : ''}
-              </div>
-            </div>
-            ${sessionRosterHtml(ws)}
-          </section>
-
-          <section class="card">
-            <div class="card-head">
-              <h3>交接</h3>
-              <div class="card-head-actions">
-                <button class="text-link muted-link" data-action="open-history">${icon('history')}${esc(historyLabel)}</button>
-                ${(ws.handoff || (ws.todos && ws.todos.length)) ? `<button class="text-link muted-link" data-action="archive-task">归档</button>` : ''}
-              </div>
-            </div>
-            ${ws.handoff
-              ? `<p class="handoff-text">${esc(ws.handoff)}</p><button class="text-link" data-action="copy" ${copyAllowed ? '' : `disabled title="${esc(disabledTip)}"`}>查看续接指令 ${icon('arrowRight')}</button>`
-              : `<p class="handoff-empty">暂无摘要，将以自动快照兜底。</p>`}
-          </section>
-
-          <section class="card">
-            <div class="card-head">
-              <h3>连接</h3>
-              <span class="pill-count">:${esc(state.mcpPort)}</span>
-            </div>
-            <div class="conn-rows">
-              <button class="conn-row clickable" data-action="copy-url" title="复制完整 MCP 地址">
-                <span class="conn-val">${esc(ws.host)}/mcp</span>
-                <span class="mini-icon-btn" aria-hidden="true">${icon('copy')}</span>
-              </button>
-              <div class="conn-row">
-                <span class="conn-label">密码</span>
-                <span class="conn-val">${isRevealed ? esc(revealToken) : '••••••••••••'}</span>
-                <button class="mini-icon-btn" data-action="toggle-owner" title="${isRevealed ? '隐藏' : '显示'}" aria-label="${isRevealed ? '隐藏密码' : '显示密码'}">
-                  ${icon(isRevealed ? 'eyeOff' : 'eye')}
-                </button>
-                <button class="mini-icon-btn" data-action="copy-owner" title="复制密码" aria-label="复制密码">
-                  ${icon('copy')}
-                </button>
-              </div>
-              <button class="conn-row clickable" data-action="open-mirror-setup" title="配置本地浏览器只读镜像扩展，同步完整思考过程与最终回复">
-                <span class="conn-label">浏览器镜像</span>
-                <span class="conn-val">${(ws.threads || []).some(t => t.webChatId) ? `已接入 ${(ws.threads || []).filter(t => t.webChatId).length} 个网页对话` : '配置本机扩展同步完整回复'}</span>
-                <span class="mini-icon-btn" aria-hidden="true">${icon('globe')}</span>
-              </button>
-            </div>
-          </section>
-        </aside>
-      </div>
-    `;
-  } else if (tab === 'activity') {
-    const log = state.activityLog;
-    const ready = activityLogReady(ws);
-    const loading = !ready && log.wsId === ws.id && log.loading;
-    const loadError = !ready && log.wsId === ws.id && !log.loading ? log.error : '';
-    const source = ready ? currentActivityList(ws) : [];
-    const filtered = filterActivities(source, ws);
-    const accounts = aggregateAccountSummaries(ws);
-    const fallbackTotal = Number(ws.activityTotal) || (ws.activities || []).length;
-    const hasNarrowFilter = Boolean(state.actClientFilter || state.actSessionFilter || state.actFilterQuery.trim());
-    const countText = ready
-      ? (hasNarrowFilter ? `${filtered.length} / ${source.length} 条` : `${source.length} 条`)
-      : `${fallbackTotal} 条`;
-    let listHtml = '';
-    if (ready) {
-      listHtml = activityRowsHtml(ws, filtered, {
-        filtered: source.length > 0,
-        animatePreviewEnter: Boolean(opts.animatePreviewEnter)
-      });
-    } else if (loading) {
-      listHtml = `<div class="empty-line">正在读取活动历史…</div>`;
-    } else if (loadError) {
-      listHtml = `<div class="empty-line err-text">${esc(loadError)}</div>
-        <div class="empty-line"><button class="btn-compact" data-action="reload-activity">${icon('rotateCcw')}重试</button></div>`;
-    } else {
-      listHtml = `<div class="empty-line">正在读取活动历史…</div>`;
-      const wsId = ws.id;
-      queueMicrotask(() => {
-        if (state.tab === 'activity' && activeWs()?.id === wsId) void ensureActivityLog(wsId);
-      });
-    }
-    const mirroredCount = (ws.threads || []).filter(t => Boolean(t.webChatId)).length;
-    const showAcctSelect = accounts.length > 1 || Boolean(state.actClientFilter);
-    bodyHtml = `
-      <div class="subview act-view">
-        <div class="act-header">
-          <div class="act-head-left">
-            <h1>对话活动</h1>
-            <span class="pill-count" id="actCountPill">${esc(countText)}</span>
-            ${state.actSessionFilter ? `<button type="button" class="filter-chip" data-action="clear-act-session" title="清除连接筛选">连接：${esc(sessionLabelOf(ws, state.actSessionFilter))} ${icon('x')}</button>` : ''}
-          </div>
-          <div class="act-head-tools">
-            <input class="filter-input act-search" id="actSearchInput" type="search" value="${esc(state.actFilterQuery)}" placeholder="搜索原话、路径、命令或输出…" autocomplete="off" aria-label="搜索活动">
-            ${showAcctSelect ? `
-              <select class="filter-select act-acct-select" id="actClientSelect" aria-label="按账号筛选">
-                <option value="">全部账号 (${accounts.length})</option>
-                ${accounts.map(a => {
-                  const label = a.label || accountLabelOf(a, ws);
-                  return `<option value="${esc(a.key)}" ${state.actClientFilter === a.key ? 'selected' : ''}>${esc(label)} · ${a.calls}</option>`;
-                }).join('')}
-              </select>` : ''}
-            <button class="btn-compact${mirroredCount > 0 ? ' mirror-on' : ''}" data-action="open-mirror-setup" title="配置本地只读浏览器扩展，同步思考过程与最终 Markdown 回复">${mirroredCount > 0 ? '<i class="m-dot"></i>' : icon('globe')}<span>${mirroredCount > 0 ? `浏览器镜像 · ${mirroredCount}` : '浏览器镜像'}</span></button>
-            <button class="btn-compact" data-action="export-diagnostics">${icon('download')}导出诊断</button>
-          </div>
-        </div>
-        ${jobBarHtml(ws)}
-        <div class="act-list-root" id="actListContainer">${listHtml}</div>
-      </div>
-    `;
-  } else {
-    const skills = Array.isArray(ws.skills) ? ws.skills : [];
-    const enabledCount = skills.filter(sk => sk.enabled !== false).length;
-    bodyHtml = `
-      <div class="subview">
-        <div class="subhead">
-          <div>
-            <h1>已发现技能</h1>
-            <p>启动时注入名称与路径，正文按需读取。可按工作区单独启用或停用。</p>
-          </div>
-          <span class="pill-count">${enabledCount} / ${skills.length} 启用</span>
-        </div>
-        ${skills.length
-          ? `<div class="skill-grid">
-              ${skills.map(sk => {
-                const enabled = sk.enabled !== false;
-                return `
-                  <div class="skill-item ${enabled ? '' : 'disabled'}">
-                    <div class="skill-head">
-                      <div class="skill-title-wrap">
-                        <h3>${esc(sk.name)}</h3>
-                        ${sk.source ? `<span class="skill-source">${esc(sk.source)}</span>` : ''}
-                      </div>
-                      <button class="skill-toggle ${enabled ? 'on' : ''}" data-action="toggle-skill" data-skill="${esc(sk.name)}" ${state.busy ? 'disabled' : ''}>
-                        ${enabled ? '已启用' : '已停用'}
-                      </button>
-                    </div>
-                    <p>${esc(sk.description || '本地技能目录中的 SKILL.md。')}</p>
-                    <code>${esc(sk.path || '')}</code>
-                  </div>`;
-              }).join('')}
-            </div>`
-          : `<div class="card"><div class="empty-line">当前工作区暂未发现可用技能。</div></div>`}
-      </div>
-    `;
+  let sidebarThreadsHtml = '';
+  let stageHtml = '';
+  if (tab === 'activity' && ws) {
+    const actRes = renderActivityStage(ws, opts);
+    sidebarThreadsHtml = actRes.data.sidebarThreadsHtml;
+    stageHtml = actRes.html;
+  } else if (tab === 'tunnel') {
+    sidebarThreadsHtml = computeSidebarThreadsHtml(ws);
+    stageHtml = renderTunnelStage();
+  } else if (tab === 'skills' && ws) {
+    sidebarThreadsHtml = computeSidebarThreadsHtml(ws);
+    stageHtml = renderSkillsStage(ws);
+  } else if (ws) {
+    sidebarThreadsHtml = computeSidebarThreadsHtml(ws);
+    stageHtml = renderMonitorStage(ws);
   }
 
-  appEl.innerHTML = `${topbar}<main class="content">${chipsHtml}${bodyHtml}</main>`;
+  appEl.innerHTML = renderSidebar(ws, sidebarThreadsHtml) + stageHtml;
   finishRender();
 }
 
@@ -5562,11 +5748,24 @@ function scrollToFocusedActivity() {
   }
 }
 
+function updateSidebarThreadsDom(ws) {
+  const sbEl = document.getElementById('sbThreads');
+  if (!sbEl || !ws) return;
+  const prevTop = sbEl.scrollTop;
+  sbEl.innerHTML = computeSidebarThreadsHtml(ws);
+  sbEl.scrollTop = prevTop;
+}
+
 function refreshActivitySurfaces(opts = {}) {
   const ws = activeWs();
   if (!ws) return;
   if (state.tab === 'activity') updateFilteredActivityDom(opts);
-  else if (state.tab === 'workspace') updateRecentActivityDom(ws);
+  else if (state.tab === 'workspace') {
+    updateRecentActivityDom(ws);
+    updateSidebarThreadsDom(ws);
+  } else {
+    updateSidebarThreadsDom(ws);
+  }
 }
 
 function hasActiveStreamSelection() {
@@ -5587,36 +5786,33 @@ function updateFilteredActivityDom(opts = {}) {
   pendingStreamRefresh = false;
 
   const prevStream = document.getElementById('streamBody');
-  const prevConv = document.getElementById('convPaneScroll');
+  const prevSb = document.getElementById('sbThreads');
   const prevStreamTop = prevStream ? prevStream.scrollTop : 0;
-  const prevConvTop = prevConv ? prevConv.scrollTop : 0;
+  const prevSbTop = prevSb ? prevSb.scrollTop : 0;
   const wasStickBottom = prevStream
     ? (prevStream.scrollHeight - prevStream.scrollTop - prevStream.clientHeight <= 48)
     : state.streamStickBottom;
 
   const source = currentActivityList(ws);
-  const clientSelectEl = document.getElementById('actClientSelect');
-  if (clientSelectEl && clientSelectEl.value !== state.actClientFilter) {
-    clientSelectEl.value = state.actClientFilter;
-  }
   const filtered = filterActivities(source, ws);
-  const listEl = document.getElementById('actListContainer');
-  const countEl = document.getElementById('actCountPill');
+  const data = computeActivityStageData(ws, filtered, { filtered: source.length > 0 });
+
+  const sbEl = document.getElementById('sbThreads');
+  if (sbEl) {
+    sbEl.innerHTML = data.sidebarThreadsHtml;
+    sbEl.scrollTop = prevSbTop;
+  }
+
+  const headEl = document.getElementById('activityStageHead');
+  if (headEl) headEl.innerHTML = renderActivityStageHeadHtml(ws, data.selected, true, source.length, filtered.length);
+
   const stageEl = document.getElementById('actStage');
-  const convScrollEl = document.getElementById('convPaneScroll');
   const streamPaneEl = document.getElementById('streamPane');
   const previewPaneEl = document.getElementById('panePreview');
   const previewInnerEl = document.getElementById('previewInner');
 
-  if (stageEl && convScrollEl && streamPaneEl && listEl && listEl.contains(stageEl)) {
-    const data = computeActivityStageData(ws, filtered, { filtered: source.length > 0 });
-    convScrollEl.innerHTML = data.sectionsHtml;
-    const cntEl = document.getElementById('convSidebarCount');
-    if (cntEl) cntEl.textContent = `${data.totalThreads} 个`;
+  if (stageEl && streamPaneEl) {
     streamPaneEl.innerHTML = data.streamInnerHtml;
-    streamPaneEl.setAttribute('aria-hidden', data.isSplit ? 'false' : 'true');
-    if (data.isSplit) streamPaneEl.setAttribute('aria-label', '实时对话链路');
-    stageEl.classList.toggle('split', data.isSplit);
     if (previewPaneEl && previewInnerEl) {
       if (data.hasPreview) {
         if (data.previewSig !== lastPreviewRenderSig) {
@@ -5639,19 +5835,13 @@ function updateFilteredActivityDom(opts = {}) {
         previewInnerEl.style.minWidth = '';
       }
     }
-  } else if (listEl) {
-    listEl.innerHTML = activityRowsHtml(ws, filtered, { filtered: source.length > 0 });
-  }
-  if (countEl) {
-    const hasNarrowFilter = Boolean(state.actClientFilter || state.actSessionFilter || state.actFilterQuery.trim());
-    countEl.textContent = hasNarrowFilter ? `${filtered.length} / ${source.length} 条` : `${source.length} 条`;
+  } else {
+    render();
+    return;
   }
 
-  syncActStageHeight();
   bindResizer();
 
-  const nextConv = document.getElementById('convPaneScroll');
-  if (nextConv) nextConv.scrollTop = prevConvTop;
   const nextStream = document.getElementById('streamBody');
   if (nextStream) {
     if (opts.forceBottom || (opts.stickBottom && wasStickBottom && !state.focusCallId)) {
@@ -5865,6 +6055,50 @@ async function handleAppActionClick(e) {
   const ws = activeWs();
 
   if (action === 'reload-state') { closeAllMenusInPlace(); await loadInitialState(); return; }
+  if (action === 'toggle-sidebar') {
+    state.sidebarCollapsed = !state.sidebarCollapsed;
+    state.wsMenuOpen = false;
+    closeWsMore();
+    render();
+    return;
+  }
+  if (action === 'set-acct-filter') {
+    closeAllMenusInPlace();
+    state.actClientFilter = client || '';
+    state.actSessionFilter = '';
+    state.focusCallId = '';
+    if (ws && state.selectedThreadId) {
+      const source = sidebarActivitySource(ws);
+      const hasFilter = Boolean(state.actFilterQuery.trim());
+      const model = buildThreadModel(filterActivities(source, ws), ws, { includeEmpty: !hasFilter, query: state.actFilterQuery });
+      if (!model.threadsById.has(state.selectedThreadId)) {
+        state.selectedThreadId = model.allThreads[0]?.id || '';
+        state.previewFile = '';
+        state.previewExpanded = false;
+        lastPreviewRenderSig = '';
+      }
+    }
+    render();
+    return;
+  }
+  if (action === 'set-skill-filter') {
+    closeAllMenusInPlace();
+    state.skillFilter = el.dataset.val || 'all';
+    render();
+    return;
+  }
+  if (action === 'set-log-filter') {
+    closeAllMenusInPlace();
+    state.logFilter = el.dataset.val || 'ALL';
+    render();
+    return;
+  }
+  if (action === 'copy-tunnel-logs') {
+    const rawLogs = Array.isArray(state.tunnel.logs) ? state.tunnel.logs : [];
+    const ok = await copyText(rawLogs.join('\n'));
+    showToast(ok ? '已复制隧道日志' : '复制失败', !ok);
+    return;
+  }
   if (action === 'toggle-ws-menu') {
     closeWsMore();
     state.wsMenuOpen = !state.wsMenuOpen;
@@ -5965,6 +6199,8 @@ async function handleAppActionClick(e) {
     state.actFilterQuery = '';
     state.actClientFilter = '';
     state.actSessionFilter = '';
+    state.skillSearch = '';
+    state.skillFilter = 'all';
     state.focusCallId = '';
     render();
     if (state.tab === 'activity') {
@@ -6141,6 +6377,10 @@ async function handleAppActionClick(e) {
     closeAllMenusInPlace();
     const needTabSwitch = state.tab !== 'activity';
     const switchingThread = state.selectedThreadId !== thread;
+    if (!needTabSwitch && !switchingThread) {
+      if (state.previewFile) closeFilePreview();
+      return;
+    }
     state.tab = 'activity';
     state.selectedThreadId = thread;
     if (switchingThread) {
@@ -6151,10 +6391,6 @@ async function handleAppActionClick(e) {
     state.focusCallId = '';
     state.streamStickBottom = true;
     if (needTabSwitch) {
-      state.actFilterStatus = 'all';
-      state.actFilterTool = '';
-      state.actFilterQuery = '';
-      state.actClientFilter = '';
       state.actSessionFilter = '';
       render();
       if (ws) {
@@ -6166,7 +6402,7 @@ async function handleAppActionClick(e) {
       }
     } else {
       updateFilteredActivityDom({ forceBottom: true });
-      requestAnimationFrame(() => { syncActStageHeight(); scrollStreamToBottom(false); });
+      requestAnimationFrame(() => { scrollStreamToBottom(false); });
     }
     return;
   }
@@ -6329,29 +6565,16 @@ document.getElementById('app').addEventListener('input', (e) => {
   if (e.target && e.target.id === 'actSearchInput') {
     closeAllMenusInPlace();
     state.actFilterQuery = e.target.value;
-    updateFilteredActivityDom();
-  }
-});
-
-document.getElementById('app').addEventListener('change', (e) => {
-  if (e.target && e.target.id === 'actClientSelect') {
-    const ws = activeWs();
-    const hadSession = Boolean(state.actSessionFilter);
-    state.actClientFilter = e.target.value || '';
-    state.actSessionFilter = '';
-    state.focusCallId = '';
-    if (ws && state.selectedThreadId) {
-      const source = activityLogReady(ws) ? currentActivityList(ws) : [];
-      const model = buildThreadModel(filterActivities(source, ws), ws, { includeEmpty: true });
-      if (!model.threadsById.has(state.selectedThreadId)) {
-        state.selectedThreadId = model.allThreads[0]?.id || '';
-      }
+    const cur = activeWs();
+    if (state.tab === 'activity' && activityLogReady(cur)) {
+      updateFilteredActivityDom();
+    } else {
+      updateSidebarThreadsDom(cur);
     }
-    if (hadSession || !ws || !activityLogReady(ws)) {
-      render();
-      return;
-    }
-    updateFilteredActivityDom({ forceBottom: Boolean(state.selectedThreadId) });
+  } else if (e.target && e.target.id === 'skillSearchInput') {
+    closeAllMenusInPlace();
+    state.skillSearch = e.target.value;
+    render();
   }
 });
 
@@ -6592,15 +6815,6 @@ document.getElementById('overlay').addEventListener('click', async (e) => {
   }
 });
 
-document.getElementById('app').addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' && e.key !== ' ') return;
-  const card = e.target && e.target.closest && e.target.closest('.conv-card[data-action="open-thread"]');
-  if (card && e.target === card) {
-    e.preventDefault();
-    card.click();
-  }
-});
-
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && (state.wsMoreOpen || state.wsMenuOpen)) {
     closeAllMenusInPlace();
@@ -6612,10 +6826,6 @@ document.addEventListener('keydown', (e) => {
     renderOverlay();
   } else if (e.key === 'Escape' && state.tab === 'activity' && state.previewFile) {
     closeFilePreview();
-  } else if (e.key === 'Escape' && state.tab === 'activity' && state.selectedThreadId) {
-    state.selectedThreadId = '';
-    state.focusCallId = '';
-    updateFilteredActivityDom();
   } else if (e.key === 'Enter' && state.overlay && e.target && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') {
     e.preventDefault();
     if (state.overlay === 'add') saveWorkspace(false);
@@ -6628,7 +6838,6 @@ document.addEventListener('keydown', (e) => {
 
 window.addEventListener('resize', () => {
   handleAutoCloseMenus();
-  if (state.tab === 'activity') syncActStageHeight();
 });
 
 document.addEventListener('selectionchange', () => {

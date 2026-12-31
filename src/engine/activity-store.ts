@@ -544,6 +544,7 @@ export class ActivityStore {
   private readonly touchThreadWithTitleStmt: StatementSync;
   private readonly claimEmptyThreadStmt: StatementSync;
   private readonly bindWebChatToThreadStmt: StatementSync;
+  private readonly claimMirrorThreadClientStmt: StatementSync;
   private readonly updateMirroredThreadStmt: StatementSync;
   private readonly latestSessionThreadStmt: StatementSync;
   private readonly archiveActiveThreadsStmt: StatementSync;
@@ -717,6 +718,11 @@ export class ActivityStore {
            updated_at = ?
        where id = ?`,
     );
+    this.claimMirrorThreadClientStmt = this.database.sqlite.prepare(
+      `update lite_threads
+       set client_id = ?, updated_at = ?
+       where id = ? and client_id = ?`,
+    );
     this.updateMirroredThreadStmt = this.database.sqlite.prepare(
       `update lite_threads
        set client_id = case when ? != ? then ? else client_id end,
@@ -783,14 +789,14 @@ export class ActivityStore {
        where streaming = 1 and updated_at >= ?`,
     );
     this.findRecentStreamingMirrorThreadStmt = this.database.sqlite.prepare(
-      `select t.id
+      `select t.id, t.client_id
        from lite_threads t
        join lite_mirror_turns m on m.thread_id = t.id
        where t.status = 'active'
          and (t.client_id = ? or t.client_id = ?)
          and m.streaming = 1
          and m.updated_at >= ?
-       order by m.updated_at desc
+       order by case when t.client_id = ? then 0 else 1 end, m.updated_at desc
        limit 1`,
     );
     this.backfillLegacyThreads();
@@ -962,6 +968,25 @@ export class ActivityStore {
       return explicit;
     }
 
+    // Active browser-mirrored web chat takes top priority over model-guessed `chat_title` so
+    // MCP tool calls and mirrored web turns always merge into one Codex thread.
+    const streamingCutoff = new Date(Date.now() - MIRROR_STREAMING_STALE_MS).toISOString();
+    const streamingMirror = this.findRecentStreamingMirrorThreadStmt.get(
+      clientKey,
+      UNASSIGNED_CLIENT_KEY,
+      streamingCutoff,
+      clientKey,
+    ) as { id?: string; client_id?: string } | undefined;
+    if (streamingMirror?.id) {
+      if (streamingMirror.client_id === UNASSIGNED_CLIENT_KEY && clientKey !== UNASSIGNED_CLIENT_KEY) {
+        this.claimMirrorThreadClientStmt.run(clientKey, nowIso, streamingMirror.id, UNASSIGNED_CLIENT_KEY);
+      } else {
+        this.touchThreadStmt.run(nowIso, streamingMirror.id);
+      }
+      rememberSession(streamingMirror.id);
+      return streamingMirror.id;
+    }
+
     if (topicKey) {
       const activeRows = this.listActiveThreadsByClientStmt.all(clientKey) as Array<{
         id: string;
@@ -990,19 +1015,6 @@ export class ActivityStore {
       this.insertThreadStmt.run(newId, clientKey, cleanChatTitle, topicKey, null, "active", nowIso, nowIso);
       rememberSession(newId);
       return newId;
-    }
-
-    // If a browser-mirrored web chat for this account is currently streaming, bind MCP calls directly to it!
-    const streamingCutoff = new Date(Date.now() - MIRROR_STREAMING_STALE_MS).toISOString();
-    const streamingMirror = this.findRecentStreamingMirrorThreadStmt.get(
-      clientKey,
-      UNASSIGNED_CLIENT_KEY,
-      streamingCutoff,
-    ) as { id?: string } | undefined;
-    if (streamingMirror?.id) {
-      this.touchThreadStmt.run(nowIso, streamingMirror.id);
-      rememberSession(streamingMirror.id);
-      return streamingMirror.id;
     }
 
     if (sessionMapKey) {

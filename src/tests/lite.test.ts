@@ -1829,11 +1829,12 @@ describe("Gemini Workspace Lite P0/P1/P2 leases, accounts and traces", () => {
     assert.equal(sync1Data.changed, true);
     assert.equal(sync1Data.turnCount, 1);
 
-    // Subsequent MCP tool call WITHOUT chat_title must automatically pair with this streaming mirrored thread
+    // Subsequent MCP tool call EVEN WITH a different chat_title must pair with this streaming mirrored thread
     const toolRes = await callTool(accountA, sidA, "read_file", {
       Path: join(wsDir, "seed.txt"),
       StartLine: 1,
       EndLine: 2,
+      chat_title: "模型自拟的不同主题名",
     });
     assert.equal(toolRes.isError, false, toolRes.text);
 
@@ -1900,6 +1901,43 @@ describe("Gemini Workspace Lite P0/P1/P2 leases, accounts and traces", () => {
     // Verify stopped workspace snapshot & activities still expose webChatId and mirrorTurns
     const stoppedMirror = WorkspaceRuntime.readStoppedMirrorTurns(join(dataDir, "workspaces", wsId), 50);
     assert.ok(stoppedMirror.some((t) => t.webChatId === webChatId && t.threadId === sync1Data.threadId));
+
+    // Unassigned mirror thread (user left popup account on "自动匹配") is automatically claimed by MCP account
+    const unassignedSync = await httpReq(consolePort, {
+      method: "POST",
+      path: "/api/mirror/sync",
+      headers: {
+        origin: "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
+        "content-type": "application/json",
+        "x-lite-mirror-token": mirrorToken,
+      },
+      body: JSON.stringify({
+        workspaceId: wsId,
+        webChatId: "webchat_unassigned_claim_01",
+        title: "未选账号自动认领测试",
+        turns: [{ turnIndex: 0, userText: "触发工具认领", streaming: true }],
+      }),
+    });
+    assert.equal(unassignedSync.status, 200, unassignedSync.body);
+    const unassignedData = JSON.parse(unassignedSync.body) as { threadId: string };
+    const initB2 = await mcpRpc(mcpPort, host, accountB.accessToken, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "b-mirror", version: "1" } },
+    });
+    assert.ok(initB2.sessionId, "Fresh session for accountB must initialize");
+    const claimCall = await callTool(accountB, initB2.sessionId, "read_file", {
+      Path: join(wsDir, "seed.txt"),
+      chat_title: "不同主题也应并入镜像卡",
+    });
+    assert.equal(claimCall.isError, false, claimCall.text);
+    assert.ok(claimCall.text.includes("alpha"), `Expected read_file output, got: ${claimCall.text}`);
+    const afterClaimSnap = await getSnap();
+    const claimedMirrorThr = afterClaimSnap.threads.find((t) => t.id === unassignedData.threadId);
+    assert.equal(claimedMirrorThr?.clientId, accountB.clientId, "Unassigned streaming mirror thread must be claimed by MCP account");
+    const afterClaimActs = (JSON.parse((await httpReq(consolePort, { path: `/api/workspaces/${wsId}/activities?limit=10` })).body) as { activities: ActivityItem[] }).activities;
+    assert.equal(afterClaimActs[0]!.threadId, unassignedData.threadId, "MCP tool call must land inside the claimed mirror thread");
   });
 });
 

@@ -161,15 +161,15 @@
 
   /* ---------- Workspace Chips ---------- */
   .chips{
-    display:flex;align-items:center;gap:9px;flex:none;
+    display:flex;align-items:stretch;gap:9px;flex:none;
     overflow-x:auto;flex-wrap:nowrap;
-    padding:2px 2px 4px;margin:-2px -2px 0;
+    padding:2px 0 4px;
     scrollbar-width:none;
   }
   .chips::-webkit-scrollbar{display:none}
   .chip{
-    flex:none;display:flex;align-items:center;gap:10px;
-    padding:7px 13px 7px 9px;border-radius:15px;
+    flex:none;display:inline-flex;align-items:center;gap:10px;
+    min-height:46px;padding:7px 13px 7px 9px;border-radius:14px;
     background:rgba(255,253,248,.68);border:1px solid var(--border-default);
     text-align:left;color:var(--text-primary);
     transition:background .2s var(--ease),box-shadow .2s var(--ease),transform .16s var(--ease),border-color .2s var(--ease);
@@ -192,7 +192,7 @@
   .chip small{display:block;font-size:11.5px;color:var(--text-muted);line-height:1.3;margin-top:1px;white-space:nowrap}
   .chip-add{
     border-style:dashed;background:transparent;color:var(--text-muted);
-    padding:9px 13px;font-size:12.5px;font-weight:500;gap:6px;
+    padding:7px 14px;font-size:12.5px;font-weight:500;gap:6px;
   }
   .chip-add:hover{color:var(--accent-primary);border-color:rgba(31,107,84,.32);background:rgba(255,253,248,.48)}
 
@@ -236,11 +236,11 @@
   .state-chip.stopped{background:#ede8df;color:var(--text-muted)}
   .state-chip.readonly{background:#efe7dc;color:#7a5f37;border:1px solid rgba(122,95,55,.18)}
   .lease-pill{
-    display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;
+    display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;
     border-radius:var(--radius-pill);
     background:var(--status-warning-bg);color:var(--accent-coral-text);
     border:1px solid rgba(179,76,45,.18);
-    font-size:12px;font-weight:500;white-space:nowrap;max-width:210px;
+    font-size:12px;font-weight:500;white-space:nowrap;max-width:220px;
     overflow:hidden;text-overflow:ellipsis;
     transition:background .16s var(--ease),transform .16s var(--ease),border-color .16s var(--ease);
   }
@@ -274,7 +274,7 @@
     display:flex;align-items:center;gap:10px;flex-wrap:wrap;
   }
   .btn-primary{
-    height:38px;padding:0 16px;border-radius:var(--radius-md);
+    height:36px;padding:0 16px;border-radius:var(--radius-md);
     display:inline-flex;align-items:center;gap:7px;
     background:var(--accent-primary);color:var(--accent-foreground);
     font-size:13px;font-weight:500;letter-spacing:0;
@@ -285,7 +285,7 @@
   .btn-primary:active:not(:disabled){transform:scale(.985)}
   .btn-primary:disabled{opacity:.38;cursor:not-allowed;box-shadow:none}
   .btn-ghost{
-    height:38px;padding:0 14px;border-radius:var(--radius-md);
+    height:36px;padding:0 14px;border-radius:var(--radius-md);
     display:inline-flex;align-items:center;gap:7px;
     background:rgba(31,107,84,.07);color:var(--accent-primary);
     font-size:13px;font-weight:500;white-space:nowrap;
@@ -295,9 +295,10 @@
   .btn-ghost:disabled{opacity:.45;cursor:not-allowed}
   .hero-last{
     margin-left:auto;
+    height:32px;
     font-size:12px;color:var(--text-muted);
     display:inline-flex;align-items:center;gap:6px;
-    padding:4px 10px;border-radius:var(--radius-pill);
+    padding:0 11px;border-radius:var(--radius-pill);
     background:var(--bg-subtle);
     white-space:nowrap;
     transition:background .16s var(--ease),color .16s var(--ease);
@@ -406,7 +407,7 @@
 
   /* ---------- Account Dashboard ---------- */
   .acct-board{padding-bottom:14px}
-  .acct-head{align-items:flex-start;gap:10px;margin-bottom:10px}
+  .acct-head{align-items:center;gap:10px;margin-bottom:10px}
   .acct-head-main{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;min-width:0}
   .acct-summary{font-size:12px;color:var(--text-secondary);line-height:1.5}
   .acct-summary b{color:var(--accent-primary);font-weight:600}
@@ -432,7 +433,7 @@
   }
   .acct-main:hover .acct-name{color:var(--accent-primary)}
   .acct-dot{
-    width:9px;height:9px;border-radius:50%;flex:none;margin-top:5px;background:#c2b8aa;
+    width:9px;height:9px;border-radius:50%;flex:none;margin-top:6px;background:#c2b8aa;
   }
   .acct-dot.running{background:var(--accent-coral);box-shadow:0 0 0 4px rgba(240,122,90,.16);animation:acctPulse 1.5s ease-in-out infinite}
   .acct-dot.recent{background:#3c9d7a;box-shadow:0 0 0 3px rgba(60,157,122,.14)}
@@ -440,8 +441,8 @@
   .acct-dot.offline{background:#c9bfb1}
   @keyframes acctPulse{0%,100%{box-shadow:0 0 0 3px rgba(240,122,90,.12)}50%{box-shadow:0 0 0 7px rgba(240,122,90,.05)}}
   .acct-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-  .acct-name-row{display:flex;align-items:flex-start;gap:6px;min-width:0}
-  .acct-name{font-size:13px;font-weight:600;line-height:1.35;color:var(--text-heading);overflow-wrap:anywhere;min-width:0}
+  .acct-name-row{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+  .acct-name{font-size:13px;font-weight:600;line-height:1.4;color:var(--text-heading);overflow-wrap:anywhere;min-width:0}
   .acct-badge{
     flex:none;display:inline-flex;align-items:center;height:20px;padding:0 7px;
     border-radius:var(--radius-pill);font-size:11.5px;font-weight:500;white-space:nowrap;
@@ -484,43 +485,70 @@
   .acct-empty{font-size:12px;color:var(--text-muted);padding:2px 0}
 
   /* ---------- Master-Detail Conversation Stage & Codex Trace Stream ---------- */
-  .act-list-root{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .act-list-root{display:flex;flex-direction:column;gap:12px;min-width:0}
   .act-stage{
     display:flex;align-items:stretch;gap:0;
     min-width:0;width:100%;
-    transition:gap .28s var(--ease);
+    transition:gap .26s var(--ease);
   }
   .act-stage.split{
     gap:14px;
-    height:calc(100vh - 172px);
-    min-height:500px;
+    height:var(--act-stage-h,calc(100vh - 248px));
+    min-height:460px;
     overflow:hidden;
   }
   .conv-pane{
     flex:1 1 auto;min-width:0;
+    display:flex;flex-direction:column;
+    transition:flex-basis .26s var(--ease),width .26s var(--ease);
+  }
+  .conv-sidebar-head{
+    display:none;
+    flex:none;height:50px;padding:0 14px;
+    align-items:center;justify-content:space-between;gap:8px;
+    border-bottom:1px solid rgba(28,42,37,.07);
+    background:rgba(255,253,248,.92);
+  }
+  .conv-sidebar-title{
+    font-size:13px;font-weight:600;color:var(--text-heading);
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .conv-sidebar-count{
+    font-family:var(--mono);font-size:11.5px;color:var(--text-muted);
+  }
+  .conv-pane-scroll{
+    flex:1;min-height:0;
     display:flex;flex-direction:column;gap:16px;
-    transition:flex-basis .28s var(--ease),width .28s var(--ease);
   }
   .act-stage.split .conv-pane{
     flex:0 0 308px;width:308px;max-width:308px;
-    height:100%;overflow-y:auto;scrollbar-gutter:stable;
-    padding-right:4px;
+    height:100%;overflow:hidden;
+    background:var(--bg-surface-soft);
+    border:1px solid var(--border-default);
+    border-radius:var(--radius-xl);
+    box-shadow:var(--shadow-card);
+  }
+  .act-stage.split .conv-sidebar-head{display:flex}
+  .act-stage.split .conv-pane-scroll{
+    overflow-y:auto;scrollbar-gutter:stable;
+    padding:12px 10px 16px;gap:14px;
     scrollbar-width:thin;scrollbar-color:rgba(28,42,37,.14) transparent;
   }
-  .act-stage.split .conv-pane::-webkit-scrollbar{width:5px}
-  .act-stage.split .conv-pane::-webkit-scrollbar-thumb{background:rgba(28,42,37,.14);border-radius:99px}
+  .act-stage.split .conv-pane-scroll::-webkit-scrollbar{width:5px}
+  .act-stage.split .conv-pane-scroll::-webkit-scrollbar-thumb{background:rgba(28,42,37,.14);border-radius:99px}
   .conv-acct-section{
     display:flex;flex-direction:column;gap:10px;min-width:0;
   }
+  .act-stage.split .conv-acct-section{gap:7px}
   .conv-acct-head{
     display:flex;align-items:center;justify-content:space-between;gap:10px;
     padding:0 2px;min-height:28px;
   }
   .conv-acct-title{
-    display:inline-flex;align-items:center;gap:8px;min-width:0;
+    display:inline-flex;align-items:center;gap:7px;min-width:0;
   }
   .conv-acct-name{
-    font-size:13.5px;font-weight:600;color:var(--text-heading);
+    font-size:13px;font-weight:600;color:var(--text-heading);
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
   .conv-new-btn{
@@ -541,29 +569,33 @@
   }
   .act-stage.split .conv-grid{
     grid-template-columns:1fr;
-    gap:8px;
+    gap:6px;
   }
   .conv-card{
     position:relative;
-    display:flex;flex-direction:column;justify-content:space-between;gap:12px;
+    display:flex;flex-direction:column;justify-content:space-between;gap:10px;
     min-height:84px;min-width:0;
-    padding:13px 14px 11px;border-radius:14px;
+    padding:12px 14px 10px;border-radius:14px;
     background:var(--bg-surface);
     border:1px solid var(--border-default);
     box-shadow:var(--shadow-card);
     text-align:left;cursor:pointer;
     transition:border-color .18s var(--ease),background .18s var(--ease),box-shadow .18s var(--ease),transform .16s var(--ease);
   }
+  .act-stage.split .conv-card{
+    min-height:72px;padding:10px 11px 9px;gap:8px;border-radius:12px;box-shadow:none;
+  }
   .conv-card:hover{
     border-color:rgba(31,107,84,.24);
     box-shadow:0 8px 20px rgba(92,72,44,.06);
     transform:translateY(-1px);
   }
+  .act-stage.split .conv-card:hover{transform:none;box-shadow:none;background:rgba(255,253,248,.96)}
   .conv-card.running{border-color:rgba(240,122,90,.28)}
   .conv-card.selected{
     border-color:var(--accent-primary);
-    background:#fbfdfb;
-    box-shadow:0 0 0 1px rgba(31,107,84,.18),0 8px 20px rgba(31,107,84,.08);
+    background:#f4faf6;
+    box-shadow:inset 3px 0 0 var(--accent-primary);
     transform:none;
   }
   .conv-card-top{
@@ -576,14 +608,15 @@
   .conv-dot.active{background:#3c9d7a}
   .conv-dot.archived{background:#c5bbb0}
   .conv-title{
-    flex:1;min-width:0;font-size:13.5px;font-weight:600;line-height:1.4;
+    flex:1;min-width:0;font-size:13px;font-weight:600;line-height:1.45;
     color:var(--text-heading);
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
     overflow-wrap:anywhere;
   }
   .conv-rename{
-    flex:none;width:24px;height:24px;border-radius:7px;
+    flex:none;width:26px;height:26px;border-radius:7px;
     display:grid;place-items:center;color:var(--text-muted);
+    margin-top:-3px;margin-right:-4px;
     opacity:0;transition:opacity .15s var(--ease),background .15s var(--ease),color .15s var(--ease);
   }
   .conv-card:hover .conv-rename,.conv-card.selected .conv-rename,.conv-rename:focus-visible{opacity:1}
@@ -620,8 +653,8 @@
     border:1px solid transparent;
     border-radius:var(--radius-xl);
     overflow:hidden;
-    transform:translateX(18px);
-    transition:flex-grow .28s var(--ease),opacity .22s var(--ease),transform .28s var(--ease),border-color .2s var(--ease);
+    transform:translateX(14px);
+    transition:flex-grow .26s var(--ease),opacity .2s var(--ease),transform .26s var(--ease),border-color .2s var(--ease);
   }
   .act-stage.split .stream-pane{
     flex:1 1 0;width:auto;min-width:0;opacity:1;pointer-events:auto;
@@ -631,34 +664,41 @@
     transform:none;
   }
   .stream-head{
-    flex:none;
+    flex:none;height:50px;
     display:flex;align-items:center;justify-content:space-between;gap:12px;
-    padding:12px 18px;
+    padding:0 18px;
     background:rgba(255,253,248,.96);
     border-bottom:1px solid rgba(28,42,37,.07);
   }
   .stream-head-left{
-    display:flex;align-items:center;gap:9px;min-width:0;flex:1;
+    display:flex;align-items:center;gap:8px;min-width:0;flex:1;
   }
   .stream-acct-pill{
     flex:none;display:inline-flex;align-items:center;gap:6px;
-    height:24px;padding:0 9px;border-radius:var(--radius-pill);
+    height:26px;padding:0 10px;border-radius:var(--radius-pill);
     background:var(--bg-subtle);font-size:12px;font-weight:500;color:var(--text-secondary);
-    white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;
   }
   .stream-title{
-    margin:0;font-size:14.5px;font-weight:600;color:var(--text-heading);
+    margin:0;font-size:14px;font-weight:600;color:var(--text-heading);line-height:1.3;
     min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
+  .stream-head .conv-rename{opacity:1;margin:0;width:28px;height:28px}
   .stream-head-right{
     display:inline-flex;align-items:center;gap:8px;flex:none;
   }
-  .stream-status-text{
-    font-size:12px;color:var(--text-muted);white-space:nowrap;
+  .stream-opt-btn{
+    height:28px;padding:0 10px;border-radius:var(--radius-pill);
+    display:inline-flex;align-items:center;gap:5px;
+    background:transparent;border:1px solid var(--border-default);
+    font-size:12px;font-weight:500;color:var(--text-secondary);white-space:nowrap;
+    transition:background .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease);
   }
-  .stream-status-text.running{color:var(--accent-coral-text);font-weight:500}
+  .stream-opt-btn:hover{background:var(--bg-subtle);color:var(--text-heading)}
+  .stream-opt-btn.on{background:var(--status-success-bg);color:var(--status-success);border-color:rgba(40,122,94,.26)}
+  .stream-opt-btn svg{width:13px;height:13px}
   .stream-close{
-    height:28px;padding:0 11px;border-radius:var(--radius-pill);
+    height:28px;padding:0 10px;border-radius:var(--radius-pill);
     display:inline-flex;align-items:center;gap:5px;
     background:var(--bg-subtle);border:1px solid var(--border-default);
     font-size:12px;font-weight:500;color:var(--text-secondary);white-space:nowrap;
@@ -671,137 +711,131 @@
   }
   .stream-body{
     flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;
-    padding:18px 24px 32px;
-    display:flex;flex-direction:column;gap:20px;
+    padding:22px 28px 56px;
     scrollbar-width:thin;scrollbar-color:rgba(28,42,37,.14) transparent;
   }
   .stream-body::-webkit-scrollbar{width:6px}
   .stream-body::-webkit-scrollbar-thumb{background:rgba(28,42,37,.14);border-radius:99px}
+  .stream-inner{
+    max-width:760px;width:100%;margin:0 auto;
+    display:flex;flex-direction:column;gap:24px;
+    min-width:0;
+  }
   .stream-scroll-btn{
-    position:absolute;right:18px;bottom:16px;z-index:10;
-    width:34px;height:34px;border-radius:50%;
+    position:absolute;left:50%;bottom:16px;z-index:10;
+    width:36px;height:36px;border-radius:50%;
     display:grid;place-items:center;
     background:var(--bg-surface);color:var(--text-primary);
-    border:1px solid var(--border-strong);
-    box-shadow:0 6px 18px rgba(28,42,37,.14);
-    opacity:0;pointer-events:none;transform:translateY(6px);
+    border:1px solid rgba(28,42,37,.14);
+    box-shadow:0 6px 20px rgba(28,42,37,.12);
+    opacity:0;pointer-events:none;transform:translate(-50%,8px);
     transition:opacity .18s var(--ease),transform .18s var(--ease),background .15s var(--ease);
   }
-  .stream-scroll-btn.show{opacity:1;pointer-events:auto;transform:none}
+  .stream-scroll-btn.show{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
   .stream-scroll-btn:hover{background:var(--bg-subtle)}
 
-  /* Codex User Prompt Bubble & Turn Separation */
+  /* Codex User Prompt Bubble & Seamless Natural Turn Flow */
   .turn-block{
-    display:flex;flex-direction:column;gap:10px;min-width:0;
+    display:flex;flex-direction:column;gap:12px;min-width:0;
   }
   .turn-block + .turn-block{
-    padding-top:14px;border-top:1px solid rgba(28,42,37,.06);
+    padding-top:18px;border-top:1px solid rgba(28,42,37,.055);
   }
   .prompt-row{
     display:flex;flex-direction:column;align-items:flex-end;gap:4px;
   }
   .prompt-bubble{
-    max-width:min(76%,560px);
-    padding:10px 14px;border-radius:14px 14px 4px 14px;
-    background:#eaf3ff;border:1px solid rgba(59,130,246,.16);
-    color:#1c3554;font-size:13px;line-height:1.6;
+    max-width:min(78%,580px);
+    padding:10px 14px;border-radius:16px 16px 4px 16px;
+    background:#eef5fe;border:1px solid rgba(59,130,246,.14);
+    color:#1c3554;font-size:13.5px;line-height:1.62;
     overflow-wrap:anywhere;text-align:left;
   }
   .prompt-meta{
-    display:inline-flex;align-items:center;gap:8px;
+    display:inline-flex;align-items:center;gap:6px;
     font-size:11.5px;color:var(--text-muted);padding-right:2px;
   }
   .prompt-copy{
-    width:22px;height:22px;border-radius:6px;display:inline-grid;place-items:center;
+    width:24px;height:24px;border-radius:6px;display:inline-grid;place-items:center;
     color:var(--text-muted);transition:background .14s var(--ease),color .14s var(--ease);
   }
   .prompt-copy:hover{background:var(--bg-subtle);color:var(--accent-primary)}
   .prompt-copy svg{width:13px;height:13px}
-  .turn-summary-line{
-    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-    font-size:12.5px;color:var(--text-muted);padding:2px 2px 0;
-  }
-  .turn-summary-line .turn-dur{font-family:var(--mono);font-size:11.5px;color:var(--text-muted)}
-  .stream-opt-btn{
-    height:28px;padding:0 10px;border-radius:var(--radius-pill);
-    display:inline-flex;align-items:center;gap:5px;
-    background:var(--bg-subtle);border:1px solid var(--border-default);
-    font-size:12px;font-weight:500;color:var(--text-secondary);white-space:nowrap;
-    transition:background .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease);
-  }
-  .stream-opt-btn:hover{background:#eae2d6;color:var(--text-heading)}
-  .stream-opt-btn.on{background:var(--status-success-bg);color:var(--status-success);border-color:rgba(40,122,94,.26)}
-  .stream-opt-btn svg{width:13px;height:13px}
   .turn-steps{
-    display:flex;flex-direction:column;gap:3px;min-width:0;
+    display:flex;flex-direction:column;gap:2px;min-width:0;
   }
 
-  /* Codex Thought Process & Assistant Markdown Reply */
-  .thought-box{
-    border:1px solid rgba(28,42,37,.08);
-    border-radius:12px;
-    background:rgba(243,238,229,.52);
-    padding:7px 12px;
-    min-width:0;
+  /* Codex Flat Thought Disclosure & Unboxed Natural Assistant Prose */
+  .thought-row{
+    display:flex;flex-direction:column;gap:0;min-width:0;
   }
-  .thought-box summary{
-    display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none;
-    font-size:12px;font-weight:500;color:var(--text-secondary);list-style:none;
+  .thought-toggle{
+    display:inline-flex;align-items:center;gap:7px;align-self:flex-start;
+    padding:3px 6px 3px 0;border-radius:6px;
+    font-size:12.5px;font-weight:400;color:var(--text-muted);
+    transition:color .14s var(--ease);
   }
-  .thought-box summary::-webkit-details-marker{display:none}
-  .thought-box summary svg{width:13px;height:13px;color:var(--accent-primary);flex:none}
-  .thought-box summary .thought-chev{margin-left:auto;color:var(--text-muted);transition:transform .16s var(--ease)}
-  .thought-box[open] summary .thought-chev{transform:rotate(90deg)}
+  .thought-toggle:hover{color:var(--text-primary)}
+  .thought-toggle svg{width:14px;height:14px;flex:none;stroke-width:1.65}
+  .thought-toggle .thought-chev{
+    display:inline-grid;place-items:center;
+    transition:transform .16s var(--ease);
+  }
+  .thought-row.open .thought-toggle .thought-chev{transform:rotate(90deg)}
   .thought-body{
-    margin-top:8px;padding-top:8px;border-top:1px dashed rgba(28,42,37,.1);
-    font-size:12.5px;line-height:1.68;color:var(--text-secondary);
+    margin:4px 0 6px 6px;padding:2px 0 2px 14px;
+    border-left:2px solid rgba(28,42,37,.1);
+    font-size:13px;line-height:1.68;color:var(--text-secondary);
     overflow-wrap:anywhere;
   }
-  .assistant-reply{
+  .assistant-prose{
+    position:relative;
     display:flex;flex-direction:column;gap:6px;min-width:0;
-    padding:12px 15px 11px;border-radius:14px;
-    background:rgba(255,253,248,.96);
-    border:1px solid rgba(28,42,37,.085);
-    box-shadow:0 2px 10px rgba(92,72,44,.035);
+    padding:2px 0;
+    background:transparent;border:0;border-radius:0;box-shadow:none;
   }
-  .assistant-reply.streaming{border-color:rgba(31,107,84,.28)}
-  .assistant-head{
-    display:flex;align-items:center;justify-content:space-between;gap:8px;
-    font-size:11.5px;color:var(--text-muted);
+  .assistant-prose-foot{
+    display:flex;align-items:center;gap:8px;min-height:22px;
+    margin-top:2px;
+    opacity:0;transition:opacity .15s var(--ease);
   }
-  .assistant-badge{
-    display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--text-heading);font-size:12px;
-  }
-  .assistant-badge svg{width:13px;height:13px;color:var(--accent-primary)}
+  .assistant-prose:hover .assistant-prose-foot,.assistant-prose.streaming .assistant-prose-foot,.assistant-prose-foot:focus-within{opacity:1}
   .assistant-streaming-pill{
-    display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--accent-coral-text);font-weight:500;
+    display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--accent-coral-text);font-weight:500;
   }
   .assistant-streaming-pill i{width:6px;height:6px;border-radius:50%;background:var(--accent-coral);animation:blink 1.2s ease-in-out infinite}
+  .prose-copy-btn{
+    display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:6px;
+    font-size:11.5px;color:var(--text-muted);
+    transition:background .14s var(--ease),color .14s var(--ease);
+  }
+  .prose-copy-btn:hover{background:var(--bg-subtle);color:var(--accent-primary)}
+  .prose-copy-btn svg{width:12px;height:12px}
   .md-body{
-    font-size:13.5px;line-height:1.72;color:var(--text-primary);
+    font-size:14px;line-height:1.75;color:var(--text-primary);
     overflow-wrap:anywhere;min-width:0;
   }
   .md-body > *:first-child{margin-top:0}
   .md-body > *:last-child{margin-bottom:0}
-  .md-body p{margin:0 0 9px}
+  .md-body p{margin:0 0 11px}
   .md-body h1,.md-body h2,.md-body h3,.md-body h4{
-    margin:14px 0 7px;font-weight:600;color:var(--text-heading);line-height:1.38;
+    margin:16px 0 8px;font-weight:600;color:var(--text-heading);line-height:1.4;letter-spacing:0;
   }
-  .md-body h1{font-size:16.5px}.md-body h2{font-size:15px}.md-body h3{font-size:14px}.md-body h4{font-size:13.5px}
-  .md-body ul,.md-body ol{margin:4px 0 10px;padding-left:20px}
-  .md-body li{margin:3px 0}
+  .md-body h1{font-size:17px}.md-body h2{font-size:15.5px}.md-body h3{font-size:14.5px}.md-body h4{font-size:14px}
+  .md-body ul,.md-body ol{margin:4px 0 11px;padding-left:20px}
+  .md-body li{margin:4px 0}
   .md-body blockquote{
-    margin:8px 0 10px;padding:6px 12px;border-left:3px solid rgba(31,107,84,.36);
-    background:rgba(243,238,229,.55);border-radius:0 8px 8px 0;color:var(--text-secondary);
+    margin:8px 0 11px;padding:4px 12px;border-left:2.5px solid rgba(31,107,84,.36);
+    background:rgba(243,238,229,.42);border-radius:0 8px 8px 0;color:var(--text-secondary);
   }
-  .md-body hr{border:0;border-top:1px solid rgba(28,42,37,.1);margin:12px 0}
+  .md-body hr{border:0;border-top:1px solid rgba(28,42,37,.08);margin:14px 0}
   .md-body code.md-inline{
-    padding:1px 5px;border-radius:5px;background:#efe8dc;color:#274439;
-    font-family:var(--mono);font-size:12px;
+    padding:1px 6px;border-radius:5px;background:rgba(28,42,37,.065);color:#243830;
+    font-family:var(--mono);font-size:12.5px;
   }
   .md-body a{color:var(--accent-primary);text-decoration:underline;text-underline-offset:2px}
   .md-pre-wrap{
-    margin:8px 0 10px;border-radius:10px;overflow:hidden;
+    margin:10px 0 12px;border-radius:10px;overflow:hidden;
     border:1px solid rgba(28,42,37,.12);background:#1b2622;
   }
   .md-pre-head{
@@ -820,33 +854,33 @@
     margin:0;padding:10px 12px;overflow:auto;max-height:360px;
     font-family:var(--mono);font-size:12px;line-height:1.6;color:#f3eee5;white-space:pre;
   }
-  .md-table-wrap{margin:8px 0 10px;overflow-x:auto;border:1px solid var(--border-default);border-radius:10px}
-  .md-table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .md-table-wrap{margin:10px 0 12px;overflow-x:auto;border:1px solid var(--border-default);border-radius:10px}
+  .md-table{width:100%;border-collapse:collapse;font-size:13px}
   .md-table th,.md-table td{padding:7px 10px;text-align:left;border-bottom:1px solid rgba(28,42,37,.08);vertical-align:top}
-  .md-table th{background:#f3ede2;font-weight:600;color:var(--text-heading)}
+  .md-table th{background:#f5f0e7;font-weight:600;color:var(--text-heading)}
   .md-table tr:last-child td{border-bottom:0}
   .stream-cursor{
     display:inline-block;width:7px;height:14px;margin-left:3px;vertical-align:-2px;
     background:var(--accent-primary);border-radius:2px;animation:blink 1s ease-in-out infinite;
   }
   .act-inline-out{
-    margin:2px 8px 6px 26px;padding:7px 10px;border-radius:9px;
+    margin:3px 0 8px 22px;padding:8px 11px;border-radius:9px;
     background:#1d2824;color:#ece7de;border:1px solid rgba(255,253,248,.07);
     font-family:var(--mono);font-size:11.5px;line-height:1.55;
-    white-space:pre-wrap;word-break:break-word;max-height:132px;overflow:hidden;
-    cursor:pointer;position:relative;
+    white-space:pre-wrap;word-break:break-word;max-height:132px;overflow:auto;
+    user-select:text;
   }
   .act-inline-out.err{background:#2d1f1b;border-color:rgba(182,77,44,.38);color:#ffd9cb}
   .act-inline-diff{
-    margin:2px 8px 6px 26px;border-radius:9px;overflow:hidden;
+    margin:3px 0 8px 22px;border-radius:9px;overflow:hidden;
     background:var(--bg-surface);border:1px solid var(--border-default);
-    font-family:var(--mono);font-size:11.5px;line-height:1.5;cursor:pointer;
+    font-family:var(--mono);font-size:11.5px;line-height:1.5;user-select:text;
   }
   .act-inline-diff .diff-line{padding:0 8px 0 0}
   .mirror-hint-bar{
     display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
-    padding:9px 12px;border-radius:12px;margin-top:4px;
-    background:rgba(31,107,84,.055);border:1px dashed rgba(31,107,84,.24);
+    padding:10px 13px;border-radius:12px;margin-top:4px;
+    background:rgba(31,107,84,.05);border:1px dashed rgba(31,107,84,.22);
     font-size:12px;color:var(--text-secondary);
   }
   .mirror-hint-bar strong{color:var(--text-heading);font-weight:600}
@@ -873,48 +907,50 @@
   }
   .btn-compact.mirror-on .m-dot{width:6px;height:6px;border-radius:50%;background:#2f946f}
   .subview.act-view{gap:10px}
-  .subview.act-view .subhead h1{font-size:18px}
-  .subview.act-view .act-sticky-bar{gap:6px}
+  .subview.act-view .subhead{min-height:32px}
+  .subview.act-view .subhead h1{font-size:18px;line-height:1.3}
+  .subview.act-view .act-sticky-bar{gap:8px}
   .subview.act-view .act-filter-bar{padding:6px 10px}
 
-  /* Pure Semantic Single-Line Codex Trace Rows */
+  /* Pure Semantic Single-Line Codex Trace Rows (Unified Left Axis) */
   .act-card{
     position:relative;min-width:0;
     background:transparent;border:0;border-radius:7px;
     transition:background .14s var(--ease);
   }
-  .act-card.open{background:rgba(243,238,229,.48);margin:3px 0;padding-bottom:3px}
-  .act-card.live{background:rgba(240,122,90,.07)}
-  .act-card.focus{background:rgba(31,107,84,.075)}
+  .act-card.open{background:rgba(243,238,229,.42);margin:3px -6px;padding:2px 6px 4px}
+  .act-card.live{background:rgba(240,122,90,.06);margin:0 -6px;padding:0 6px}
+  .act-card.focus{background:rgba(31,107,84,.07);margin:0 -6px;padding:0 6px}
   .act-row-wrap{display:flex;flex-direction:row;align-items:center;gap:2px;min-width:0}
   .act-card-head{
     flex:1;min-width:0;
     display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
-    gap:7px;min-height:29px;padding:4px 7px;border-radius:7px;text-align:left;line-height:1.45;
+    gap:7px;min-height:28px;padding:3px 4px 3px 0;border-radius:6px;text-align:left;line-height:1.45;
     white-space:nowrap;overflow:hidden;
-    transition:background .14s var(--ease);
+    transition:background .14s var(--ease),color .14s var(--ease);
   }
-  .act-card-head:hover{background:rgba(28,42,37,.042)}
+  .act-card-head:hover{background:rgba(28,42,37,.035)}
   .act-ic{
     width:15px;height:15px;flex:none;
     display:inline-grid;place-items:center;background:transparent;
     color:var(--text-muted);
   }
   .act-ic svg{width:14px;height:14px;stroke-width:1.65}
-  .act-ic.kind-read{color:#526b7c}
+  .act-ic.kind-read{color:#5e7484}
   .act-ic.kind-edit{color:#b65c36}
-  .act-ic.kind-search{color:#66588f}
-  .act-ic.kind-shell{color:#49645c}
+  .act-ic.kind-search{color:#6d6094}
+  .act-ic.kind-shell{color:#5c726b}
   .act-ic.kind-script{color:#75528a}
-  .act-ic.kind-handoff{color:#7d694c}
+  .act-ic.kind-handoff{color:#867458}
   .act-ic.kind-generic{color:var(--text-muted)}
   .act-card.warn .act-ic{color:var(--status-error)}
   .act-card.live .act-ic{animation:blink 1.3s ease-in-out infinite;color:var(--accent-coral-text)}
   .act-verb{
-    flex:none;font-size:12.5px;font-weight:500;color:var(--text-secondary);white-space:nowrap;
+    flex:none;font-size:12.5px;font-weight:400;color:var(--text-muted);white-space:nowrap;
   }
-  .act-sep{flex:none;color:#b2a799;font-size:12px;user-select:none}
-  .act-card.live .act-verb{color:var(--accent-coral-text)}
+  .act-card-head:hover .act-verb{color:var(--text-primary)}
+  .act-sep{flex:none;color:#c2b8aa;font-size:12px;user-select:none}
+  .act-card.live .act-verb{color:var(--accent-coral-text);font-weight:500}
   .act-main{
     flex:1;min-width:0;
     display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
@@ -923,23 +959,24 @@
   .act-title-line{
     display:inline-flex;align-items:center;justify-content:flex-start;
     gap:6px;min-width:0;max-width:100%;overflow:hidden;
-    font-size:12.5px;line-height:1.45;color:var(--text-primary);text-align:left;
+    font-size:12.5px;line-height:1.45;color:var(--text-secondary);text-align:left;
   }
   .act-file-link{
-    color:var(--text-primary);font-weight:400;
-    text-decoration:underline;text-decoration-color:rgba(28,42,37,.28);text-underline-offset:3px;
+    color:var(--text-secondary);font-weight:400;
+    text-decoration:underline;text-decoration-color:rgba(28,42,37,.22);text-underline-offset:3px;
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
   }
   .act-card-head:hover .act-file-link{color:var(--accent-primary);text-decoration-color:rgba(31,107,84,.55)}
   .act-cmd-text{
-    color:var(--text-secondary);font-size:12.5px;
+    color:var(--text-muted);font-size:12.5px;
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
   }
   .act-card-head:hover .act-cmd-text{color:var(--text-primary)}
   .act-target-text{
-    color:var(--text-primary);font-weight:400;
+    color:var(--text-secondary);font-weight:400;
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
   }
+  .act-card-head:hover .act-target-text{color:var(--text-primary)}
   .act-range{font-family:var(--mono);font-size:11.5px;color:var(--text-muted);white-space:nowrap;flex:none}
   .act-err-pill{
     flex:none;display:inline-flex;align-items:center;gap:4px;
@@ -950,7 +987,7 @@
   .act-err-pill::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--status-error)}
   .act-sub{
     font-family:var(--mono);font-size:11.5px;line-height:1.35;color:var(--text-muted);
-    white-space:nowrap;opacity:.62;transition:opacity .14s var(--ease);
+    white-space:nowrap;opacity:.58;transition:opacity .14s var(--ease);
   }
   .act-card-head:hover .act-sub,.act-card.open .act-sub,.act-card.live .act-sub{opacity:1}
   .act-side{
@@ -967,7 +1004,7 @@
   .act-chev svg{width:13px;height:13px}
   .act-card-head:hover .act-chev,.act-card.open .act-chev{opacity:.9}
   .act-card.open .act-chev{transform:rotate(90deg);color:var(--accent-primary)}
-  .act-detail{margin:4px 8px 8px 22px;padding:10px 12px;border-radius:10px;background:var(--bg-surface);border:1px solid var(--border-default);min-width:0}
+  .act-detail{margin:4px 2px 6px 22px;padding:10px 12px;border-radius:10px;background:var(--bg-surface);border:1px solid var(--border-default);min-width:0}
   .act-detail.opening{animation:fadeSlide .2s var(--ease)}
 
   /* Workspace Home Active Conversations by Account */
@@ -1311,8 +1348,9 @@
 
   /* ---------- Activity Filters & Sessions ---------- */
   .subhead-actions{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}
+  .subhead-actions .pill-count{height:30px;padding:0 11px}
   .btn-compact{
-    height:32px;padding:0 12px;border-radius:var(--radius-pill);
+    height:30px;padding:0 12px;border-radius:var(--radius-pill);
     display:inline-flex;align-items:center;gap:6px;
     background:var(--bg-surface);border:1px solid var(--border-default);
     font-size:12px;font-weight:500;color:var(--text-primary);white-space:nowrap;
@@ -1325,7 +1363,7 @@
     display:flex;align-items:center;gap:7px;flex-wrap:wrap;flex:none;
   }
   .session-pill{
-    display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;
+    display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;
     border-radius:var(--radius-pill);
     background:var(--bg-surface);border:1px solid var(--border-default);
     font-size:12px;color:var(--text-secondary);white-space:nowrap;max-width:100%;
@@ -1343,13 +1381,13 @@
   .session-pill .s-cnt{font-family:var(--mono);font-size:11.5px;color:var(--text-muted)}
   .act-filter-bar{
     display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none;
-    padding:8px 12px;border-radius:14px;
+    padding:7px 10px;border-radius:14px;
     background:var(--bg-surface);border:1px solid var(--border-default);
     box-shadow:var(--shadow-card);
   }
   .filter-pills{display:inline-flex;align-items:center;gap:4px;flex:none}
   .filter-pill{
-    height:28px;padding:0 11px;border-radius:var(--radius-pill);
+    height:30px;padding:0 11px;border-radius:var(--radius-pill);
     font-size:12px;font-weight:500;color:var(--text-secondary);
     background:transparent;border:1px solid transparent;white-space:nowrap;
     transition:background .16s var(--ease),color .16s var(--ease);
@@ -1368,7 +1406,7 @@
   .filter-select{max-width:200px;min-width:120px}
   .filter-input{flex:1 1 160px;min-width:130px}
   .filter-chip{
-    display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;
+    display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;
     border-radius:var(--radius-pill);flex:none;
     background:var(--status-success-bg);color:var(--status-success);
     border:1px solid rgba(40,122,94,.28);font-size:12px;font-weight:500;white-space:nowrap;
@@ -1577,13 +1615,13 @@
     .act-stage.split{height:auto;min-height:0;overflow:visible;gap:0}
     .act-stage.split .conv-pane{display:none}
     .act-stage.split .stream-pane{width:100%;height:auto;max-height:none;min-height:420px;border-radius:16px}
-    .stream-head{padding:10px 12px;flex-wrap:wrap;gap:8px}
-    .stream-body{padding:14px 14px 24px;max-height:70vh}
+    .stream-head{height:auto;padding:10px 12px;flex-wrap:wrap;gap:8px}
+    .stream-body{padding:16px 14px 48px;max-height:72vh}
     .prompt-bubble{max-width:90%}
-    .assistant-reply{padding:10px 12px}
+    .assistant-prose-foot{opacity:1}
     .act-inline-out,.act-inline-diff{margin-left:10px;margin-right:2px}
     .home-conv-steps{margin-left:2px;padding-left:10px}
-    .act-card-head{padding:4px 4px;gap:6px}
+    .act-card-head{padding:4px 2px 4px 0;gap:6px}
     .act-side{padding-left:4px;gap:4px}
     .act-detail{margin:3px 2px 8px 10px;padding:9px}
     .child-bar{padding:1px 6px 2px 14px}
@@ -1680,7 +1718,7 @@ const state = {
   editingThreadId: null,
   selectedThreadId: '',
   streamStickBottom: true,
-  streamShowOutputs: true,
+  streamShowOutputs: false,
   busy: false,
   showDoneTodos: false,
   sessionRosterExpanded: false,
@@ -1692,6 +1730,8 @@ const state = {
   focusCallId: '',
   liveActivities: new Map(),
   collapsedChildren: new Set(),
+  expandedThoughts: new Set(),
+  collapsedThoughts: new Set(),
   activityLog: { wsId: '', items: [], mirrorTurns: [], loaded: false, loading: false, error: '' },
   mirrorCache: new Map(),
   mirrorSetup: { loading: false, error: '', mirrorToken: '', consoleUrl: '', extensionDir: '', revealed: false },
@@ -1707,6 +1747,7 @@ const state = {
 let eventSource = null;
 let reconnectTimer = null;
 let toastTimer = null;
+let pendingStreamRefresh = false;
 
 const ACTIVITY_KINDS = ['read', 'edit', 'search', 'shell', 'script', 'handoff', 'generic'];
 const SESSION_STATUSES = ['running', 'recent', 'connected', 'idle'];
@@ -2259,6 +2300,27 @@ const buildThreadModel = (list, ws, opts = {}) => {
     for (const acc of aggregateAccountSummaries(ws)) {
       if (state.actClientFilter && state.actClientFilter !== acc.key) continue;
       if (acc.clientId) ensureAcct(acc.clientId, acc);
+    }
+  } else if (ws && opts.query && state.actFilterStatus === 'all' && !state.actFilterTool && !state.actSessionFilter) {
+    const qLower = String(opts.query).trim().toLowerCase();
+    if (qLower) {
+      const mTurns = currentMirrorTurns(ws);
+      const matchedThreadIds = new Set();
+      for (const mt of mTurns) {
+        const hay = `${mt.userText || ''} ${mt.thoughtsText || ''} ${mt.assistantText || ''}`.toLowerCase();
+        if (hay.includes(qLower)) matchedThreadIds.add(mt.threadId);
+      }
+      for (const srv of serverThreads.values()) {
+        const cid = srv.clientId || '';
+        const acctKey = cid ? `c:${cid}` : '__unassigned__';
+        if (state.actClientFilter && state.actClientFilter !== acctKey) continue;
+        const titleMatch = String(srv.title || '').toLowerCase().includes(qLower);
+        if (titleMatch || matchedThreadIds.has(srv.id)) {
+          const { group, thr } = ensureThread(srv.id, cid, srv);
+          if (thr.newestAt > group.newestAt) group.newestAt = thr.newestAt;
+          if (thr.hasLive) group.hasLive = true;
+        }
+      }
     }
   }
 
@@ -2841,7 +2903,7 @@ const inlineStepPreviewHtml = (ws, item, key, open) => {
       if (lines.length >= 6) break;
     }
     if (!lines.length) return '';
-    return `<div class="act-inline-diff" data-action="toggle-act" data-key="${esc(key)}" title="点击展开完整 Diff">${lines.map(l => {
+    return `<div class="act-inline-diff" title="点击上方步骤行展开完整 Diff">${lines.map(l => {
       const sign = l.type === 'add' ? '+' : '-';
       return `<div class="diff-line ${l.type}"><span class="sign">${sign}</span><span class="txt">${esc(String(l.text || '').slice(0, 140))}</span></div>`;
     }).join('')}</div>`;
@@ -2854,7 +2916,7 @@ const inlineStepPreviewHtml = (ws, item, key, open) => {
       .filter(l => l.trim() && !/^Command exited with code 0\.?$/i.test(l.trim()) && !/^Command output:$/i.test(l.trim()));
     if (!cleanLines.length) return '';
     const snippet = (failed ? cleanLines.slice(-6) : cleanLines.slice(0, 4)).join('\n').slice(0, 480);
-    return `<div class="act-inline-out${failed ? ' err' : ''}" data-action="toggle-act" data-key="${esc(key)}" title="点击展开完整输出">${esc(snippet)}</div>`;
+    return `<div class="act-inline-out${failed ? ' err' : ''}" title="点击上方步骤行展开完整输出">${esc(snippet)}</div>`;
   }
   return '';
 };
@@ -3133,17 +3195,25 @@ const renderThreadCardHtml = (ws, thr, selected) => {
     </div>`;
 };
 
-const renderStreamPaneHtml = (ws, thr, childrenMap, hasActiveFilter) => {
-  if (!thr) return `<aside class="stream-pane" id="streamPane" aria-hidden="true"></aside>`;
+const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter) => {
+  if (!thr) return '';
   const isReal = !String(thr.id).startsWith('legacy:');
   const mirrorTurns = currentMirrorTurns(ws);
-  const turns = buildHybridTurns(thr, mirrorTurns);
+  let turns = buildHybridTurns(thr, mirrorTurns);
+  const qLower = state.actFilterQuery.trim().toLowerCase();
+  if (qLower) {
+    turns = turns.filter(t => {
+      if (Array.isArray(t.items) && t.items.length > 0) return true;
+      const hay = `${t.prompt || ''} ${t.thoughtsText || ''} ${t.assistantText || ''}`.toLowerCase();
+      return hay.includes(qLower);
+    });
+  }
   const hasMirror = Boolean(thr.webChatId || mirrorTurns.some(t => t.threadId === thr.id));
-  const statusTxt = thr.mirrorStreaming ? '回复生成中…' : (thr.isRunning ? '执行中…' : (thr.status === 'archived' ? '已归档' : '进行中对话'));
+  const badgeTxt = thr.mirrorStreaming ? '生成中' : (thr.isRunning ? '执行中' : (thr.status === 'archived' ? '已归档' : ''));
+  const badgeCls = (thr.mirrorStreaming || thr.isRunning) ? 'running' : 'archived';
   const turnsHtml = turns.length
-    ? turns.map(turn => {
+    ? turns.map((turn, turnIdx) => {
         const hasSteps = Array.isArray(turn.items) && turn.items.length > 0;
-        const meta = hasSteps ? summarizeTurnVerbs(turn.items, childrenMap) : null;
         const promptHtml = turn.prompt ? `
           <div class="prompt-row">
             <div class="prompt-bubble">${esc(turn.prompt)}</div>
@@ -3152,29 +3222,31 @@ const renderStreamPaneHtml = (ws, thr, childrenMap, hasActiveFilter) => {
               <button type="button" class="prompt-copy" data-action="copy-prompt-text" data-text="${esc(turn.prompt)}" title="复制原话" aria-label="复制原话">${icon('copy')}</button>
             </div>
           </div>` : '';
+        const thoughtKey = `${ws.id}:${thr.id}:${turnIdx}`;
+        const autoOpenThought = Boolean(turn.streaming && !turn.assistantText);
+        const thoughtOpen = autoOpenThought
+          ? !state.collapsedThoughts.has(thoughtKey)
+          : state.expandedThoughts.has(thoughtKey);
         const thoughtHtml = turn.thoughtsText ? `
-          <details class="thought-box"${turn.streaming && !turn.assistantText ? ' open' : ''}>
-            <summary>${icon('sparkle')}<span>${turn.streaming && !turn.assistantText ? '正在思考…' : '思考过程'}</span><span class="thought-chev">${icon('chevronRight')}</span></summary>
-            <div class="thought-body md-body">${renderMarkdown(turn.thoughtsText, Boolean(turn.streaming && !turn.assistantText))}</div>
-          </details>` : '';
+          <div class="thought-row${thoughtOpen ? ' open' : ''}">
+            <button type="button" class="thought-toggle" data-action="toggle-thought" data-thought-key="${esc(thoughtKey)}" data-auto-open="${autoOpenThought ? '1' : '0'}" aria-expanded="${thoughtOpen}">
+              ${icon('sparkle')}
+              <span>${autoOpenThought ? '正在思考…' : '思考过程'}</span>
+              <span class="thought-chev">${icon('chevronRight')}</span>
+            </button>
+            ${thoughtOpen ? `<div class="thought-body md-body">${renderMarkdown(turn.thoughtsText, autoOpenThought)}</div>` : ''}
+          </div>` : '';
         const stepsHtml = hasSteps ? `
-          <div class="turn-summary-line">
-            <span>${meta.live ? '正在执行' : `${esc(meta.text)}`}</span>
-            ${!meta.live && meta.totalMs > 0 ? `<span class="turn-dur">用时 ${esc(fmtDuration(meta.totalMs))}</span>` : ''}
-          </div>
           <div class="turn-steps">
             ${turn.items.map(item => activityCardHtml(ws, item, { childrenMap, depth: 0, focus: state.focusCallId === (item.callId || item.id), allowInlineOutput: true })).join('')}
           </div>` : '';
         const replyHtml = (turn.assistantText || turn.streaming) ? `
-          <div class="assistant-reply${turn.streaming ? ' streaming' : ''}">
-            <div class="assistant-head">
-              <span class="assistant-badge">${icon('sparkle')}<span>Gemini 回复</span></span>
-              <span style="display:inline-flex;align-items:center;gap:6px">
-                ${turn.streaming ? '<span class="assistant-streaming-pill"><i></i>生成中</span>' : ''}
-                ${turn.assistantText ? `<button type="button" class="prompt-copy" data-action="copy-prompt-text" data-text="${esc(turn.assistantText)}" title="复制回复 Markdown" aria-label="复制回复">${icon('copy')}</button>` : ''}
-              </span>
-            </div>
+          <div class="assistant-prose${turn.streaming ? ' streaming' : ''}">
             <div class="md-body">${renderMarkdown(turn.assistantText, Boolean(turn.streaming))}</div>
+            <div class="assistant-prose-foot">
+              ${turn.streaming ? '<span class="assistant-streaming-pill"><i></i>生成中</span>' : ''}
+              ${turn.assistantText ? `<button type="button" class="prose-copy-btn" data-action="copy-prompt-text" data-text="${esc(turn.assistantText)}" title="复制回复 Markdown" aria-label="复制回复">${icon('copy')}<span>复制</span></button>` : ''}
+            </div>
           </div>` : '';
         return `
           <div class="turn-block">
@@ -3187,41 +3259,47 @@ const renderStreamPaneHtml = (ws, thr, childrenMap, hasActiveFilter) => {
     : `<div class="empty-line">${hasActiveFilter ? '当前筛选条件下该对话无匹配记录' : '新对话已就绪，发起工具调用或开启浏览器镜像后将在此实时流式展示'}</div>`;
   const mirrorHintHtml = !hasMirror ? `
     <div class="mirror-hint-bar">
-      <span><strong>想看到完整思考过程与最终回答？</strong> 加载本机只读浏览器镜像扩展即可像 Codex 一样完整呈现。</span>
+      <span><strong>想看到完整思考过程与最终回答？</strong> 加载本机只读浏览器镜像扩展即可像 Codex 一样自然过渡呈现。</span>
       <button type="button" class="btn-compact" data-action="open-mirror-setup">${icon('globe')}配置浏览器镜像</button>
     </div>` : '';
   return `
-    <aside class="stream-pane" id="streamPane" aria-label="实时对话链路">
       <header class="stream-head">
         <div class="stream-head-left">
           <span class="stream-acct-pill"><i class="chain-account-dot ${thr.isRunning ? 'running' : accountStatusOf(thr.clientId, ws)}"></i>${esc(thr.accountLabel)}</span>
           <h2 class="stream-title" title="${esc(thr.title)}">${esc(thr.title)}</h2>
-          ${isReal ? `<button type="button" class="conv-rename" style="opacity:1" data-action="open-thread-rename" data-thread="${esc(thr.id)}" title="重命名对话" aria-label="重命名对话">${icon('pencil')}</button>` : ''}
+          ${badgeTxt ? `<span class="conv-badge ${badgeCls}">${esc(badgeTxt)}</span>` : ''}
+          ${isReal ? `<button type="button" class="conv-rename" data-action="open-thread-rename" data-thread="${esc(thr.id)}" title="重命名对话" aria-label="重命名对话">${icon('pencil')}</button>` : ''}
         </div>
         <div class="stream-head-right">
-          <button type="button" class="stream-opt-btn${state.streamShowOutputs ? ' on' : ''}" data-action="toggle-stream-outputs" title="切换是否直接在步骤下方内联预览命令输出与 Diff">${icon('terminalBox')}<span>${state.streamShowOutputs ? '内联输出：开' : '内联输出：关'}</span></button>
-          <span class="stream-status-text ${thr.isRunning ? 'running' : ''}">${esc(statusTxt)}</span>
-          <button type="button" class="stream-close" data-action="close-thread" title="返回全部会话 (Esc)">${icon('x')}<span>返回全部会话</span></button>
+          <button type="button" class="stream-opt-btn${state.streamShowOutputs ? ' on' : ''}" data-action="toggle-stream-outputs" title="切换是否在步骤下方直接内联预览命令输出与 Diff">${icon('terminalBox')}<span>${state.streamShowOutputs ? '内联输出：开' : '内联输出'}</span></button>
+          <button type="button" class="stream-close" data-action="close-thread" title="返回全部会话 (Esc)">${icon('x')}<span>返回全览</span></button>
         </div>
       </header>
       <div class="stream-body-wrap">
-        <div class="stream-body" id="streamBody">${turnsHtml}${mirrorHintHtml}</div>
+        <div class="stream-body" id="streamBody"><div class="stream-inner">${turnsHtml}${mirrorHintHtml}</div></div>
         <button type="button" class="stream-scroll-btn" id="streamScrollBtn" data-action="scroll-stream-bottom" title="回到底部" aria-label="回到底部">${icon('arrowDown')}</button>
-      </div>
-    </aside>`;
+      </div>`;
 };
 
-const renderActivityStage = (ws, list, opts = {}) => {
+const renderStreamPaneHtml = (ws, thr, childrenMap, hasActiveFilter) => {
+  if (!thr) return `<aside class="stream-pane" id="streamPane" aria-hidden="true"></aside>`;
+  return `<aside class="stream-pane" id="streamPane" aria-label="实时对话链路" aria-hidden="false">${buildStreamPaneInnerHtml(ws, thr, childrenMap, hasActiveFilter)}</aside>`;
+};
+
+const computeActivityStageData = (ws, list, opts = {}) => {
   const hasFilter = Boolean(state.actFilterStatus !== 'all' || state.actFilterTool || state.actSessionFilter || state.actFilterQuery.trim());
-  const model = buildThreadModel(list, ws, { includeEmpty: !hasFilter });
+  const model = buildThreadModel(list, ws, { includeEmpty: !hasFilter, query: state.actFilterQuery });
   let selected = state.selectedThreadId ? (model.threadsById.get(state.selectedThreadId) || null) : null;
   if (!selected && state.selectedThreadId && hasFilter) {
     const fullModel = buildThreadModel(currentActivityList(ws), ws, { includeEmpty: true });
     const baseThr = fullModel.threadsById.get(state.selectedThreadId);
-    if (baseThr) selected = { ...baseThr, items: [] };
+    if (baseThr && (!state.actClientFilter || baseThr.accountKey === state.actClientFilter)) {
+      selected = { ...baseThr, items: [] };
+    }
   }
   const isSplit = Boolean(selected);
   const canCreate = ws && ws.status !== 'stopped' && !state.busy;
+  const totalThreads = model.allThreads.length;
   const sectionsHtml = model.accountGroups.length
     ? model.accountGroups.map(g => {
         const sInfo = accountStatusInfo(g.status);
@@ -3242,10 +3320,22 @@ const renderActivityStage = (ws, list, opts = {}) => {
           </section>`;
       }).join('')
     : `<div class="card"><div class="empty-line">${opts.filtered ? '无匹配的活动记录' : '向连接器发出第一个任务后实时出现'}</div></div>`;
+  const streamInnerHtml = buildStreamPaneInnerHtml(ws, selected, model.childrenMap, hasFilter);
+  return { model, selected, isSplit, sectionsHtml, totalThreads, streamInnerHtml, hasFilter };
+};
+
+const renderActivityStage = (ws, list, opts = {}) => {
+  const data = computeActivityStageData(ws, list, opts);
   return `
-    <div class="act-stage${isSplit ? ' split' : ''}" id="actStage">
-      <div class="conv-pane" id="convPane">${sectionsHtml}</div>
-      ${renderStreamPaneHtml(ws, selected, model.childrenMap, hasFilter)}
+    <div class="act-stage${data.isSplit ? ' split' : ''}" id="actStage">
+      <div class="conv-pane" id="convPane">
+        <div class="conv-sidebar-head">
+          <span class="conv-sidebar-title">对话列表</span>
+          <span class="conv-sidebar-count" id="convSidebarCount">${data.totalThreads} 个</span>
+        </div>
+        <div class="conv-pane-scroll" id="convPaneScroll">${data.sectionsHtml}</div>
+      </div>
+      ${renderStreamPaneHtml(ws, data.selected, data.model.childrenMap, data.hasFilter)}
     </div>`;
 };
 
@@ -3524,7 +3614,19 @@ function renderTunnelView() {
   `;
 }
 
-const SCROLL_SELECTORS = ['.conv-pane', '.stream-body', '.tunnel-log'];
+const SCROLL_SELECTORS = ['.conv-pane-scroll', '.stream-body', '.tunnel-log'];
+
+function syncActStageHeight() {
+  const stage = document.getElementById('actStage');
+  if (!stage) return;
+  if (window.innerWidth <= 960 || !stage.classList.contains('split')) {
+    stage.style.removeProperty('--act-stage-h');
+    return;
+  }
+  const rect = stage.getBoundingClientRect();
+  const avail = Math.max(420, Math.floor(window.innerHeight - rect.top - 16));
+  stage.style.setProperty('--act-stage-h', `${avail}px`);
+}
 
 function captureViewState(root) {
   const active = document.activeElement;
@@ -3584,7 +3686,10 @@ function render() {
   const viewSnap = captureViewState(appEl);
   const finishRender = () => {
     restoreViewState(appEl, viewSnap);
-    if (state.tab === 'activity') bindStreamScrollTracking();
+    if (state.tab === 'activity') {
+      syncActStageHeight();
+      bindStreamScrollTracking();
+    }
   };
 
   if (state.exited) {
@@ -4275,7 +4380,7 @@ function handleSseEvent(raw) {
         state: 'run',
         id: `live:${item.callId}`
       });
-      refreshActivitySurfaces({ stickBottom: true });
+      refreshActivitySurfaces({ stickBottom: true, fromSse: true });
       return;
     }
     if (item.callId) state.liveActivities.delete(`${workspaceId}:${item.callId}`);
@@ -4296,7 +4401,7 @@ function handleSseEvent(raw) {
       }
     }
     const cur = activeWs();
-    if (cur && cur.id === workspaceId) refreshActivitySurfaces({ stickBottom: true });
+    if (cur && cur.id === workspaceId) refreshActivitySurfaces({ stickBottom: true, fromSse: true });
   } else if (type === 'mirror' && workspaceId && payload) {
     const ws = state.workspaces.find(w => w.id === workspaceId);
     if (!ws) return;
@@ -4338,7 +4443,7 @@ function handleSseEvent(raw) {
       }
     }
     const cur = activeWs();
-    if (cur && cur.id === workspaceId) refreshActivitySurfaces({ stickBottom: true });
+    if (cur && cur.id === workspaceId) refreshActivitySurfaces({ stickBottom: true, fromSse: true });
   } else if (type === 'job' && workspaceId && payload) {
     const ws = state.workspaces.find(w => w.id === workspaceId);
     if (!ws) return;
@@ -4537,11 +4642,25 @@ function refreshActivitySurfaces(opts = {}) {
   else if (state.tab === 'workspace') updateRecentActivityDom(ws);
 }
 
+function hasActiveStreamSelection() {
+  const body = document.getElementById('streamBody');
+  if (!body || !window.getSelection) return false;
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !String(sel).trim()) return false;
+  return Boolean((sel.anchorNode && body.contains(sel.anchorNode)) || (sel.focusNode && body.contains(sel.focusNode)));
+}
+
 function updateFilteredActivityDom(opts = {}) {
   const ws = activeWs();
   if (!ws || state.tab !== 'activity' || !activityLogReady(ws)) return;
+  if (opts.fromSse && hasActiveStreamSelection()) {
+    pendingStreamRefresh = true;
+    return;
+  }
+  pendingStreamRefresh = false;
+
   const prevStream = document.getElementById('streamBody');
-  const prevConv = document.getElementById('convPane');
+  const prevConv = document.getElementById('convPaneScroll');
   const prevStreamTop = prevStream ? prevStream.scrollTop : 0;
   const prevConvTop = prevConv ? prevConv.scrollTop : 0;
   const wasStickBottom = prevStream
@@ -4565,14 +4684,31 @@ function updateFilteredActivityDom(opts = {}) {
   const filtered = filterActivities(source, ws);
   const listEl = document.getElementById('actListContainer');
   const countEl = document.getElementById('actCountPill');
-  if (listEl) listEl.innerHTML = activityRowsHtml(ws, filtered, { filtered: source.length > 0 });
+  const stageEl = document.getElementById('actStage');
+  const convScrollEl = document.getElementById('convPaneScroll');
+  const streamPaneEl = document.getElementById('streamPane');
+
+  if (stageEl && convScrollEl && streamPaneEl && listEl && listEl.contains(stageEl)) {
+    const data = computeActivityStageData(ws, filtered, { filtered: source.length > 0 });
+    convScrollEl.innerHTML = data.sectionsHtml;
+    const cntEl = document.getElementById('convSidebarCount');
+    if (cntEl) cntEl.textContent = `${data.totalThreads} 个`;
+    streamPaneEl.innerHTML = data.streamInnerHtml;
+    streamPaneEl.setAttribute('aria-hidden', data.isSplit ? 'false' : 'true');
+    if (data.isSplit) streamPaneEl.setAttribute('aria-label', '实时对话链路');
+    stageEl.classList.toggle('split', data.isSplit);
+  } else if (listEl) {
+    listEl.innerHTML = activityRowsHtml(ws, filtered, { filtered: source.length > 0 });
+  }
   if (countEl) countEl.textContent = `${filtered.length} / ${source.length} 条`;
 
-  const nextConv = document.getElementById('convPane');
+  syncActStageHeight();
+
+  const nextConv = document.getElementById('convPaneScroll');
   if (nextConv) nextConv.scrollTop = prevConvTop;
   const nextStream = document.getElementById('streamBody');
   if (nextStream) {
-    if (opts.stickBottom && wasStickBottom && !state.focusCallId) {
+    if (opts.forceBottom || (opts.stickBottom && wasStickBottom && !state.focusCallId)) {
       nextStream.scrollTop = nextStream.scrollHeight;
     } else {
       nextStream.scrollTop = prevStreamTop;
@@ -4779,7 +4915,7 @@ async function createNewThreadForClient(clientId) {
 document.getElementById('app').addEventListener('click', async (e) => {
   const el = e.target.closest('[data-action]');
   if (!el || el.disabled) return;
-  const { action, id, tab, key, job, status, skill, client, session, scope, path, alias, call, thread, text } = el.dataset;
+  const { action, id, tab, key, job, status, skill, client, session, scope, path, alias, call, thread, text, thoughtKey, autoOpen } = el.dataset;
   const ws = activeWs();
 
   if (action === 'reload-state') { await loadInitialState(); return; }
@@ -4789,6 +4925,8 @@ document.getElementById('app').addEventListener('click', async (e) => {
     state.sessionRosterExpanded = false;
     state.expandedActs.clear();
     state.collapsedChildren.clear();
+    state.expandedThoughts.clear();
+    state.collapsedThoughts.clear();
     state.selectedThreadId = '';
     state.actFilterStatus = 'all';
     state.actFilterTool = '';
@@ -4820,10 +4958,27 @@ document.getElementById('app').addEventListener('click', async (e) => {
   }
   if (action === 'set-act-client') {
     const nextKey = client || '';
+    const hadSession = Boolean(state.actSessionFilter);
     state.actClientFilter = state.actClientFilter === nextKey ? '' : nextKey;
     state.actSessionFilter = '';
     state.focusCallId = '';
-    render();
+    if (ws && state.selectedThreadId) {
+      const source = activityLogReady(ws) ? currentActivityList(ws) : [];
+      const model = buildThreadModel(filterActivities(source, ws), ws, { includeEmpty: true });
+      if (!model.threadsById.has(state.selectedThreadId)) {
+        state.selectedThreadId = model.allThreads[0]?.id || '';
+      }
+    }
+    if (hadSession || !activityLogReady(ws)) {
+      render();
+      return;
+    }
+    document.querySelectorAll('.session-pill[data-action="set-act-client"]').forEach(b => {
+      const active = b.dataset.client === state.actClientFilter;
+      b.classList.toggle('on', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+    updateFilteredActivityDom({ forceBottom: Boolean(state.selectedThreadId) });
     return;
   }
   if (action === 'select-account' && client) {
@@ -4832,6 +4987,7 @@ document.getElementById('app').addEventListener('click', async (e) => {
     state.actFilterStatus = 'all';
     state.actFilterTool = '';
     state.actFilterQuery = '';
+    state.selectedThreadId = '';
     state.tab = 'activity';
     state.focusCallId = '';
     render();
@@ -4851,6 +5007,7 @@ document.getElementById('app').addEventListener('click', async (e) => {
     state.actFilterStatus = 'all';
     state.actFilterTool = '';
     state.actFilterQuery = '';
+    state.selectedThreadId = '';
     state.tab = 'activity';
     state.focusCallId = '';
     render();
@@ -4948,6 +5105,17 @@ document.getElementById('app').addEventListener('click', async (e) => {
     refreshActivitySurfaces();
     return;
   }
+  if (action === 'toggle-thought' && thoughtKey) {
+    if (autoOpen === '1') {
+      if (state.collapsedThoughts.has(thoughtKey)) state.collapsedThoughts.delete(thoughtKey);
+      else state.collapsedThoughts.add(thoughtKey);
+    } else {
+      if (state.expandedThoughts.has(thoughtKey)) state.expandedThoughts.delete(thoughtKey);
+      else state.expandedThoughts.add(thoughtKey);
+    }
+    updateFilteredActivityDom();
+    return;
+  }
   if (action === 'open-thread-rename' && thread) {
     e.stopPropagation();
     state.editingThreadId = thread;
@@ -4980,8 +5148,8 @@ document.getElementById('app').addEventListener('click', async (e) => {
         }
       }
     } else {
-      updateFilteredActivityDom({ stickBottom: true });
-      requestAnimationFrame(() => scrollStreamToBottom(false));
+      updateFilteredActivityDom({ forceBottom: true });
+      requestAnimationFrame(() => { syncActStageHeight(); scrollStreamToBottom(false); });
     }
     return;
   }
@@ -5387,6 +5555,17 @@ document.addEventListener('keydown', (e) => {
     else if (state.overlay === 'edit-alias') saveClientAlias();
     else if (state.overlay === 'edit-session-alias') saveSessionAlias();
     else if (state.overlay === 'edit-thread-title') saveThreadTitle();
+  }
+});
+
+window.addEventListener('resize', () => {
+  if (state.tab === 'activity') syncActStageHeight();
+});
+
+document.addEventListener('selectionchange', () => {
+  if (pendingStreamRefresh && !hasActiveStreamSelection()) {
+    pendingStreamRefresh = false;
+    refreshActivitySurfaces({ stickBottom: true });
   }
 });
 

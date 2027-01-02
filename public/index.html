@@ -1319,9 +1319,83 @@
   }
   .assistant-prose:hover .assistant-prose-foot,.assistant-prose.streaming .assistant-prose-foot,.assistant-prose-foot:focus-within{opacity:1}
   .assistant-streaming-pill{
-    display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--accent-coral-text);font-weight:500;
+    display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--accent-primary);font-weight:500;
   }
-  .assistant-streaming-pill i{width:6px;height:6px;border-radius:50%;background:var(--accent-coral);animation:blink 1.2s ease-in-out infinite}
+  .wave-dots{
+    display:inline-flex;align-items:center;gap:4px;height:14px;flex:none;
+  }
+  .wave-dots i{
+    display:block;width:6px;height:6px;border-radius:50%;
+    background:#1f6b54;
+    will-change:transform,opacity;
+    animation:waveDotBounce 1.24s cubic-bezier(.45,.05,.55,.95) infinite;
+  }
+  .wave-dots i:nth-child(2){background:#2d8d6e;animation-delay:.16s}
+  .wave-dots i:nth-child(3){background:var(--accent-coral);animation-delay:.32s}
+  .wave-dots.sm{gap:3px;height:12px}
+  .wave-dots.sm i{width:4.5px;height:4.5px}
+  @keyframes waveDotBounce{
+    0%,80%,100%{transform:translateY(0) scale(.86);opacity:.42}
+    40%{transform:translateY(-4px) scale(1.06);opacity:1}
+  }
+  .wait-shimmer-txt{
+    background:linear-gradient(100deg,var(--text-secondary) 0%,var(--text-secondary) 36%,var(--accent-primary) 50%,var(--text-secondary) 64%,var(--text-secondary) 100%);
+    background-size:240% 100%;
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    animation:waitShimmerSweep 2.4s linear infinite;
+    font-weight:500;
+  }
+  @keyframes waitShimmerSweep{
+    0%{background-position:120% 0}
+    100%{background-position:-120% 0}
+  }
+  .wait-session-pill{
+    display:inline-flex;align-items:center;gap:10px;align-self:flex-start;
+    padding:7px 14px 7px 12px;margin:2px 0 4px;
+    border-radius:999px;
+    background:rgba(255,253,248,.88);
+    border:1px solid rgba(31,107,84,.16);
+    box-shadow:0 1px 3px rgba(28,42,37,.04);
+    font-size:12.5px;line-height:1.4;
+  }
+  .idle-wait-card{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+    gap:12px;margin:32px auto 0;padding:34px 28px;max-width:520px;min-height:236px;
+    border-radius:16px;
+    background:rgba(255,253,248,.78);
+    border:1px solid rgba(28,42,37,.09);
+    box-shadow:0 4px 18px rgba(28,42,37,.04);
+  }
+  .idle-wait-card.compact{margin-top:16px;padding:26px 24px;min-height:184px}
+  .idle-wait-emblem{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:52px;height:36px;border-radius:999px;
+    background:rgba(31,107,84,.08);
+    border:1px solid rgba(31,107,84,.14);
+  }
+  .idle-wait-card h2{margin:0;font-size:16px;font-weight:600;color:var(--text-heading)}
+  .idle-wait-card p{margin:0;max-width:420px;font-size:13px;line-height:1.65;color:var(--text-secondary)}
+  .idle-wait-status{
+    display:inline-flex;align-items:center;gap:7px;
+    padding:4px 11px;border-radius:999px;
+    background:rgba(31,107,84,.07);border:1px solid rgba(31,107,84,.15);
+    font-size:11.5px;color:var(--accent-primary);font-weight:500;
+  }
+  .idle-wait-dot{
+    width:6px;height:6px;border-radius:50%;background:var(--accent-primary);
+    box-shadow:0 0 0 3px rgba(31,107,84,.16);
+  }
+  .turn-block{
+    content-visibility:auto;
+    contain-intrinsic-size:auto 180px;
+  }
+  .turn-block:last-child{
+    content-visibility:visible;
+  }
+  @media (prefers-reduced-motion: reduce){
+    .wave-dots i,.wait-shimmer-txt,.stream-cursor{animation:none !important}
+    .wait-shimmer-txt{background:none;color:var(--accent-primary);-webkit-background-clip:border-box;background-clip:border-box}
+  }
   .prose-copy-btn{
     display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:6px;
     font-size:11.5px;color:var(--text-muted);
@@ -1378,8 +1452,14 @@
   .md-table th{background:#f5f0e7;font-weight:600;color:var(--text-heading)}
   .md-table tr:last-child td{border-bottom:0}
   .stream-cursor{
-    display:inline-block;width:7px;height:14px;margin-left:3px;vertical-align:-2px;
-    background:var(--accent-primary);border-radius:2px;animation:blink 1s ease-in-out infinite;
+    display:inline-block;width:2.5px;height:15px;margin-left:3px;vertical-align:-2.5px;
+    background:var(--accent-primary);border-radius:2px;
+    will-change:opacity;
+    animation:cursorSoftFade 1.05s cubic-bezier(.45,.05,.55,.95) infinite;
+  }
+  @keyframes cursorSoftFade{
+    0%,100%{opacity:.92}
+    50%{opacity:.16}
   }
   .act-inline-out{
     margin:3px 0 8px 22px;padding:8px 11px;border-radius:9px;
@@ -4331,18 +4411,26 @@ const renderDeliverablesHtml = (deliverables) => {
 
 const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter, filesData = null) => {
   if (!thr) {
+    const wsLabel = esc(ws?.name || '当前工作区');
     return `
       <div class="stream-body-wrap">
         <div class="stream-body" id="streamBody">
           <div class="stream-inner">
+            ${hasActiveFilter ? `
             <section class="state-card" style="margin-top:32px;min-height:240px">
-              <h2>${hasActiveFilter ? '当前筛选条件下无匹配对话' : '等待新对话'}</h2>
-              <p>${hasActiveFilter ? '尝试清空左侧搜索词或切换账号筛选条件。' : '向连接器发出第一个任务，或点击左下角配置浏览器只读镜像扩展，实时查看思考过程、工具步骤与文件预览。'}</p>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+              <h2>当前筛选条件下无匹配对话</h2>
+              <p>尝试清空左侧搜索词或切换账号筛选条件。</p>
+            </section>` : `
+            <section class="idle-wait-card">
+              <div class="idle-wait-emblem"><span class="wave-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
+              <h2>等待新对话</h2>
+              <p>向连接器发出任务，或加载本机只读浏览器镜像扩展，即可在此实时查看思考过程、工具步骤与文件预览。</p>
+              <div class="idle-wait-status"><span class="idle-wait-dot" aria-hidden="true"></span><span>实时监听工作区 ${wsLabel} · 等待新会话</span></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px">
                 <button type="button" class="btn-primary" data-action="open-mirror-setup">${icon('globe')}配置浏览器镜像</button>
                 <button type="button" class="btn-ghost" data-action="set-tab" data-tab="workspace">${icon('activity')}查看运行监控</button>
               </div>
-            </section>
+            </section>`}
           </div>
         </div>
       </div>`;
@@ -4362,6 +4450,7 @@ const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter, filesDa
   const turnsHtml = turns.length
     ? turns.map((turn, turnIdx) => {
         const hasSteps = Array.isArray(turn.items) && turn.items.length > 0;
+        const hasRunningSteps = hasSteps && turn.items.some(it => it && (it.status === 'running' || it.status === 'pending'));
         const promptHtml = turn.prompt ? `
           <div class="prompt-row">
             <div class="prompt-bubble">${esc(turn.prompt)}</div>
@@ -4379,7 +4468,9 @@ const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter, filesDa
           <div class="thought-row${thoughtOpen ? ' open' : ''}">
             <button type="button" class="thought-toggle" data-action="toggle-thought" data-thought-key="${esc(thoughtKey)}" data-auto-open="${autoOpenThought ? '1' : '0'}" aria-expanded="${thoughtOpen}">
               ${icon(thoughtOpen ? 'chevronDown' : 'chevronRight')}
-              <span>${autoOpenThought ? '正在思考…' : '思考过程'}</span>
+              ${autoOpenThought
+                ? '<span class="wave-dots sm" aria-hidden="true"><i></i><i></i><i></i></span><span class="wait-shimmer-txt">正在深度思考…</span>'
+                : '<span>思考过程</span>'}
             </button>
             ${thoughtOpen ? `<div class="thought-body md-body">${renderMarkdown(turn.thoughtsText, autoOpenThought, previewLookup)}</div>` : ''}
           </div>` : '';
@@ -4390,25 +4481,41 @@ const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter, filesDa
         const deliverables = turn.assistantText ? extractDeliverablesForTurn(ws, turn, filesData, previewLookup) : [];
         const deliverablesHtml = renderDeliverablesHtml(deliverables);
         const subPanelHere = (turnIdx === turns.length - 1) ? renderSubagentPanelHtml(ws, thr) : '';
-        const replyHtml = (turn.assistantText || turn.streaming) ? `
+        const waitLabel = hasRunningSteps
+          ? '工具执行中，等待结果返回…'
+          : (hasSteps ? '工具结果已回传，等待模型整理回复…' : '等待模型响应…');
+        const waitSessionHtml = (turn.streaming && !turn.assistantText && !turn.thoughtsText) ? `
+          <div class="wait-session-pill" role="status" aria-live="polite">
+            <span class="wave-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="wait-shimmer-txt">${waitLabel}</span>
+          </div>` : '';
+        const replyHtml = turn.assistantText ? `
           <div class="assistant-prose${turn.streaming ? ' streaming' : ''}">
             <div class="md-body">${renderMarkdown(turn.assistantText, Boolean(turn.streaming), previewLookup)}</div>
             ${deliverablesHtml}
             <div class="assistant-prose-foot">
-              ${turn.streaming ? '<span class="assistant-streaming-pill"><i></i>生成中</span>' : ''}
-              ${turn.assistantText ? `<button type="button" class="prose-copy-btn" data-action="copy-prompt-text" data-text="${esc(turn.assistantText)}" title="复制回复 Markdown" aria-label="复制回复">${icon('copy')}<span>复制</span></button>` : ''}
+              ${turn.streaming ? '<span class="assistant-streaming-pill"><span class="wave-dots sm" aria-hidden="true"><i></i><i></i><i></i></span><span class="wait-shimmer-txt">正在回复…</span></span>' : ''}
+              <button type="button" class="prose-copy-btn" data-action="copy-prompt-text" data-text="${esc(turn.assistantText)}" title="复制回复 Markdown" aria-label="复制回复">${icon('copy')}<span>复制</span></button>
             </div>
           </div>` : '';
         return `
-          <div class="turn-block">
+          <div class="turn-block" data-turn-idx="${turnIdx}">
             ${promptHtml}
             ${thoughtHtml}
             ${subPanelHere}
             ${stepsHtml}
+            ${waitSessionHtml}
             ${replyHtml}
           </div>`;
       }).join('')
-    : `${renderSubagentPanelHtml(ws, thr)}<div class="empty-line">${hasActiveFilter ? '当前筛选条件下该对话无匹配记录' : '新对话已就绪，发起工具调用或开启浏览器镜像后将在此实时流式展示'}</div>`;
+    : `${renderSubagentPanelHtml(ws, thr)}${hasActiveFilter
+        ? '<div class="empty-line">当前筛选条件下该对话无匹配记录</div>'
+        : `<section class="idle-wait-card compact">
+            <div class="idle-wait-emblem"><span class="wave-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>
+            <h2>新对话已就绪</h2>
+            <p>发起工具调用或开启浏览器镜像后，思考过程、工具步骤与回复将在此实时流式展示。</p>
+            <div class="idle-wait-status"><span class="idle-wait-dot" aria-hidden="true"></span><span>实时监听中 · 等待首条消息</span></div>
+          </section>`}`;
   const mirrorHintHtml = !hasMirror ? `
     <div class="mirror-hint-bar">
       <span><strong>想看到完整思考过程与最终回答？</strong> 加载本机只读浏览器镜像扩展即可像 Codex 一样自然过渡呈现。</span>
@@ -7042,11 +7149,194 @@ function updateSidebarThreadsDom(ws) {
   sbEl.scrollTop = prevTop;
 }
 
+let pendingSseRefreshRaf = 0;
+let pendingSseRefreshOpts = null;
+let lastSidebarThreadsHtml = '';
+let lastStageHeadHtml = '';
+
+function patchTurnBlockInPlace(curBlock, nextBlock) {
+  const directChild = (el, cls) => Array.from(el.children).find(c => c.classList && c.classList.contains(cls)) || null;
+  const syncSlot = (cls, patchFn) => {
+    const cur = directChild(curBlock, cls);
+    const nxt = directChild(nextBlock, cls);
+    if (!cur && !nxt) return;
+    if (cur && !nxt) { cur.remove(); return; }
+    if (!cur && nxt) {
+      curBlock.appendChild(nxt.cloneNode(true));
+      return;
+    }
+    if (cur.outerHTML === nxt.outerHTML) return;
+    if (patchFn && patchFn(cur, nxt)) return;
+    cur.replaceWith(nxt.cloneNode(true));
+  };
+
+  // Preserve exact child slot order when new slots appear mid-stream
+  const slotOrder = ['prompt-row', 'thought-row', 'subagent-panel', 'turn-steps', 'wait-session-pill', 'assistant-prose'];
+
+  syncSlot('prompt-row');
+  syncSlot('thought-row', (cur, nxt) => {
+    const curOpen = cur.classList.contains('open');
+    const nxtOpen = nxt.classList.contains('open');
+    if (curOpen !== nxtOpen) cur.classList.toggle('open', nxtOpen);
+    const curBtn = cur.querySelector('.thought-toggle');
+    const nxtBtn = nxt.querySelector('.thought-toggle');
+    if (curBtn && nxtBtn) {
+      const curAuto = curBtn.getAttribute('data-auto-open');
+      const nxtAuto = nxtBtn.getAttribute('data-auto-open');
+      const curExp = curBtn.getAttribute('aria-expanded');
+      const nxtExp = nxtBtn.getAttribute('aria-expanded');
+      if (curAuto !== nxtAuto || curExp !== nxtExp) {
+        curBtn.replaceWith(nxtBtn.cloneNode(true));
+      }
+    }
+    const curBody = cur.querySelector('.thought-body');
+    const nxtBody = nxt.querySelector('.thought-body');
+    if (curBody && nxtBody) {
+      if (curBody.innerHTML !== nxtBody.innerHTML) curBody.innerHTML = nxtBody.innerHTML;
+    } else if (curBody && !nxtBody) {
+      curBody.remove();
+    } else if (!curBody && nxtBody) {
+      cur.appendChild(nxtBody.cloneNode(true));
+    }
+    return true;
+  });
+  syncSlot('subagent-panel');
+  syncSlot('turn-steps');
+  syncSlot('wait-session-pill', (cur, nxt) => {
+    const curTxt = cur.querySelector('.wait-shimmer-txt');
+    const nxtTxt = nxt.querySelector('.wait-shimmer-txt');
+    if (curTxt && nxtTxt) {
+      if (curTxt.textContent !== nxtTxt.textContent) curTxt.textContent = nxtTxt.textContent;
+      return true;
+    }
+    return false;
+  });
+  syncSlot('assistant-prose', (cur, nxt) => {
+    cur.classList.toggle('streaming', nxt.classList.contains('streaming'));
+    const curMd = cur.querySelector(':scope > .md-body');
+    const nxtMd = nxt.querySelector(':scope > .md-body');
+    if (!curMd || !nxtMd) return false;
+    if (curMd.innerHTML !== nxtMd.innerHTML) curMd.innerHTML = nxtMd.innerHTML;
+
+    const curDeliv = cur.querySelector(':scope > .deliverables-wrap');
+    const nxtDeliv = nxt.querySelector(':scope > .deliverables-wrap');
+    if (curDeliv && !nxtDeliv) curDeliv.remove();
+    else if (!curDeliv && nxtDeliv) curMd.insertAdjacentElement('afterend', nxtDeliv.cloneNode(true));
+    else if (curDeliv && nxtDeliv && curDeliv.outerHTML !== nxtDeliv.outerHTML) curDeliv.replaceWith(nxtDeliv.cloneNode(true));
+
+    const curFoot = cur.querySelector(':scope > .assistant-prose-foot');
+    const nxtFoot = nxt.querySelector(':scope > .assistant-prose-foot');
+    if (curFoot && nxtFoot) {
+      const curPill = curFoot.querySelector('.assistant-streaming-pill');
+      const nxtPill = nxtFoot.querySelector('.assistant-streaming-pill');
+      if (curPill && !nxtPill) curPill.remove();
+      else if (!curPill && nxtPill) curFoot.prepend(nxtPill.cloneNode(true));
+      const curCopy = curFoot.querySelector('.prose-copy-btn');
+      const nxtCopy = nxtFoot.querySelector('.prose-copy-btn');
+      if (curCopy && nxtCopy && curCopy.getAttribute('data-text') !== nxtCopy.getAttribute('data-text')) {
+        curCopy.setAttribute('data-text', nxtCopy.getAttribute('data-text') || '');
+      } else if (!curCopy && nxtCopy) {
+        curFoot.appendChild(nxtCopy.cloneNode(true));
+      }
+    }
+    return true;
+  });
+
+  // Ensure canonical slot ordering in case a new slot was appended out of order
+  for (const cls of slotOrder) {
+    const el = directChild(curBlock, cls);
+    if (el) curBlock.appendChild(el);
+  }
+}
+
+function patchStreamPaneInPlace(streamPaneEl, nextInnerHtml) {
+  const curInner = streamPaneEl.querySelector('#streamBody > .stream-inner');
+  if (!curInner) {
+    streamPaneEl.innerHTML = nextInnerHtml;
+    return false;
+  }
+  const tpl = document.createElement('template');
+  tpl.innerHTML = nextInnerHtml;
+  const nextInner = tpl.content.querySelector('#streamBody > .stream-inner');
+  if (!nextInner) {
+    streamPaneEl.innerHTML = nextInnerHtml;
+    return false;
+  }
+  const curTurns = Array.from(curInner.children).filter(el => el.classList && el.classList.contains('turn-block'));
+  const nextTurns = Array.from(nextInner.children).filter(el => el.classList && el.classList.contains('turn-block'));
+  // Only patch in place when both states are turn-stream views (avoid mixing with idle-wait-card / empty-line)
+  if (curTurns.length === 0 || nextTurns.length === 0) {
+    if (curInner.innerHTML !== nextInner.innerHTML) {
+      // Preserve live idle-wait-card animation if both are identical idle cards
+      const curIdle = curInner.querySelector('.idle-wait-card');
+      const nextIdle = nextInner.querySelector('.idle-wait-card');
+      if (curIdle && nextIdle && curInner.children.length === nextInner.children.length) {
+        const curStatus = curIdle.querySelector('.idle-wait-status');
+        const nextStatus = nextIdle.querySelector('.idle-wait-status');
+        if (curStatus && nextStatus && curStatus.innerHTML !== nextStatus.innerHTML) {
+          curStatus.innerHTML = nextStatus.innerHTML;
+        }
+        return true;
+      }
+      streamPaneEl.innerHTML = nextInnerHtml;
+    }
+    return false;
+  }
+
+  const sharedCount = Math.min(curTurns.length, nextTurns.length);
+  for (let i = 0; i < sharedCount; i++) {
+    if (curTurns[i].outerHTML !== nextTurns[i].outerHTML) {
+      patchTurnBlockInPlace(curTurns[i], nextTurns[i]);
+    }
+  }
+  for (let i = curTurns.length; i < nextTurns.length; i++) {
+    curInner.appendChild(nextTurns[i].cloneNode(true));
+  }
+  for (let i = curTurns.length - 1; i >= nextTurns.length; i--) {
+    curTurns[i].remove();
+  }
+
+  // Reconcile trailing mirror-hint-bar
+  const curHint = curInner.querySelector(':scope > .mirror-hint-bar');
+  const nextHint = nextInner.querySelector(':scope > .mirror-hint-bar');
+  if (curHint && !nextHint) curHint.remove();
+  else if (!curHint && nextHint) curInner.appendChild(nextHint.cloneNode(true));
+  else if (curHint && nextHint) {
+    if (curHint.outerHTML !== nextHint.outerHTML) curHint.replaceWith(nextHint.cloneNode(true));
+    else curInner.appendChild(curHint);
+  }
+  return true;
+}
+
 function refreshActivitySurfaces(opts = {}) {
   const ws = activeWs();
   if (!ws) return;
-  if (state.tab === 'activity') updateFilteredActivityDom(opts);
-  else if (state.tab === 'workspace') {
+  if (state.tab === 'activity') {
+    if (opts.fromSse) {
+      pendingSseRefreshOpts = {
+        ...(pendingSseRefreshOpts || {}),
+        ...opts,
+        fromSse: true,
+        stickBottom: Boolean((pendingSseRefreshOpts && pendingSseRefreshOpts.stickBottom) || opts.stickBottom),
+        forceBottom: Boolean((pendingSseRefreshOpts && pendingSseRefreshOpts.forceBottom) || opts.forceBottom),
+      };
+      if (!pendingSseRefreshRaf) {
+        pendingSseRefreshRaf = requestAnimationFrame(() => {
+          const nextOpts = pendingSseRefreshOpts || { fromSse: true };
+          pendingSseRefreshRaf = 0;
+          pendingSseRefreshOpts = null;
+          updateFilteredActivityDom(nextOpts);
+        });
+      }
+      return;
+    }
+    if (pendingSseRefreshRaf) {
+      cancelAnimationFrame(pendingSseRefreshRaf);
+      pendingSseRefreshRaf = 0;
+      pendingSseRefreshOpts = null;
+    }
+    updateFilteredActivityDom(opts);
+  } else if (state.tab === 'workspace') {
     updateRecentActivityDom(ws);
     updateSidebarThreadsDom(ws);
   } else {
@@ -7084,13 +7374,18 @@ function updateFilteredActivityDom(opts = {}) {
   const data = computeActivityStageData(ws, filtered, { filtered: source.length > 0 });
 
   const sbEl = document.getElementById('sbThreads');
-  if (sbEl) {
+  if (sbEl && (data.sidebarThreadsHtml !== lastSidebarThreadsHtml || sbEl.childElementCount === 0)) {
     sbEl.innerHTML = data.sidebarThreadsHtml;
+    lastSidebarThreadsHtml = data.sidebarThreadsHtml;
     sbEl.scrollTop = prevSbTop;
   }
 
   const headEl = document.getElementById('activityStageHead');
-  if (headEl) headEl.innerHTML = renderActivityStageHeadHtml(ws, data.selected, true, source.length, filtered.length, data.filesData.list.length);
+  const nextHeadHtml = renderActivityStageHeadHtml(ws, data.selected, true, source.length, filtered.length, data.filesData.list.length);
+  if (headEl && (nextHeadHtml !== lastStageHeadHtml || headEl.childElementCount === 0)) {
+    headEl.innerHTML = nextHeadHtml;
+    lastStageHeadHtml = nextHeadHtml;
+  }
 
   const stageEl = document.getElementById('actStage');
   const streamPaneEl = document.getElementById('streamPane');
@@ -7098,7 +7393,7 @@ function updateFilteredActivityDom(opts = {}) {
   const previewInnerEl = document.getElementById('previewInner');
 
   if (stageEl && streamPaneEl) {
-    streamPaneEl.innerHTML = data.streamInnerHtml;
+    patchStreamPaneInPlace(streamPaneEl, data.streamInnerHtml);
     if (previewPaneEl && previewInnerEl) {
       if (data.hasPreview) {
         if (data.previewSig !== lastPreviewRenderSig) {

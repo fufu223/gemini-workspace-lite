@@ -2091,4 +2091,53 @@ describe("Gemini Workspace Lite activity schema migration", () => {
       rmSync(rootDir, { recursive: true, force: true });
     }
   });
+
+  it("links subagent threads under parentThreadId without hijacking the active main thread", () => {
+    const rootDir = mkdtempSync(join(tmpdir(), "gw-lite-subagent-"));
+    try {
+      const stateDir = join(rootDir, "state");
+      mkdirSync(stateDir, { recursive: true });
+      const store = new ActivityStore(stateDir, 500);
+      try {
+        const mainId = store.resolveOrCreateThread("acct-main", {
+          chatTitle: "主对话任务",
+          mcpSessionId: "sess-main",
+        });
+        const subId1 = store.resolveOrCreateThread("acct-main", {
+          parentThreadId: mainId,
+          agentRole: "前端组件子代理",
+          chatTitle: "实现预览面板",
+          mcpSessionId: "sess-sub-1",
+        });
+        const subId1Again = store.resolveOrCreateThread("acct-main", {
+          parentThreadId: mainId,
+          agentRole: "前端组件子代理",
+          chatTitle: "实现预览面板",
+          mcpSessionId: "sess-sub-1",
+        });
+        assert.notEqual(subId1, mainId, "Subagent must get its own child thread ID");
+        assert.equal(subId1Again, subId1, "Repeated subagent calls must reuse the same child thread");
+
+        // A normal main-thread call without chat_title must still resolve to mainId, not subId1.
+        const mainAgain = store.resolveOrCreateThread("acct-main", {
+          mcpSessionId: "sess-other-main",
+        });
+        assert.equal(mainAgain, mainId, "Subagent thread must never hijack default active main thread");
+
+        const threads = store.listThreads();
+        const mainSummary = threads.find((t) => t.id === mainId);
+        const subSummary = threads.find((t) => t.id === subId1);
+        assert.ok(mainSummary, "Main thread must be listed");
+        assert.ok(subSummary, "Subagent thread must be listed");
+        assert.equal(mainSummary.kind, undefined);
+        assert.equal(subSummary.kind, "subagent");
+        assert.equal(subSummary.parentThreadId, mainId);
+        assert.equal(subSummary.agentRole, "前端组件子代理");
+      } finally {
+        store.close();
+      }
+    } finally {
+      rmSync(rootDir, { recursive: true, force: true });
+    }
+  });
 });

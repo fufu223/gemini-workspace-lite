@@ -28,9 +28,11 @@ import {
 } from "../engine/activity-store.js";
 import {
   buildActivityMeta,
+  extractAgentRole,
   extractChatTitle,
   extractExplicitThreadId,
   extractIntent,
+  extractParentThreadId,
   extractUserPrompt,
 } from "../engine/activity-meta.js";
 import {
@@ -880,8 +882,12 @@ export class WorkspaceRuntime {
       const userPrompt = extractUserPrompt(args);
       const chatTitle = extractChatTitle(args);
       const explicitThreadId = extractExplicitThreadId(args);
+      const parentThreadId = extractParentThreadId(args);
+      const agentRole = extractAgentRole(args);
       const threadId = this.activityStore.resolveOrCreateThread(clientId, {
         ...(explicitThreadId ? { explicitThreadId } : {}),
+        ...(parentThreadId ? { parentThreadId } : {}),
+        ...(agentRole ? { agentRole } : {}),
         ...(chatTitle ? { chatTitle } : {}),
         mcpSessionId: sessionId,
         ...(userPrompt ? { defaultTitle: userPrompt } : {}),
@@ -1933,12 +1939,20 @@ export class WorkspaceRuntime {
         }
         if (tableExists(sqlite, "lite_threads")) {
           const withWebChatId = hasColumn(sqlite, "lite_threads", "web_chat_id");
+          const withKind = hasColumn(sqlite, "lite_threads", "kind");
+          const withParent = hasColumn(sqlite, "lite_threads", "parent_thread_id");
+          const withRole = hasColumn(sqlite, "lite_threads", "agent_role");
           const threadRows = sqlite
             .prepare(
-              `SELECT id, client_id, title, ${withWebChatId ? "web_chat_id," : ""} status, created_at, updated_at
+              `SELECT id, client_id, title,
+                      ${withWebChatId ? "web_chat_id," : ""}
+                      ${withKind ? "kind," : ""}
+                      ${withParent ? "parent_thread_id," : ""}
+                      ${withRole ? "agent_role," : ""}
+                      status, created_at, updated_at
                FROM lite_threads
                ORDER BY CASE WHEN status = 'active' THEN 0 ELSE 1 END, updated_at DESC
-               LIMIT 60`,
+               LIMIT 120`,
             )
             .all() as Array<Record<string, unknown>>;
           threads = threadRows.map((row) => ({
@@ -1946,6 +1960,9 @@ export class WorkspaceRuntime {
             clientId: String(row.client_id ?? "") === "__unassigned__" ? "" : String(row.client_id ?? ""),
             title: String(row.title ?? ""),
             ...(row.web_chat_id ? { webChatId: String(row.web_chat_id) } : {}),
+            ...(row.kind === "subagent" ? { kind: "subagent" as const } : {}),
+            ...(row.parent_thread_id ? { parentThreadId: String(row.parent_thread_id) } : {}),
+            ...(row.agent_role ? { agentRole: String(row.agent_role) } : {}),
             status: row.status === "archived" ? "archived" : "active",
             createdAt: String(row.created_at ?? ""),
             updatedAt: String(row.updated_at ?? ""),

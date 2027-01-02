@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { basename, isAbsolute, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, extname, isAbsolute, join, resolve } from "node:path";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { assertPathAllowed, buildDefaultDeniedPaths } from "../engine/path-jail.js";
 import { redactSecrets as redactSecretText } from "../engine/sanitize.js";
@@ -699,6 +699,57 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
     }
   });
 
+  const SKIP_SEARCH_DIRS = new Set([
+    "node_modules",
+    ".git",
+    "dist",
+    "build",
+    ".next",
+    "coverage",
+    "vendor",
+    ".cache",
+  ]);
+
+  const findRelativeCandidateInWorkspace = (wsRoot: string, rawRel: string): string | null => {
+    const cleanRel = rawRel.replace(/^[/\\]+/, "");
+    if (!cleanRel) return null;
+    const queue: Array<{ dir: string; depth: number }> = [{ dir: wsRoot, depth: 0 }];
+    let visited = 0;
+    const MAX_DIRS = 160;
+    const MAX_DEPTH = 4;
+    while (queue.length > 0 && visited < MAX_DIRS) {
+      const cur = queue.shift()!;
+      visited += 1;
+      const candidate = resolve(cur.dir, cleanRel);
+      if (existsSync(candidate)) {
+        try {
+          if (statSync(candidate).isFile()) return candidate;
+        } catch {
+          // ignore unreadable candidate
+        }
+      }
+      if (cur.depth >= MAX_DEPTH) continue;
+      let entries;
+      try {
+        entries = readdirSync(cur.dir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const ent of entries) {
+        if (!ent.isDirectory() || ent.isSymbolicLink()) continue;
+        if (SKIP_SEARCH_DIRS.has(ent.name) || ent.name.startsWith(".")) continue;
+        queue.push({ dir: join(cur.dir, ent.name), depth: cur.depth + 1 });
+      }
+    }
+    return null;
+  };
+
+  const resolvePreviewTargetPath = (wsRoot: string, rawPath: string): string => {
+    const direct = isAbsolute(rawPath) ? resolve(rawPath) : resolve(wsRoot, rawPath);
+    if (existsSync(direct) || isAbsolute(rawPath)) return direct;
+    return findRelativeCandidateInWorkspace(wsRoot, rawPath) ?? direct;
+  };
+
   app.get("/api/workspaces/:id/file-preview", (req: Request, res: Response) => {
     const id = getParam(req.params.id);
     const ws = configStore.getWorkspace(id);
@@ -711,7 +762,7 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
       sendError(res, 400, "缺少文件路径参数 path。");
       return;
     }
-    const targetPath = isAbsolute(rawPath) ? resolve(rawPath) : resolve(ws.path, rawPath);
+    const targetPath = resolvePreviewTargetPath(ws.path, rawPath);
     let resolved = targetPath;
     try {
       resolved = assertPathAllowed(targetPath, "read", {
@@ -738,7 +789,7 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
         sendError(res, 400, "目标路径不是普通文件。");
         return;
       }
-      const MAX_PREVIEW_BYTES = 256 * 1024;
+      const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
       const buf = readFileSync(resolved);
       const sampleLen = Math.min(buf.length, 4096);
       for (let i = 0; i < sampleLen; i += 1) {
@@ -758,6 +809,102 @@ export function createConsoleServer(options: ConsoleServerOptions): ConsoleServe
       });
     } catch (err) {
       sendError(res, 500, getErrorMessage(err, "读取文件预览失败。"));
+    }
+  });
+
+  const PREVIEW_ASSET_MIME: Record<string, string> = {
+    ".html": "text/html; charset=utf-8",
+    ".htm": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".mjs": "application/javascript; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".ico": "image/x-icon",
+    ".woff": "font/woff",
+    ".woff2": "font/woff2",
+    ".ttf": "font/ttf",
+    ".txt": "text/plain; charset=utf-8",
+    ".md": "text/markdown; charset=utf-8",
+  };
+
+  const SANDBOX_HTML_SHIM = `<script>(function(){var mk=function(){var m=Object.create(null);return{getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null;},setItem:function(k,v){m[k]=String(v);},removeItem:function(k){delete m[k];},clear:function(){m=Object.create(null);},key:function(i){return Object.keys(m)[i]||null;},get length(){return Object.keys(m).length;}};};['localStorage','sessionStorage'].forEach(function(n){try{var s=window[n];s.setItem('__p','1');s.removeItem('__p');}catch(e){try{Object.defineProperty(window,n,{value:mk(),configurable:true});}catch(_){}}});var errs=[];var showErr=function(){if(!errs.length||!document.body)return;if((document.body.innerText||'').trim().length>24)return;if(document.getElementById('__lite_prev_err'))return;var d=document.createElement('div');d.id='__lite_prev_err';d.style.cssText='margin:18px;padding:14px 16px;border-radius:10px;border:1px solid #e6c999;background:#fff8eb;color:#6e440d;font:13px/1.6 system-ui,sans-serif;';d.innerHTML='<strong>沙盒预览提示</strong><div style="margin-top:4px">该 HTML 页面在隔离沙盒中运行脚本时遇到限制或异常（例如需要访问后端 API），可点击右上角 <b>新标签页打开</b> 查看完整页面。</div><pre style="margin:8px 0 0;padding:8px 10px;background:rgba(0,0,0,.05);border-radius:6px;white-space:pre-wrap;font-size:11.5px;overflow:auto"></pre>';d.querySelector('pre').textContent=errs.slice(0,3).join('\\n');document.body.appendChild(d);};window.addEventListener('error',function(ev){errs.push(ev.message||'Script error');setTimeout(showErr,400);});window.addEventListener('unhandledrejection',function(ev){var r=ev&&ev.reason;errs.push(r&&r.message?r.message:String(r||'Unhandled rejection'));setTimeout(showErr,400);});})();</script>`;
+
+  const injectSandboxShim = (rawHtml: string): string => {
+    if (/<head(\s[^>]*)?>/i.test(rawHtml)) {
+      return rawHtml.replace(/<head(\s[^>]*)?>/i, (m) => `${m}\n${SANDBOX_HTML_SHIM}\n`);
+    }
+    if (/<html(\s[^>]*)?>/i.test(rawHtml)) {
+      return rawHtml.replace(/<html(\s[^>]*)?>/i, (m) => `${m}\n<head>${SANDBOX_HTML_SHIM}</head>\n`);
+    }
+    return `<!DOCTYPE html><html><head><meta charset="utf-8">${SANDBOX_HTML_SHIM}</head><body>${rawHtml}</body></html>`;
+  };
+
+  app.get(/^\/api\/workspaces\/([^/]+)\/preview-asset\/(.+)$/, (req: Request, res: Response) => {
+    const rawId = req.params[0] ?? "";
+    const rawRel = req.params[1] ?? "";
+    let id = "";
+    let relPath = "";
+    try {
+      id = decodeURIComponent(rawId);
+      relPath = decodeURIComponent(rawRel);
+    } catch {
+      sendError(res, 400, "无效的预览资源路径编码。");
+      return;
+    }
+    const ws = configStore.getWorkspace(id);
+    if (!ws) {
+      sendError(res, 404, `未找到工作区：“${id}”。`);
+      return;
+    }
+    const targetPath = resolvePreviewTargetPath(ws.path, relPath);
+    let resolved = targetPath;
+    try {
+      resolved = assertPathAllowed(targetPath, "read", {
+        enabled: true,
+        workspaceRoot: ws.path,
+        readOnlyDirs: [],
+        deniedPaths: buildDefaultDeniedPaths([configStore.getDataDir()]),
+      });
+    } catch (err) {
+      sendError(res, 403, getErrorMessage(err, "禁止访问工作区边界外或受保护的文件。"));
+      return;
+    }
+    if (basename(resolved).toLowerCase() === "auth.json") {
+      sendError(res, 403, "禁止访问受保护的认证文件。");
+      return;
+    }
+    if (!existsSync(resolved)) {
+      sendError(res, 404, "未找到预览资源文件。");
+      return;
+    }
+    try {
+      const stat = statSync(resolved);
+      if (!stat.isFile()) {
+        sendError(res, 400, "目标路径不是普通文件。");
+        return;
+      }
+      const MAX_ASSET_BYTES = 10 * 1024 * 1024;
+      if (stat.size > MAX_ASSET_BYTES) {
+        sendError(res, 413, "预览资源超过 10 MB 上限。");
+        return;
+      }
+      const ext = extname(resolved).toLowerCase();
+      res.setHeader("Content-Type", PREVIEW_ASSET_MIME[ext] ?? "application/octet-stream");
+      res.setHeader("Cache-Control", "no-store");
+      if ((ext === ".html" || ext === ".htm") && req.query.sandbox === "1") {
+        const html = readFileSync(resolved, "utf8");
+        res.send(injectSandboxShim(html));
+        return;
+      }
+      res.send(readFileSync(resolved));
+    } catch (err) {
+      sendError(res, 500, getErrorMessage(err, "读取预览资源失败。"));
     }
   });
 

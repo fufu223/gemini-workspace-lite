@@ -75,6 +75,22 @@ export function extractExplicitThreadId(args: Record<string, unknown> | undefine
   return cleaned ? cleaned.slice(0, 80) : undefined;
 }
 
+export function extractParentThreadId(args: Record<string, unknown> | undefined): string | undefined {
+  const raw = typeof args?.parent_thread_id === "string"
+    ? args.parent_thread_id
+    : (typeof args?.parentThreadId === "string" ? args.parentThreadId : "");
+  const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  return cleaned ? cleaned.slice(0, 80) : undefined;
+}
+
+export function extractAgentRole(args: Record<string, unknown> | undefined): string | undefined {
+  const raw = typeof args?.agent_role === "string"
+    ? args.agent_role
+    : (typeof args?.agentRole === "string" ? args.agentRole : "");
+  const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  return cleaned ? redactSecrets(cleaned).slice(0, 80) : undefined;
+}
+
 function splitLines(text: string): string[] {
   if (!text) return [];
   const normalized = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");

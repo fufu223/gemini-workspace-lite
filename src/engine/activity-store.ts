@@ -540,6 +540,8 @@ export class ActivityStore {
   private readonly getThreadByIdStmt: StatementSync;
   private readonly getThreadByWebChatIdStmt: StatementSync;
   private readonly insertThreadStmt: StatementSync;
+  private readonly insertSubagentThreadStmt: StatementSync;
+  private readonly listSubagentThreadsByParentStmt: StatementSync;
   private readonly touchThreadStmt: StatementSync;
   private readonly touchThreadWithTitleStmt: StatementSync;
   private readonly claimEmptyThreadStmt: StatementSync;
@@ -666,26 +668,26 @@ export class ActivityStore {
        order by g.last_at desc`,
     );
     this.getActiveThreadByClientStmt = this.database.sqlite.prepare(
-      `select id, client_id, title, topic_key, web_chat_id, status, created_at, updated_at
+      `select id, client_id, title, topic_key, web_chat_id, kind, parent_thread_id, agent_role, status, created_at, updated_at
        from lite_threads
-       where client_id = ? and status = 'active'
+       where client_id = ? and status = 'active' and coalesce(kind, 'main') != 'subagent'
        order by updated_at desc
        limit 1`,
     );
     this.listActiveThreadsByClientStmt = this.database.sqlite.prepare(
-      `select id, client_id, title, topic_key, web_chat_id, status, created_at, updated_at
+      `select id, client_id, title, topic_key, web_chat_id, kind, parent_thread_id, agent_role, status, created_at, updated_at
        from lite_threads
-       where client_id = ? and status = 'active'
+       where client_id = ? and status = 'active' and coalesce(kind, 'main') != 'subagent'
        order by updated_at desc
        limit 60`,
     );
     this.getThreadByIdStmt = this.database.sqlite.prepare(
-      `select id, client_id, title, topic_key, web_chat_id, status, created_at, updated_at
+      `select id, client_id, title, topic_key, web_chat_id, kind, parent_thread_id, agent_role, status, created_at, updated_at
        from lite_threads
        where id = ?`,
     );
     this.getThreadByWebChatIdStmt = this.database.sqlite.prepare(
-      `select id, client_id, title, topic_key, web_chat_id, status, created_at, updated_at
+      `select id, client_id, title, topic_key, web_chat_id, kind, parent_thread_id, agent_role, status, created_at, updated_at
        from lite_threads
        where web_chat_id = ?
        order by updated_at desc
@@ -694,6 +696,17 @@ export class ActivityStore {
     this.insertThreadStmt = this.database.sqlite.prepare(
       `insert into lite_threads (id, client_id, title, topic_key, web_chat_id, status, created_at, updated_at)
        values (?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    this.insertSubagentThreadStmt = this.database.sqlite.prepare(
+      `insert into lite_threads (id, client_id, title, topic_key, web_chat_id, kind, parent_thread_id, agent_role, status, created_at, updated_at)
+       values (?, ?, ?, ?, null, 'subagent', ?, ?, 'active', ?, ?)`,
+    );
+    this.listSubagentThreadsByParentStmt = this.database.sqlite.prepare(
+      `select id, client_id, title, topic_key, kind, parent_thread_id, agent_role, status, created_at, updated_at
+       from lite_threads
+       where parent_thread_id = ? and status = 'active'
+       order by updated_at desc
+       limit 40`,
     );
     this.touchThreadStmt = this.database.sqlite.prepare(
       `update lite_threads set updated_at = ? where id = ?`,
@@ -749,10 +762,10 @@ export class ActivityStore {
       `update lite_threads set title = ? where id = ?`,
     );
     this.listThreadsStmt = this.database.sqlite.prepare(
-      `select id, client_id, title, web_chat_id, status, created_at, updated_at
+      `select id, client_id, title, web_chat_id, kind, parent_thread_id, agent_role, status, created_at, updated_at
        from lite_threads
        order by case when status = 'active' then 0 else 1 end, updated_at desc
-       limit 60`,
+       limit 120`,
     );
     this.getMirrorTurnStmt = this.database.sqlite.prepare(
       `select id, thread_id, web_chat_id, turn_index, user_text, thoughts_text, assistant_text, streaming, started_at, updated_at
@@ -790,10 +803,11 @@ export class ActivityStore {
        where streaming = 1 and updated_at >= ?`,
     );
     this.findRecentStreamingMirrorThreadStmt = this.database.sqlite.prepare(
-      `select t.id, t.client_id
+      `select t.id, t.client_id, t.topic_key, t.title
        from lite_threads t
        join lite_mirror_turns m on m.thread_id = t.id
        where t.status = 'active'
+         and coalesce(t.kind, 'main') != 'subagent'
          and (t.client_id = ? or t.client_id = ?)
          and m.streaming = 1
          and m.updated_at >= ?
@@ -859,6 +873,9 @@ export class ActivityStore {
       client_id: string;
       title: string;
       web_chat_id?: string | null;
+      kind?: string | null;
+      parent_thread_id?: string | null;
+      agent_role?: string | null;
       status: string;
       created_at: string;
       updated_at: string;
@@ -869,6 +886,9 @@ export class ActivityStore {
     const id = String(row.id);
     const clientId = row.client_id === UNASSIGNED_CLIENT_KEY ? "" : String(row.client_id ?? "");
     const webChatId = row.web_chat_id ? String(row.web_chat_id) : "";
+    const kind = row.kind === "subagent" ? "subagent" : "main";
+    const parentThreadId = row.parent_thread_id ? String(row.parent_thread_id) : "";
+    const agentRole = row.agent_role ? String(row.agent_role) : "";
     const mirrorStreaming = Boolean(streamingThreadIds?.has(id));
     return {
       id,
@@ -876,6 +896,9 @@ export class ActivityStore {
       title: String(row.title ?? ""),
       ...(webChatId ? { webChatId } : {}),
       ...(mirrorStreaming ? { mirrorStreaming: true } : {}),
+      ...(kind === "subagent" ? { kind } : {}),
+      ...(parentThreadId ? { parentThreadId } : {}),
+      ...(agentRole ? { agentRole } : {}),
       status: row.status === "archived" ? "archived" : "active",
       createdAt: String(row.created_at ?? ""),
       updatedAt: String(row.updated_at ?? ""),
@@ -919,6 +942,8 @@ export class ActivityStore {
     clientId?: string,
     options: {
       explicitThreadId?: string;
+      parentThreadId?: string;
+      agentRole?: string;
       chatTitle?: string;
       mcpSessionId?: string;
       defaultTitle?: string;
@@ -938,11 +963,68 @@ export class ActivityStore {
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 80);
+    const cleanAgentRole = (options.agentRole ?? "")
+      .replace(/[\u0000-\u001f\u007f]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 80);
     const sessionRaw = (options.mcpSessionId ?? "").trim();
     const sessionKey = sessionRaw && sessionRaw !== "stateless" ? sessionRaw : "";
     const sessionMapKey = sessionKey ? `${clientKey}::${sessionKey}` : "";
     const rememberSession = (threadId: string) => {
       if (sessionMapKey) this.sessionThreadMap.set(sessionMapKey, threadId);
+    };
+
+    const resolveOrCreateChildSubagent = (parentId: string, roleLabel: string, subTitle: string): string => {
+      const subTopicKey = normalizeThreadTopicKey(subTitle || roleLabel || sessionKey || "");
+      if (sessionMapKey) {
+        const mapped = this.sessionThreadMap.get(sessionMapKey);
+        if (mapped) {
+          const hit = this.getThreadByIdStmt.get(mapped) as
+            | { id?: string; parent_thread_id?: string | null; status?: string }
+            | undefined;
+          if (hit?.id && hit.status === "active" && hit.parent_thread_id === parentId) {
+            this.touchThreadStmt.run(nowIso, hit.id);
+            this.touchThreadStmt.run(nowIso, parentId);
+            return hit.id;
+          }
+        }
+      }
+      const existingChildren = this.listSubagentThreadsByParentStmt.all(parentId) as Array<{
+        id: string;
+        title: string;
+        topic_key: string | null;
+        agent_role: string | null;
+      }>;
+      if (subTopicKey) {
+        const matchedChild = existingChildren.find((c) =>
+          (c.topic_key && c.topic_key === subTopicKey)
+          || (c.agent_role && normalizeThreadTopicKey(c.agent_role) === subTopicKey)
+          || (c.title && normalizeThreadTopicKey(c.title) === subTopicKey),
+        );
+        if (matchedChild) {
+          this.touchThreadStmt.run(nowIso, matchedChild.id);
+          this.touchThreadStmt.run(nowIso, parentId);
+          rememberSession(matchedChild.id);
+          return matchedChild.id;
+        }
+      }
+      const subId = `sub_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+      const finalTitle = subTitle || roleLabel || cleanDefaultTitle || "子代理";
+      const finalRole = roleLabel || subTitle || "SubAgent";
+      this.insertSubagentThreadStmt.run(
+        subId,
+        clientKey,
+        finalTitle,
+        subTopicKey || null,
+        parentId,
+        finalRole,
+        nowIso,
+        nowIso,
+      );
+      this.touchThreadStmt.run(nowIso, parentId);
+      rememberSession(subId);
+      return subId;
     };
 
     const explicit = (options.explicitThreadId ?? "").trim();
@@ -969,6 +1051,18 @@ export class ActivityStore {
       return explicit;
     }
 
+    const explicitParent = (options.parentThreadId ?? "").trim();
+    if (explicitParent) {
+      const parentHit = this.getThreadByIdStmt.get(explicitParent) as { id?: string } | undefined;
+      if (parentHit?.id) {
+        return resolveOrCreateChildSubagent(
+          parentHit.id,
+          cleanAgentRole || cleanChatTitle || "SubAgent",
+          cleanChatTitle || cleanAgentRole || cleanDefaultTitle,
+        );
+      }
+    }
+
     // Active browser-mirrored web chat takes top priority over model-guessed `chat_title` so
     // MCP tool calls and mirrored web turns always merge into one Codex thread.
     const streamingCutoff = new Date(Date.now() - MIRROR_STREAMING_STALE_MS).toISOString();
@@ -977,12 +1071,19 @@ export class ActivityStore {
       UNASSIGNED_CLIENT_KEY,
       streamingCutoff,
       clientKey,
-    ) as { id?: string; client_id?: string } | undefined;
+    ) as { id?: string; client_id?: string; topic_key?: string | null; title?: string | null } | undefined;
     if (streamingMirror?.id) {
       if (streamingMirror.client_id === UNASSIGNED_CLIENT_KEY && clientKey !== UNASSIGNED_CLIENT_KEY) {
         this.claimMirrorThreadClientStmt.run(clientKey, nowIso, streamingMirror.id, UNASSIGNED_CLIENT_KEY);
       } else {
         this.touchThreadStmt.run(nowIso, streamingMirror.id);
+      }
+      if (cleanAgentRole) {
+        return resolveOrCreateChildSubagent(
+          streamingMirror.id,
+          cleanAgentRole,
+          cleanChatTitle || cleanAgentRole || cleanDefaultTitle,
+        );
       }
       rememberSession(streamingMirror.id);
       return streamingMirror.id;

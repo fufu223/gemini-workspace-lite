@@ -295,6 +295,40 @@
       } catch {}
       assistantText = normalizeMarkdown(nodeToMarkdown(clone));
     }
+    // Preserve Gemini Canvas / deliverable file chips rendered outside regular markdown paragraphs.
+    try {
+      const chipEls = Array.from(
+        respEl.querySelectorAll(
+          "immersive-entry-chip, .immersive-entry-chip, [data-test-id*='artifact'], [data-test-id*='immersive'], [data-test-id*='file-chip'], .attachment-card, a[download]",
+        ),
+      );
+      const foundFiles = [];
+      const seen = new Set();
+      for (const chip of chipEls) {
+        const candidates = [
+          chip.getAttribute("download") || "",
+          chip.getAttribute("data-filename") || "",
+          chip.getAttribute("aria-label") || "",
+          chip.textContent || "",
+        ];
+        for (const raw of candidates) {
+          const matches = String(raw).match(/[A-Za-z0-9_./-]+\.(?:html?|md|markdown|tsx?|jsx?|css|json|py|sql|ya?ml|txt|csv|svg|pdf|docx|xlsx|pptx)\b/gi);
+          if (!matches) continue;
+          for (const fname of matches) {
+            const key = fname.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            if (!assistantText.toLowerCase().includes(key)) {
+              foundFiles.push(fname);
+            }
+          }
+        }
+      }
+      if (foundFiles.length) {
+        const suffix = `\n\n交付文件：${foundFiles.map((f) => `\`${f}\``).join(" · ")}`;
+        assistantText = `${assistantText}${suffix}`.trim();
+      }
+    } catch {}
     return { thoughtsText, assistantText };
   }
 

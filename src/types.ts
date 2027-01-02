@@ -157,6 +157,9 @@ export interface ThreadSummary {
   title: string;
   webChatId?: string;
   mirrorStreaming?: boolean;
+  kind?: "main" | "subagent";
+  parentThreadId?: string;
+  agentRole?: string;
   status: "active" | "archived";
   createdAt: string;
   updatedAt: string;

@@ -178,11 +178,23 @@ export function migrateDatabase(sqlite: SqliteDatabase): void {
     if (!existingThreadColumns.has("web_chat_id")) {
       sqlite.exec("alter table lite_threads add column web_chat_id text");
     }
+    if (!existingThreadColumns.has("kind")) {
+      sqlite.exec("alter table lite_threads add column kind text not null default 'main'");
+    }
+    if (!existingThreadColumns.has("parent_thread_id")) {
+      sqlite.exec("alter table lite_threads add column parent_thread_id text");
+    }
+    if (!existingThreadColumns.has("agent_role")) {
+      sqlite.exec("alter table lite_threads add column agent_role text");
+    }
     sqlite.exec(
       "create index if not exists lite_threads_client_topic_idx on lite_threads(client_id, status, topic_key)",
     );
     sqlite.exec(
       "create index if not exists lite_threads_web_chat_idx on lite_threads(web_chat_id)",
+    );
+    sqlite.exec(
+      "create index if not exists lite_threads_parent_idx on lite_threads(parent_thread_id, updated_at desc)",
     );
 
     const hasOAuthMigration = sqlite

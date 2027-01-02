@@ -891,17 +891,35 @@
     overflow-x:auto;scrollbar-width:none;
   }
   .preview-tabs::-webkit-scrollbar{display:none}
+  .preview-ftab-wrap{
+    height:30px;border-radius:8px 8px 0 0;flex:none;max-width:230px;
+    display:inline-flex;align-items:center;
+    border:1px solid transparent;border-bottom:0;margin-bottom:-1px;
+    transition:background .14s var(--ease),border-color .14s var(--ease);
+  }
+  .preview-ftab-wrap:hover{background:rgba(255,253,248,.65)}
+  .preview-ftab-wrap.on{background:#faf7f1;border-color:var(--border-default)}
   .preview-ftab{
-    height:30px;padding:0 10px;border-radius:8px 8px 0 0;flex:none;max-width:210px;
+    height:100%;padding:0 6px 0 10px;min-width:0;
     display:inline-flex;align-items:center;gap:6px;
     font-family:var(--mono);font-size:11.5px;color:var(--text-secondary);
-    border:1px solid transparent;border-bottom:0;margin-bottom:-1px;
-    transition:background .14s var(--ease),color .14s var(--ease),border-color .14s var(--ease);
+    background:transparent;border:0;
+    transition:color .14s var(--ease);
   }
   .preview-ftab svg{width:13px;height:13px;flex:none}
   .preview-ftab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .preview-ftab:hover{color:var(--text-heading);background:rgba(255,253,248,.65)}
-  .preview-ftab.on{background:#faf7f1;color:var(--text-heading);font-weight:600;border-color:var(--border-default)}
+  .preview-ftab-wrap:hover .preview-ftab{color:var(--text-heading)}
+  .preview-ftab-wrap.on .preview-ftab{color:var(--text-heading);font-weight:600}
+  .preview-ftab-close{
+    width:20px;height:20px;margin-right:5px;border-radius:5px;flex:none;
+    display:inline-flex;align-items:center;justify-content:center;
+    color:var(--text-muted);background:transparent;border:0;opacity:.62;
+    transition:opacity .12s var(--ease),background .12s var(--ease),color .12s var(--ease);
+  }
+  .preview-ftab-wrap:hover .preview-ftab-close,
+  .preview-ftab-wrap.on .preview-ftab-close{opacity:1}
+  .preview-ftab-close:hover{background:rgba(28,42,37,.1);color:var(--text-heading)}
+  .preview-ftab-close svg{width:11px;height:11px}
 
   .preview-bar{
     height:42px;flex:none;padding:0 12px;
@@ -937,16 +955,21 @@
   .preview-path-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .preview-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;background:var(--bg-surface)}
   .web-stage{
-    flex:1;min-height:0;display:flex;align-items:stretch;justify-content:center;
-    padding:12px;background:#e8e2d7;
+    flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:stretch;
+    padding:12px;background:#e8e2d7;gap:8px;
+  }
+  .web-warn-bar{
+    width:100%;flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:7px 11px;border-radius:9px;
+    background:#fff6e5;border:1px solid rgba(180,115,30,.28);color:#7a4b10;font-size:12px;
   }
   .web-frame-wrap{
-    width:100%;height:100%;background:#fff;border-radius:12px;overflow:hidden;
+    width:100%;flex:1 1 0;min-height:360px;height:100%;background:#fff;border-radius:12px;overflow:hidden;
     border:1px solid rgba(28,42,37,.12);box-shadow:0 10px 28px rgba(28,42,37,.1);
-    transition:width .22s var(--ease);display:flex;
+    transition:width .22s var(--ease);display:flex;flex-direction:column;
   }
   .web-frame-wrap.mobile{width:390px;max-width:100%}
-  .web-frame-wrap iframe{width:100%;height:100%;border:0;background:#fff}
+  .web-frame-wrap iframe{display:block;flex:1 1 0;width:100%;height:100%;min-height:360px;border:0;background:#fff}
   .preview-code{
     flex:1;margin:0;padding:10px 0;font-family:var(--mono);font-size:12px;line-height:1.65;
     background:var(--bg-surface);color:#1d2b26;overflow:auto;
@@ -958,7 +981,182 @@
   .preview-md{padding:20px 22px;background:var(--bg-surface);flex:1;overflow:auto}
   .preview-empty{
     flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    padding:28px 20px;text-align:center;color:var(--text-muted);font-size:12.5px;gap:6px;
+    padding:28px 20px;text-align:center;color:var(--text-muted);font-size:12.5px;gap:8px;
+  }
+  .preview-spinner{
+    width:20px;height:20px;border-radius:50%;
+    border:2px solid rgba(31,107,84,.18);border-top-color:var(--accent-primary);
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ---------- Sidebar SubAgent Pill ---------- */
+  .thread-sub-pill{
+    flex:none;display:inline-flex;align-items:center;gap:4px;
+    padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:600;
+    background:rgba(31,107,84,.1);color:var(--accent-primary);white-space:nowrap;
+  }
+  .thread-sub-pill.run{background:var(--status-warning-bg);color:var(--accent-coral-text)}
+  .thread-sub-pill i{
+    width:5px;height:5px;border-radius:50%;background:currentColor;
+    animation:pulseDot 1.4s ease-in-out infinite;
+  }
+  @keyframes pulseDot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+
+  /* ---------- In-Stream SubAgent Panel (Claude Code / Codex style) ---------- */
+  .sub-panel{
+    margin:10px 0 14px;border-radius:14px;
+    background:var(--bg-surface);border:1px solid var(--border-default);
+    box-shadow:0 2px 10px rgba(28,42,37,.04);overflow:hidden;
+  }
+  .sub-panel-head{
+    width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:10px 14px;background:rgba(241,236,227,.55);
+    border-bottom:1px solid rgba(28,42,37,.06);text-align:left;
+    transition:background .15s var(--ease);
+  }
+  .sub-panel-head:hover{background:rgba(235,229,218,.78)}
+  .sub-panel.collapsed .sub-panel-head{border-bottom:0}
+  .sub-panel-left{display:flex;align-items:center;gap:8px;min-width:0}
+  .sub-panel-ic{
+    width:22px;height:22px;border-radius:7px;flex:none;
+    display:inline-flex;align-items:center;justify-content:center;
+    background:rgba(31,107,84,.12);color:var(--accent-primary);
+  }
+  .sub-panel-ic svg{width:13px;height:13px}
+  .sub-panel-title{font-size:12.5px;font-weight:600;color:var(--text-heading)}
+  .sub-panel-badge{
+    display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;
+    font-size:11px;font-weight:500;background:var(--status-success-bg);color:var(--status-success);
+  }
+  .sub-panel-badge.run{background:var(--status-warning-bg);color:var(--accent-coral-text)}
+  .sub-panel-badge.run i{
+    width:6px;height:6px;border-radius:50%;background:currentColor;
+    animation:pulseDot 1.3s ease-in-out infinite;
+  }
+  .sub-panel-right{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-muted);flex:none}
+  .sub-panel-right svg{width:14px;height:14px;transition:transform .18s var(--ease)}
+  .sub-panel.collapsed .sub-panel-right svg{transform:rotate(-90deg)}
+  .sub-panel-body{display:flex;flex-direction:column}
+  .sub-item{
+    width:100%;display:flex;align-items:center;gap:10px;padding:9px 14px;
+    border-top:1px solid rgba(28,42,37,.055);text-align:left;background:transparent;
+    transition:background .14s var(--ease);
+  }
+  .sub-item:first-child{border-top:0}
+  .sub-item:hover{background:rgba(31,107,84,.045)}
+  .sub-item.active{background:rgba(31,107,84,.09);box-shadow:inset 3px 0 0 var(--accent-primary)}
+  .sub-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--status-success)}
+  .sub-dot.run{background:var(--accent-coral);animation:pulseDot 1.3s ease-in-out infinite}
+  .sub-dot.err{background:var(--status-error)}
+  .sub-item-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .sub-item-top{display:flex;align-items:center;gap:6px;min-width:0}
+  .sub-item-name{font-size:12.5px;font-weight:600;color:var(--text-heading);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sub-item-role{
+    font-size:10.5px;padding:1px 6px;border-radius:5px;flex:none;
+    background:var(--bg-subtle);color:var(--text-secondary);
+  }
+  .sub-item-act{
+    font-size:11.5px;color:var(--text-muted);font-family:var(--mono);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .sub-item-meta{
+    flex:none;display:flex;align-items:center;gap:8px;
+    font-size:11.5px;color:var(--text-muted);font-family:var(--mono);
+  }
+  .sub-item-go{
+    display:inline-flex;align-items:center;gap:3px;font-family:var(--sans);
+    font-size:11.5px;font-weight:500;color:var(--accent-primary);
+  }
+  .sub-item-go svg{width:12px;height:12px}
+
+  /* ---------- Unified Right Inspector (SubAgent <-> File Preview) ---------- */
+  .insp-modebar{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:8px 12px;background:var(--bg-subtle);border-bottom:1px solid var(--border-default);
+    flex:none;
+  }
+  .insp-modes{display:inline-flex;align-items:center;gap:4px;background:rgba(28,42,37,.055);padding:3px;border-radius:10px}
+  .insp-mode-btn{
+    height:26px;padding:0 10px;border-radius:7px;display:inline-flex;align-items:center;gap:5px;
+    font-size:12px;font-weight:500;color:var(--text-secondary);background:transparent;
+    transition:background .15s var(--ease),color .15s var(--ease),box-shadow .15s var(--ease);
+  }
+  .insp-mode-btn svg{width:13px;height:13px}
+  .insp-mode-btn:hover:not(:disabled){color:var(--text-heading)}
+  .insp-mode-btn.on{background:var(--bg-surface);color:var(--accent-primary);box-shadow:0 1px 3px rgba(28,42,37,.1)}
+  .insp-mode-btn:disabled{opacity:.42;cursor:not-allowed}
+  .insp-mode-cnt{
+    font-family:var(--mono);font-size:10.5px;padding:0 5px;border-radius:999px;
+    background:rgba(28,42,37,.07);color:var(--text-secondary);
+  }
+  .insp-mode-btn.on .insp-mode-cnt{background:rgba(31,107,84,.12);color:var(--accent-primary)}
+  .insp-crumb{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:6px 12px;background:rgba(31,107,84,.07);border-bottom:1px solid rgba(31,107,84,.14);
+    font-size:11.5px;color:var(--accent-primary);flex:none;
+  }
+  .insp-crumb-btn{
+    display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;
+    color:var(--accent-primary);background:transparent;padding:2px 6px;border-radius:6px;
+  }
+  .insp-crumb-btn:hover{background:rgba(31,107,84,.12)}
+  .insp-crumb-btn svg{width:13px;height:13px}
+  .sub-detail-head{
+    padding:12px 14px;background:var(--bg-surface);border-bottom:1px solid rgba(28,42,37,.07);
+    display:flex;flex-direction:column;gap:6px;flex:none;
+  }
+  .sub-detail-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .sub-detail-title{font-size:14px;font-weight:600;color:var(--text-heading);margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sub-detail-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--text-muted);font-family:var(--mono)}
+  .sub-detail-subtabs{
+    display:flex;align-items:center;gap:6px;padding:8px 14px;
+    background:rgba(241,236,227,.55);border-bottom:1px solid rgba(28,42,37,.07);flex:none;
+  }
+  .sub-subtab{
+    height:26px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:500;
+    color:var(--text-secondary);background:transparent;border:1px solid transparent;
+    transition:background .14s var(--ease),color .14s var(--ease);
+  }
+  .sub-subtab:hover{background:rgba(28,42,37,.05);color:var(--text-heading)}
+  .sub-subtab.on{background:var(--bg-surface);color:var(--accent-primary);border-color:rgba(31,107,84,.22)}
+  .sub-detail-body{flex:1;min-height:0;overflow:auto;padding:12px 14px;background:var(--bg-surface);display:flex;flex-direction:column;gap:8px}
+  .sub-info-card{
+    padding:12px 14px;border-radius:12px;background:var(--bg-subtle);
+    border:1px solid var(--border-default);font-size:12.5px;line-height:1.65;color:var(--text-primary);
+    white-space:pre-wrap;word-break:break-word;
+  }
+
+  /* ---------- Browser Mirror Deliverable Cards ---------- */
+  .deliverables-wrap{
+    margin-top:12px;padding-top:10px;border-top:1px dashed rgba(28,42,37,.12);
+    display:flex;flex-direction:column;gap:8px;
+  }
+  .deliverables-head{
+    display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;
+    color:var(--text-secondary);letter-spacing:.01em;
+  }
+  .deliverables-head svg{width:13px;height:13px;color:var(--accent-primary)}
+  .deliverable-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+  .deliverable-card{
+    display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;
+    background:var(--bg-subtle);border:1px solid var(--border-default);text-align:left;
+    transition:background .15s var(--ease),border-color .15s var(--ease),transform .15s var(--ease);
+  }
+  .deliverable-card:hover{background:#eaf2ed;border-color:rgba(31,107,84,.32);transform:translateY(-1px)}
+  .deliverable-ic{
+    width:30px;height:30px;border-radius:8px;flex:none;
+    display:inline-flex;align-items:center;justify-content:center;
+    background:var(--bg-surface);border:1px solid rgba(28,42,37,.08);color:var(--accent-primary);
+  }
+  .deliverable-ic.html{background:rgba(31,107,84,.12);color:var(--accent-primary)}
+  .deliverable-ic svg{width:15px;height:15px}
+  .deliverable-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .deliverable-name{font-size:12.5px;font-weight:600;color:var(--text-heading);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .deliverable-sub{font-size:11px;color:var(--text-muted);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .deliverable-cta{
+    flex:none;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:600;
+    background:var(--bg-surface);color:var(--accent-primary);border:1px solid rgba(31,107,84,.2);
   }
   .act-preview-btn{
     flex:none;height:22px;padding:0 7px;border-radius:6px;
@@ -1931,6 +2129,7 @@
 <script>
 const MAX_ACTIVITIES = 300;
 const ICONS = {
+  externalLink:'<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   orbit:'<circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M10.4 21.9a10 10 0 0 0 9.4-9.3"/><path d="M13.5 2.1a10 10 0 0 0-9.4 9.3"/>',
   layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
   activity:'<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
@@ -2013,9 +2212,18 @@ const state = {
   wsMoreAnchorId: '',
   previewFile: '',
   previewMode: 'code',
+  previewModeManual: false,
   previewViewport: 'desktop',
   previewExpanded: false,
   previewWidthPct: 48,
+  inspectorMode: '',
+  selectedSubagentId: '',
+  subagentDetailTab: 'steps',
+  subagentReturnId: '',
+  collapsedSubPanels: new Set(),
+  openPreviewFiles: new Map(),
+  openSubagentIds: new Map(),
+  adHocPreviewFiles: new Map(),
   filePreviewCache: new Map(),
   skillSearch: '',
   skillFilter: 'all',
@@ -2572,6 +2780,9 @@ const buildThreadModel = (list, ws, opts = {}) => {
         rawTitle: srv ? String(srv.title || '') : '',
         webChatId: srv && srv.webChatId ? String(srv.webChatId) : '',
         mirrorStreaming: Boolean(srv && srv.mirrorStreaming),
+        kind: srv && srv.kind === 'subagent' ? 'subagent' : 'main',
+        parentThreadId: srv && srv.parentThreadId ? String(srv.parentThreadId) : '',
+        agentRole: srv && srv.agentRole ? String(srv.agentRole) : '',
         status: srv ? (srv.status === 'archived' ? 'archived' : 'active') : 'active',
         running: Boolean(srv && srv.running),
         createdAt: srv ? srv.createdAt : '',
@@ -2580,7 +2791,10 @@ const buildThreadModel = (list, ws, opts = {}) => {
         hasLive: Boolean(srv && (srv.running || srv.mirrorStreaming)),
         hasFocus: false,
         items: [],
-        firstPrompt: ''
+        firstPrompt: '',
+        subagents: [],
+        subagentCount: 0,
+        runningSubagents: 0
       };
       group.threadsMap.set(tid, thr);
       threadIndex.set(tid, thr);
@@ -2649,8 +2863,61 @@ const buildThreadModel = (list, ws, opts = {}) => {
     }
   }
 
+  const buildSubagentSummary = (subId, rawTitle, role, itemsList, isRunning, fallbackThreadId) => {
+    const ordered = [...(itemsList || [])].sort((a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0));
+    let totalMs = 0;
+    let hasError = false;
+    let live = Boolean(isRunning);
+    let firstPrompt = '';
+    for (const it of ordered) {
+      totalMs += Number(it.durationMs) || 0;
+      if (isLiveActivity(it)) live = true;
+      else if (Boolean(it.isError) || safeState(it.state) === 'warn') hasError = true;
+      if (it.userPrompt && !firstPrompt) firstPrompt = it.userPrompt;
+    }
+    const last = ordered[ordered.length - 1] || null;
+    const lastAction = last
+      ? (last.intent || stripToolPrefix(last.text, last.tool) || last.tool || '执行操作')
+      : (live ? '等待工具调用…' : '暂无操作记录');
+    const summaryBits = [];
+    const touchedFiles = [];
+    const seenFiles = new Set();
+    for (const it of ordered) {
+      const pInfo = primaryPreviewInfoOfItem(ws, it);
+      if (pInfo && !seenFiles.has(pInfo.key)) {
+        seenFiles.add(pInfo.key);
+        touchedFiles.push(pInfo);
+      }
+    }
+    if (ordered.length) {
+      summaryBits.push(`共执行 ${ordered.length} 步工具调用，累计耗时 ${fmtDuration(totalMs) || '<1s'}。`);
+    }
+    if (touchedFiles.length) {
+      summaryBits.push(`涉及文件：${touchedFiles.slice(0, 6).map(f => f.displayPath).join('、')}`);
+    }
+    if (last && last.outputPreview) {
+      summaryBits.push(`最新输出：\n${String(last.outputPreview).slice(0, 600)}`);
+    }
+    return {
+      id: subId,
+      threadId: fallbackThreadId,
+      title: rawTitle || role || '子代理',
+      role: role || 'SubAgent',
+      status: live ? 'running' : (hasError ? 'error' : 'done'),
+      running: live,
+      hasError,
+      items: ordered,
+      stepCount: ordered.length,
+      durationMs: totalMs,
+      lastAction,
+      firstPrompt,
+      summaryText: summaryBits.join('\n\n') || '暂无返回摘要。',
+      files: touchedFiles
+    };
+  };
+
   const accountGroups = [...acctMap.values()].map(g => {
-    const threads = [...g.threadsMap.values()].map(thr => {
+    const rawThreads = [...g.threadsMap.values()].map(thr => {
       const isRunning = Boolean(thr.running || thr.hasLive);
       const displayStatus = isRunning ? 'running' : thr.status;
       const fallbackTitle = thr.rawTitle
@@ -2661,9 +2928,86 @@ const buildThreadModel = (list, ws, opts = {}) => {
         ...thr,
         title: fallbackTitle,
         displayStatus,
-        isRunning
+        isRunning,
+        subagents: []
       };
-    }).sort((a, b) =>
+    });
+
+    const mainThreads = [];
+    const childSubagents = [];
+    const byId = new Map(rawThreads.map(t => [t.id, t]));
+
+    for (const thr of rawThreads) {
+      if (thr.kind === 'subagent') {
+        childSubagents.push(thr);
+      } else {
+        mainThreads.push(thr);
+      }
+    }
+
+    for (const child of childSubagents) {
+      let parent = child.parentThreadId ? byId.get(child.parentThreadId) : null;
+      if (!parent || parent.kind === 'subagent') {
+        parent = mainThreads.find(t => t.status === 'active') || mainThreads[0] || null;
+      }
+      if (parent) {
+        parent.subagents.push(
+          buildSubagentSummary(child.id, child.title, child.agentRole || 'SubAgent', child.items, child.isRunning, child.id)
+        );
+        if (child.newestAt > parent.newestAt) {
+          parent.newestAt = child.newestAt;
+          parent.updatedAt = child.updatedAt || parent.updatedAt;
+        }
+        if (child.isRunning) {
+          parent.hasLive = true;
+          parent.isRunning = true;
+          parent.displayStatus = 'running';
+        }
+      } else {
+        mainThreads.push(child);
+      }
+    }
+
+    // Detect concurrent multi-session subagents inside a main thread (overlapping within 5 min).
+    for (const thr of mainThreads) {
+      const bySess = new Map();
+      for (const it of thr.items) {
+        const s = String(it.session || '').trim();
+        if (!s || s === 'stateless') continue;
+        let bucket = bySess.get(s);
+        if (!bucket) {
+          bucket = { session: s, items: [], minTs: Infinity, maxTs: 0, live: false };
+          bySess.set(s, bucket);
+        }
+        const ts = Date.parse(it.createdAt) || 0;
+        if (ts > 0 && ts < bucket.minTs) bucket.minTs = ts;
+        if (ts > bucket.maxTs) bucket.maxTs = ts;
+        if (isLiveActivity(it)) bucket.live = true;
+        bucket.items.push(it);
+      }
+      if (bySess.size >= 2) {
+        const sessList = [...bySess.values()].sort((a, b) => a.minTs - b.minTs);
+        const primary = sessList[0];
+        const OVERLAP_MS = 5 * 60 * 1000;
+        let subIdx = 1;
+        for (let i = 1; i < sessList.length; i++) {
+          const cur = sessList[i];
+          const overlaps = cur.live || (cur.minTs <= primary.maxTs + OVERLAP_MS && cur.maxTs >= primary.minTs - OVERLAP_MS);
+          if (!overlaps) continue;
+          const label = (ws ? sessionLabelOf(ws, cur.session) : '') || `子代理 #${subIdx}`;
+          const firstIntent = cur.items.find(x => x.intent)?.intent || '';
+          thr.subagents.push(
+            buildSubagentSummary(`sess:${cur.session}`, firstIntent ? `${label} · ${firstIntent}` : label, '并行会话', cur.items, cur.live, thr.id)
+          );
+          subIdx += 1;
+        }
+      }
+      thr.subagents.sort((a, b) => (b.running ? 1 : 0) - (a.running ? 1 : 0) || b.stepCount - a.stepCount);
+      thr.subagentCount = thr.subagents.length;
+      thr.runningSubagents = thr.subagents.filter(s => s.running).length;
+    }
+
+    const threads = mainThreads.sort((a, b) =>
       (b.isRunning ? 1 : 0) - (a.isRunning ? 1 : 0)
       || (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1)
       || b.newestAt - a.newestAt
@@ -3069,17 +3413,37 @@ const collectThreadFiles = (ws, thr, childrenMap) => {
   };
 
   for (const item of ordered) visitItem(item);
+  // Also collect files touched inside child subagents so jumping from SubAgent Detail -> File Preview works seamlessly.
+  if (Array.isArray(thr.subagents)) {
+    for (const sub of thr.subagents) {
+      if (Array.isArray(sub.items)) {
+        for (const item of sub.items) visitItem(item);
+      }
+    }
+  }
+  // Include any ad-hoc preview files opened directly from mirrored deliverable mentions.
+  if (ws && state.adHocPreviewFiles) {
+    const prefix = `${ws.id}:`;
+    for (const [k, rawPath] of state.adHocPreviewFiles.entries()) {
+      if (k.startsWith(prefix)) ensureEntry(rawPath);
+    }
+  }
   // Hydrate full content from safe /file-preview cache when already fetched.
   if (ws && state.filePreviewCache) {
     for (const entry of byKey.values()) {
       const cacheKey = `${ws.id}:${entry.key}`;
       const cached = state.filePreviewCache.get(cacheKey);
-      if (cached && cached.loaded && typeof cached.content === 'string') {
-        entry.rawText = cached.content;
-        entry.codeLines = cached.content.replace(/\r\n/g, '\n').split('\n').map((text, idx) => ({ n: String(idx + 1), text }));
-        entry.hasCode = true;
-        entry.fullLoaded = true;
-        entry.truncated = Boolean(cached.truncated);
+      if (cached) {
+        entry.loading = Boolean(cached.loading);
+        entry.failed = Boolean(cached.failed || cached.error);
+        entry.errorMsg = cached.error ? String(cached.error) : '';
+        if (cached.loaded && typeof cached.content === 'string') {
+          entry.rawText = cached.content;
+          entry.codeLines = cached.content.replace(/\r\n/g, '\n').split('\n').map((text, idx) => ({ n: String(idx + 1), text }));
+          entry.hasCode = true;
+          entry.fullLoaded = true;
+          entry.truncated = Boolean(cached.truncated);
+        }
       }
     }
   }
@@ -3747,10 +4111,14 @@ const renderSidebarThreadsHtml = (ws, model, selectedId) => {
           const isReal = !String(thr.id).startsWith('legacy:');
           const active = state.tab === 'activity' && selectedId === thr.id;
           const timeStr = fmtCompactTimestamp(thr.updatedAt || thr.createdAt);
+          const subPill = thr.subagentCount > 0
+            ? `<span class="thread-sub-pill${thr.runningSubagents ? ' run' : ''}" title="${thr.subagentCount} 个子代理协作">${thr.runningSubagents ? `<i></i>${thr.runningSubagents}/` : ''}${thr.subagentCount} 子代理</span>`
+            : '';
           return `
             <div class="thread-row-wrap${active ? ' on' : ''}${isReal ? ' has-rename' : ''}">
               <button type="button" class="thread-row" data-action="open-thread" data-thread="${esc(thr.id)}" title="${esc(thr.title)}">
                 <span class="thread-row-title">${esc(thr.title)}</span>
+                ${subPill}
                 <span class="thread-row-time">${esc(timeStr)}</span>
               </button>
               ${isReal ? `<button type="button" class="thread-row-rename" data-action="open-thread-rename" data-thread="${esc(thr.id)}" title="重命名对话" aria-label="重命名对话">${icon('pencil')}</button>` : ''}
@@ -3769,13 +4137,20 @@ const renderSidebarThreadsHtml = (ws, model, selectedId) => {
   }).join('');
 };
 
-const renderActivityStageHeadHtml = (ws, thr, ready, sourceLen, filteredLen) => {
+const renderActivityStageHeadHtml = (ws, thr, ready, sourceLen, filteredLen, filesCount = 0) => {
   const isReal = thr && !String(thr.id).startsWith('legacy:');
   const statusCls = !thr ? 'muted' : ((thr.mirrorStreaming || thr.isRunning) ? 'run' : (thr.status === 'archived' ? 'muted' : 'ok'));
   const statusLabel = !thr
     ? '● 待命'
     : (thr.mirrorStreaming ? '● 生成中' : (thr.isRunning ? '● 进行中' : (thr.status === 'archived' ? '● 已归档' : '● 已同步')));
   const titleText = thr ? thr.title : (ws ? `${ws.name} · 对话活动` : '对话活动');
+  const subCount = thr ? (Number(thr.subagentCount) || 0) : 0;
+  const subBtn = subCount > 0
+    ? `<button type="button" class="btn-compact${state.inspectorMode === 'subagent' ? ' on' : ''}" data-action="open-subagent" data-subagent-id="${esc(thr.subagents[0].id)}" title="在右侧检查器查看子代理执行详情">${icon('activity')}<span>子代理 (${subCount})</span></button>`
+    : '';
+  const fileBtn = filesCount > 0
+    ? `<button type="button" class="btn-compact${state.inspectorMode === 'file' ? ' on' : ''}" data-action="open-inspector-files" title="在右侧检查器预览本对话文件">${icon('fileText')}<span>文件 (${filesCount})</span></button>`
+    : '';
   return `
     <div class="stage-head-left">
       <span class="stage-badge ${statusCls}">${statusLabel}</span>
@@ -3785,6 +4160,8 @@ const renderActivityStageHeadHtml = (ws, thr, ready, sourceLen, filteredLen) => 
       ${state.actSessionFilter && ws ? `<button type="button" class="filter-chip" data-action="clear-act-session" title="清除连接筛选">连接：${esc(sessionLabelOf(ws, state.actSessionFilter))} ${icon('x')}</button>` : ''}
     </div>
     <div class="stage-head-right">
+      ${subBtn}
+      ${fileBtn}
       <button type="button" class="btn-compact${state.streamShowOutputs ? ' on' : ''}" data-action="toggle-stream-outputs" title="切换是否在步骤下方直接内联预览命令输出与 Diff">${icon('terminalBox')}<span>${state.streamShowOutputs ? '内联输出：开' : '内联输出'}</span></button>
     </div>`;
 };
@@ -3804,6 +4181,152 @@ const buildPreviewLookup = (filesData) => {
     if (n && nameCounts.get(n) === 1) map.set(n, f);
   }
   return map;
+};
+
+const renderSubagentPanelHtml = (ws, thr) => {
+  const subs = Array.isArray(thr && thr.subagents) ? thr.subagents : [];
+  if (!subs.length) return '';
+  const panelKey = `${ws.id}:${thr.id}`;
+  const collapsed = state.collapsedSubPanels.has(panelKey);
+  const runningCnt = subs.filter(s => s.running).length;
+  const doneCnt = subs.length - runningCnt;
+  const badgeCls = runningCnt > 0 ? ' run' : '';
+  const badgeText = runningCnt > 0
+    ? `<i></i>${runningCnt} 运行中${doneCnt ? ` · ${doneCnt} 已完成` : ''}`
+    : `全部 ${subs.length} 个已完成`;
+  return `
+    <section class="sub-panel${collapsed ? ' collapsed' : ''}" aria-label="子代理协作面板">
+      <button type="button" class="sub-panel-head" data-action="toggle-sub-panel" data-panel-key="${esc(panelKey)}" aria-expanded="${!collapsed}">
+        <span class="sub-panel-left">
+          <span class="sub-panel-ic">${icon('activity')}</span>
+          <span class="sub-panel-title">子代理协作</span>
+          <span class="sub-panel-badge${badgeCls}">${badgeText}</span>
+        </span>
+        <span class="sub-panel-right">
+          <span>${collapsed ? '展开' : '点击查看详情'}</span>
+          ${icon('chevronDown')}
+        </span>
+      </button>
+      ${collapsed ? '' : `
+        <div class="sub-panel-body">
+          ${subs.map(sub => {
+            const isSel = state.inspectorMode === 'subagent' && state.selectedSubagentId === sub.id;
+            const dotCls = sub.running ? ' run' : (sub.hasError ? ' err' : '');
+            const durText = sub.running ? '执行中…' : (fmtDuration(sub.durationMs) || '<1s');
+            return `
+              <button type="button" class="sub-item${isSel ? ' active' : ''}" data-action="open-subagent" data-subagent-id="${esc(sub.id)}" title="点击在右侧检查器查看 ${esc(sub.title)} 详情">
+                <span class="sub-dot${dotCls}"></span>
+                <span class="sub-item-main">
+                  <span class="sub-item-top">
+                    <span class="sub-item-name">${esc(sub.title)}</span>
+                    ${sub.role && sub.role !== sub.title ? `<span class="sub-item-role">${esc(sub.role)}</span>` : ''}
+                  </span>
+                  <span class="sub-item-act">${esc(sub.lastAction)}</span>
+                </span>
+                <span class="sub-item-meta">
+                  <span>${sub.stepCount} 步</span>
+                  <span>${esc(durText)}</span>
+                  <span class="sub-item-go">详情${icon('chevronRight')}</span>
+                </span>
+              </button>`;
+          }).join('')}
+        </div>`}
+    </section>`;
+};
+
+const extractDeliverablesForTurn = (ws, turn, filesData, previewLookup) => {
+  const out = [];
+  const seen = new Set();
+  const pushFile = (f) => {
+    if (!f || !f.key || seen.has(f.key)) return;
+    seen.add(f.key);
+    out.push(f);
+  };
+  // 1. Files created/edited in this turn's tool steps
+  if (Array.isArray(turn.items)) {
+    for (const it of turn.items) {
+      if (activityKindOf(it) !== 'edit') continue;
+      const files = (it.meta && Array.isArray(it.meta.files)) ? it.meta.files : [];
+      for (const f of files) {
+        if (!f || !f.path) continue;
+        const norm = normalizeFilePreviewKey(f.path, ws);
+        const existing = filesData && filesData.byKey.get(norm.key);
+        pushFile(existing || {
+          key: norm.key,
+          name: baseNameOf(norm.displayPath) || norm.displayPath,
+          displayPath: norm.displayPath,
+          rawPath: norm.rawPath,
+          kind: detectPreviewKind(norm.displayPath),
+          added: Number(f.added) || 0,
+          removed: Number(f.removed) || 0
+        });
+      }
+    }
+  }
+  // 2. Files explicitly referenced in mirrored assistantText (backticks or deliverable paths)
+  const text = String(turn.assistantText || '');
+  if (text) {
+    const fileRe = /`([^`\n]+\.(?:html?|md|markdown|tsx?|jsx?|css|json|py|sql|ya?ml|txt|csv|svg))`|(?:^|[\s（(：:])([A-Za-z0-9_./-]+\.(?:html?|md|markdown|tsx?|jsx?|css|json|py|sql))\b/gi;
+    let m;
+    while ((m = fileRe.exec(text)) !== null) {
+      const rawCandidate = String(m[1] || m[2] || '').trim();
+      if (!rawCandidate || /^https?:\/\//i.test(rawCandidate) || rawCandidate.length > 180) continue;
+      const normKey = rawCandidate.replaceAll('\\', '/').replace(/^\.\/+/, '').toLowerCase();
+      let matched = (previewLookup && (previewLookup.get(normKey) || previewLookup.get(baseNameOf(normKey).toLowerCase()))) || null;
+      if (!matched && filesData && Array.isArray(filesData.list)) {
+        matched = filesData.list.find(f => {
+          const fk = String(f.key || '').toLowerCase();
+          const fd = String(f.displayPath || '').replaceAll('\\', '/').toLowerCase();
+          return fk === normKey || fk.endsWith('/' + normKey) || fd.endsWith('/' + normKey);
+        }) || null;
+      }
+      if (matched) {
+        pushFile(matched);
+      } else if (m[1] || rawCandidate.includes('/') || /\.html?$/i.test(rawCandidate) || /\.md$/i.test(rawCandidate)) {
+        const norm = normalizeFilePreviewKey(rawCandidate, ws);
+        pushFile({
+          key: norm.key,
+          name: baseNameOf(norm.displayPath) || norm.displayPath,
+          displayPath: norm.displayPath,
+          rawPath: norm.rawPath,
+          kind: detectPreviewKind(norm.displayPath),
+          added: 0,
+          removed: 0
+        });
+      }
+      if (out.length >= 6) break;
+    }
+  }
+  // Prioritize HTML & Markdown deliverables first
+  out.sort((a, b) => {
+    const rank = (k) => (k === 'html' ? 0 : k === 'md' ? 1 : 2);
+    return rank(a.kind) - rank(b.kind);
+  });
+  return out.slice(0, 6);
+};
+
+const renderDeliverablesHtml = (deliverables) => {
+  if (!deliverables || !deliverables.length) return '';
+  return `
+    <div class="deliverables-wrap">
+      <div class="deliverables-head">${icon('fileText')}<span>交付与关联文件（点击右侧预览）</span></div>
+      <div class="deliverable-grid">
+        ${deliverables.map(f => {
+          const ico = f.kind === 'html' ? 'globe' : (f.kind === 'md' ? 'fileText' : 'code');
+          const cta = f.kind === 'html' ? '网页预览' : (f.kind === 'md' ? '文档预览' : '查看代码');
+          const stat = (f.added || f.removed) ? ` · +${f.added} -${f.removed}` : '';
+          return `
+            <button type="button" class="deliverable-card" data-action="open-file-preview" data-file-key="${esc(f.key)}" data-raw-path="${esc(f.rawPath || f.displayPath)}" title="点击在右侧预览 ${esc(f.displayPath)}">
+              <span class="deliverable-ic${f.kind === 'html' ? ' html' : ''}">${icon(ico)}</span>
+              <span class="deliverable-info">
+                <span class="deliverable-name">${esc(f.name)}</span>
+                <span class="deliverable-sub">${esc(f.displayPath)}${esc(stat)}</span>
+              </span>
+              <span class="deliverable-cta">${esc(cta)}</span>
+            </button>`;
+        }).join('')}
+      </div>
+    </div>`;
 };
 
 const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter, filesData = null) => {
@@ -3864,9 +4387,13 @@ const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter, filesDa
           <div class="turn-steps">
             ${turn.items.map(item => activityCardHtml(ws, item, { childrenMap, depth: 0, focus: state.focusCallId === (item.callId || item.id), allowInlineOutput: true })).join('')}
           </div>` : '';
+        const deliverables = turn.assistantText ? extractDeliverablesForTurn(ws, turn, filesData, previewLookup) : [];
+        const deliverablesHtml = renderDeliverablesHtml(deliverables);
+        const subPanelHere = (turnIdx === turns.length - 1) ? renderSubagentPanelHtml(ws, thr) : '';
         const replyHtml = (turn.assistantText || turn.streaming) ? `
           <div class="assistant-prose${turn.streaming ? ' streaming' : ''}">
             <div class="md-body">${renderMarkdown(turn.assistantText, Boolean(turn.streaming), previewLookup)}</div>
+            ${deliverablesHtml}
             <div class="assistant-prose-foot">
               ${turn.streaming ? '<span class="assistant-streaming-pill"><i></i>生成中</span>' : ''}
               ${turn.assistantText ? `<button type="button" class="prose-copy-btn" data-action="copy-prompt-text" data-text="${esc(turn.assistantText)}" title="复制回复 Markdown" aria-label="复制回复">${icon('copy')}<span>复制</span></button>` : ''}
@@ -3876,11 +4403,12 @@ const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter, filesDa
           <div class="turn-block">
             ${promptHtml}
             ${thoughtHtml}
+            ${subPanelHere}
             ${stepsHtml}
             ${replyHtml}
           </div>`;
       }).join('')
-    : `<div class="empty-line">${hasActiveFilter ? '当前筛选条件下该对话无匹配记录' : '新对话已就绪，发起工具调用或开启浏览器镜像后将在此实时流式展示'}</div>`;
+    : `${renderSubagentPanelHtml(ws, thr)}<div class="empty-line">${hasActiveFilter ? '当前筛选条件下该对话无匹配记录' : '新对话已就绪，发起工具调用或开启浏览器镜像后将在此实时流式展示'}</div>`;
   const mirrorHintHtml = !hasMirror ? `
     <div class="mirror-hint-bar">
       <span><strong>想看到完整思考过程与最终回答？</strong> 加载本机只读浏览器镜像扩展即可像 Codex 一样自然过渡呈现。</span>
@@ -3896,9 +4424,9 @@ const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter, filesDa
 const getAvailablePreviewModes = (file) => {
   if (!file) return [];
   const modes = [];
-  if (file.kind === 'html' && file.rawText) modes.push(['web', '网页预览', 'globe']);
-  if (file.kind === 'md' && file.rawText) modes.push(['md', '文档预览', 'fileText']);
-  if (file.hasCode) modes.push(['code', file.kind === 'html' || file.kind === 'md' ? '源码' : '代码', 'code']);
+  if (file.kind === 'html') modes.push(['web', '网页预览', 'globe']);
+  if (file.kind === 'md') modes.push(['md', '文档预览', 'fileText']);
+  if (file.hasCode || file.rawText || file.kind === 'code') modes.push(['code', file.kind === 'html' || file.kind === 'md' ? '源码' : '代码', 'code']);
   if (file.hasDiff) modes.push(['diff', 'Diff', 'filePen']);
   if (!modes.length) modes.push(['code', '源码', 'code']);
   return modes;
@@ -3910,43 +4438,314 @@ const resolvePreviewMode = (file, preferred) => {
   return modes[0] ? modes[0][0] : 'code';
 };
 
-const buildPreviewSignature = (file, tabs, mode) => {
-  if (!file) return '';
-  return [
-    file.key,
-    mode,
-    state.previewViewport,
-    state.previewExpanded ? '1' : '0',
-    file.fullLoaded ? 'F' : 'P',
-    file.lastCallId || '',
-    file.rawText.length,
-    file.codeLines.length,
-    file.diffLines.length,
-    file.added,
-    file.removed,
-    tabs.map(t => t.key).join('|')
-  ].join('::');
+const inspectorScopeKey = (ws, threadId) => `${(ws && ws.id) || ''}:${threadId || ''}`;
+
+const recordOpenedFile = (ws, threadId, fileKey) => {
+  if (!ws || !threadId || !fileKey) return;
+  const scope = inspectorScopeKey(ws, threadId);
+  const list = state.openPreviewFiles.get(scope) || [];
+  if (!list.includes(fileKey)) {
+    list.push(fileKey);
+    state.openPreviewFiles.set(scope, list);
+  }
 };
 
-const renderPreviewInnerHtml = (ws, filesData) => {
+const recordOpenedSubagent = (ws, threadId, subId) => {
+  if (!ws || !threadId || !subId) return;
+  const scope = inspectorScopeKey(ws, threadId);
+  const list = state.openSubagentIds.get(scope) || [];
+  if (!list.includes(subId)) {
+    list.push(subId);
+    state.openSubagentIds.set(scope, list);
+  }
+};
+
+const getOpenedFilesForThread = (ws, thr, filesData) => {
+  if (!ws || !thr || !filesData) return [];
+  const scope = inspectorScopeKey(ws, thr.id);
+  const raw = state.openPreviewFiles.get(scope) || [];
+  const valid = [];
+  const seen = new Set();
+  for (const key of raw) {
+    const f = filesData.byKey.get(key);
+    if (f && !seen.has(f.key)) {
+      seen.add(f.key);
+      valid.push(f);
+    }
+  }
+  if (state.previewFile && !seen.has(state.previewFile)) {
+    const cur = filesData.byKey.get(state.previewFile);
+    if (cur) {
+      valid.push(cur);
+      recordOpenedFile(ws, thr.id, cur.key);
+    }
+  }
+  return valid;
+};
+
+const getOpenedSubagentsForThread = (ws, thr) => {
+  if (!ws || !thr || !Array.isArray(thr.subagents)) return [];
+  const byId = new Map(thr.subagents.map(s => [s.id, s]));
+  const scope = inspectorScopeKey(ws, thr.id);
+  const raw = state.openSubagentIds.get(scope) || [];
+  const valid = [];
+  const seen = new Set();
+  for (const id of raw) {
+    const sub = byId.get(id);
+    if (sub && !seen.has(sub.id)) {
+      seen.add(sub.id);
+      valid.push(sub);
+    }
+  }
+  if (state.selectedSubagentId && !seen.has(state.selectedSubagentId)) {
+    const cur = byId.get(state.selectedSubagentId);
+    if (cur) {
+      valid.push(cur);
+      recordOpenedSubagent(ws, thr.id, cur.id);
+    }
+  }
+  return valid;
+};
+
+const buildPreviewSignature = (modeType, file, openedFiles, mode, activeSub, thr, openedSubs) => {
+  const openSubSig = Array.isArray(openedSubs) ? openedSubs.map(s => `${s.id}:${s.status}:${s.stepCount}`).join('|') : '';
+  const openFileSig = Array.isArray(openedFiles) ? openedFiles.map(t => t.key).join('|') : '';
+  if (modeType === 'subagent' && activeSub) {
+    return [
+      'sub',
+      activeSub.id,
+      state.subagentDetailTab,
+      state.previewExpanded ? '1' : '0',
+      activeSub.status,
+      activeSub.stepCount,
+      activeSub.durationMs,
+      openSubSig,
+      openFileSig
+    ].join('::');
+  }
+  if (modeType === 'file' && file) {
+    return [
+      'file',
+      file.key,
+      mode,
+      state.previewViewport,
+      state.previewExpanded ? '1' : '0',
+      state.subagentReturnId || '',
+      file.fullLoaded ? 'F' : (file.loading ? 'L' : (file.failed ? 'E' : 'P')),
+      file.lastCallId || '',
+      file.rawText.length,
+      file.codeLines.length,
+      file.diffLines.length,
+      file.added,
+      file.removed,
+      openSubSig,
+      openFileSig
+    ].join('::');
+  }
+  return '';
+};
+
+const resolveRelativeWorkspacePath = (ws, rawPath) => {
+  const cleanRaw = String(rawPath || '').trim().replace(/\\/g, '/');
+  if (!cleanRaw || !ws || !ws.path) return '';
+  const root = String(ws.path).trim().replace(/\\/g, '/').replace(/\/+$/, '');
+  if (!root) return '';
+  if (cleanRaw.toLowerCase().startsWith(root.toLowerCase() + '/')) {
+    return cleanRaw.slice(root.length + 1);
+  }
+  if (/^[a-zA-Z]:\//.test(cleanRaw) || cleanRaw.startsWith('/')) return '';
+  return cleanRaw.replace(/^\.\/+/, '');
+};
+
+const buildPreviewAssetUrl = (ws, rawPath) => {
+  const rel = resolveRelativeWorkspacePath(ws, rawPath);
+  if (!ws || !ws.id || !rel) return '';
+  const encodedRel = rel.split('/').filter(Boolean).map(seg => encodeURIComponent(seg)).join('/');
+  if (!encodedRel) return '';
+  return `${window.location.origin}/api/workspaces/${encodeURIComponent(ws.id)}/preview-asset/${encodedRel}`;
+};
+
+const buildSandboxedHtmlDoc = (ws, file) => {
+  const raw = String((file && file.rawText) || '');
+  if (!raw) return '';
+  const assetUrl = buildPreviewAssetUrl(ws, file.rawPath || file.displayPath);
+  const baseDirUrl = assetUrl ? assetUrl.replace(/[^/]*$/, '') : '';
+  const headSlice = (raw.match(/<head[\s\S]*?<\/head>/i) || [''])[0];
+  const hasBase = /<base\b/i.test(headSlice);
+  const baseTag = (baseDirUrl && !hasBase) ? `<base href="${baseDirUrl.replace(/"/g, '&quot;')}">` : '';
+  const shimScript = `<script>(function(){var mk=function(){var m=Object.create(null);return{getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null;},setItem:function(k,v){m[k]=String(v);},removeItem:function(k){delete m[k];},clear:function(){m=Object.create(null);},key:function(i){return Object.keys(m)[i]||null;},get length(){return Object.keys(m).length;}};};['localStorage','sessionStorage'].forEach(function(n){try{var s=window[n];s.setItem('__p','1');s.removeItem('__p');}catch(e){try{Object.defineProperty(window,n,{value:mk(),configurable:true});}catch(_){}}});var errs=[];var showErr=function(){if(!errs.length||!document.body)return;if((document.body.innerText||'').trim().length>24)return;if(document.getElementById('__lite_prev_err'))return;var d=document.createElement('div');d.id='__lite_prev_err';d.style.cssText='margin:18px;padding:14px 16px;border-radius:10px;border:1px solid #e6c999;background:#fff8eb;color:#6e440d;font:13px/1.6 system-ui,sans-serif;';d.innerHTML='<strong>沙盒预览提示</strong><div style="margin-top:4px">该 HTML 页面在隔离沙盒中运行脚本时遇到限制或异常（如依赖后端接口或被截断），可点击右上角 <b>新标签页打开</b> 查看完整页面。</div><pre style="margin:8px 0 0;padding:8px 10px;background:rgba(0,0,0,.05);border-radius:6px;white-space:pre-wrap;font-size:11.5px;overflow:auto"></pre>';d.querySelector('pre').textContent=errs.slice(0,3).join('\\n');document.body.appendChild(d);};window.addEventListener('error',function(ev){errs.push(ev.message||'Script error');setTimeout(showErr,350);});window.addEventListener('unhandledrejection',function(ev){var r=ev&&ev.reason;errs.push(r&&r.message?r.message:String(r||'Unhandled rejection'));setTimeout(showErr,350);});})();<` + `/script>`;
+  const inject = `${baseTag}${shimScript}`;
+  if (/<head(\s[^>]*)?>/i.test(raw)) {
+    return raw.replace(/<head(\s[^>]*)?>/i, (m) => `${m}\n${inject}\n`);
+  }
+  if (/<html(\s[^>]*)?>/i.test(raw)) {
+    return raw.replace(/<html(\s[^>]*)?>/i, (m) => `${m}\n<head>${inject}</head>\n`);
+  }
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">${inject}</head><body>${raw}</body></html>`;
+};
+
+const isLikelyCompleteHtml = (text) => {
+  const s = String(text || '').trim();
+  if (!s) return false;
+  return /<(?:!doctype|html|head|body|div|main|section|article|header|svg|table|h1|h2|p)\b/i.test(s);
+};
+
+const hydrateHtmlPreviewFrames = (ws, filesData) => {
+  const frame = document.getElementById('htmlPreviewFrame');
+  if (!frame || !filesData || !state.previewFile) return;
+  const file = filesData.byKey.get(state.previewFile);
+  if (!file || file.kind !== 'html') return;
+  const assetUrl = buildPreviewAssetUrl(ws, file.rawPath || file.displayPath);
+  const sig = `${file.key}:${file.fullLoaded ? 'F' : 'P'}:${file.truncated ? 'T' : 'C'}:${(file.rawText || '').length}:${assetUrl}`;
+  if (frame.dataset.srcdocSig === sig) return;
+  frame.dataset.srcdocSig = sig;
+  if (assetUrl && !file.failed) {
+    frame.removeAttribute('srcdoc');
+    frame.src = `${assetUrl}?sandbox=1`;
+    return;
+  }
+  if (!file.rawText) return;
+  frame.removeAttribute('src');
+  frame.srcdoc = buildSandboxedHtmlDoc(ws, file);
+};
+
+const renderInspectorModeBarHtml = (ws, thr, filesData, modeType) => {
+  const totalSubs = thr && Array.isArray(thr.subagents) ? thr.subagents.length : 0;
+  const openSubs = getOpenedSubagentsForThread(ws, thr).length;
+  const openFiles = getOpenedFilesForThread(ws, thr, filesData).length;
+  return `
+    <div class="insp-modebar">
+      <div class="insp-modes">
+        ${(totalSubs > 0 || openSubs > 0) ? `
+          <button type="button" class="insp-mode-btn${modeType === 'subagent' ? ' on' : ''}" data-action="switch-inspector-mode" data-mode="subagent" ${openSubs > 0 ? '' : 'disabled title="在对话中点击子代理后即可在此切换"'}>
+            ${icon('activity')}<span>子代理</span><span class="insp-mode-cnt">${openSubs}</span>
+          </button>` : ''}
+        <button type="button" class="insp-mode-btn${modeType === 'file' ? ' on' : ''}" data-action="switch-inspector-mode" data-mode="file" ${openFiles > 0 ? '' : 'disabled title="在对话或子代理中点击文件后即可在此切换"'}>
+          ${icon('fileText')}<span>文件预览</span><span class="insp-mode-cnt">${openFiles}</span>
+        </button>
+      </div>
+      <div class="preview-tools">
+        <button type="button" class="preview-icon-btn${state.previewExpanded ? ' on' : ''}" data-action="toggle-preview-expand" title="展开/还原检查器" aria-label="展开或还原检查器">${icon('maximize')}</button>
+        <button type="button" class="preview-icon-btn" data-action="close-preview" title="关闭全部右侧标签 (Esc)" aria-label="关闭右侧栏">${icon('x')}</button>
+      </div>
+    </div>`;
+};
+
+const renderSubagentInspectorHtml = (ws, thr, sub, filesData, childrenMap) => {
+  if (!sub) return '';
+  const openedSubs = getOpenedSubagentsForThread(ws, thr);
+  const tabSubs = openedSubs.length ? openedSubs : [sub];
+  const activeTab = ['steps', 'prompt', 'summary'].includes(state.subagentDetailTab) ? state.subagentDetailTab : 'steps';
+  const statusLabel = sub.running ? '运行中' : (sub.hasError ? '含异常' : '已完成');
+  const statusCls = sub.running ? 'run' : (sub.hasError ? 'warn' : 'ok');
+  const durText = sub.running ? '执行中…' : (fmtDuration(sub.durationMs) || '<1s');
+  const switcherHtml = `
+    <div class="preview-tabs">
+      ${tabSubs.map(item => `
+        <div class="preview-ftab-wrap${item.id === sub.id ? ' on' : ''}">
+          <button type="button" class="preview-ftab" data-action="open-subagent" data-subagent-id="${esc(item.id)}" title="${esc(item.title)}">
+            <span class="sub-dot${item.running ? ' run' : (item.hasError ? ' err' : '')}" style="width:6px;height:6px"></span>
+            <span>${esc(item.title)}</span>
+          </button>
+          <button type="button" class="preview-ftab-close" data-action="close-subagent-tab" data-subagent-id="${esc(item.id)}" title="关闭此子代理标签" aria-label="关闭此子代理标签">${icon('x')}</button>
+        </div>`).join('')}
+    </div>`;
+  let bodyHtml = '';
+  if (activeTab === 'steps') {
+    bodyHtml = sub.items.length
+      ? sub.items.map(it => activityCardHtml(ws, it, { childrenMap, depth: 0, allowInlineOutput: true })).join('')
+      : `<div class="preview-empty"><span>该子代理暂无工具调用步骤</span></div>`;
+  } else if (activeTab === 'prompt') {
+    bodyHtml = `<div class="sub-info-card">${esc(sub.firstPrompt || '（该子代理未携带独立任务指令，继承自父级主对话上下文）')}</div>`;
+  } else {
+    const fileChips = sub.files && sub.files.length ? `
+      <div class="deliverables-wrap" style="margin-top:8px">
+        <div class="deliverables-head">${icon('fileText')}<span>子代理涉及文件（点击预览）</span></div>
+        <div class="deliverable-grid">
+          ${sub.files.map(f => `
+            <button type="button" class="deliverable-card" data-action="open-file-preview" data-file-key="${esc(f.key)}" data-raw-path="${esc(f.rawPath || f.displayPath)}" title="预览 ${esc(f.displayPath)}">
+              <span class="deliverable-ic${f.kind === 'html' ? ' html' : ''}">${icon(f.kind === 'html' ? 'globe' : (f.kind === 'md' ? 'fileText' : 'code'))}</span>
+              <span class="deliverable-info">
+                <span class="deliverable-name">${esc(baseNameOf(f.displayPath) || f.displayPath)}</span>
+                <span class="deliverable-sub">${esc(f.displayPath)}</span>
+              </span>
+              <span class="deliverable-cta">${f.kind === 'html' ? '网页预览' : '预览'}</span>
+            </button>`).join('')}
+        </div>
+      </div>` : '';
+    bodyHtml = `<div class="sub-info-card">${esc(sub.summaryText)}</div>${fileChips}`;
+  }
+  return `
+    ${renderInspectorModeBarHtml(ws, thr, filesData, 'subagent')}
+    ${switcherHtml}
+    <div class="sub-detail-head">
+      <div class="sub-detail-title-row">
+        <h2 class="sub-detail-title" title="${esc(sub.title)}">${esc(sub.title)}</h2>
+        <span class="stage-badge ${statusCls}">● ${esc(statusLabel)}</span>
+      </div>
+      <div class="sub-detail-meta">
+        <span>角色：${esc(sub.role)}</span>
+        <span>${sub.stepCount} 步调用</span>
+        <span>耗时 ${esc(durText)}</span>
+      </div>
+    </div>
+    <div class="sub-detail-subtabs">
+      <button type="button" class="sub-subtab${activeTab === 'steps' ? ' on' : ''}" data-action="set-sub-detail-tab" data-tab="steps">执行链路 (${sub.stepCount})</button>
+      <button type="button" class="sub-subtab${activeTab === 'prompt' ? ' on' : ''}" data-action="set-sub-detail-tab" data-tab="prompt">任务指令</button>
+      <button type="button" class="sub-subtab${activeTab === 'summary' ? ' on' : ''}" data-action="set-sub-detail-tab" data-tab="summary">返回摘要</button>
+    </div>
+    <div class="sub-detail-body" data-subagent-scope="${esc(sub.id)}">${bodyHtml}</div>
+  `;
+};
+
+const renderPreviewInnerHtml = (ws, thr, filesData) => {
   if (!filesData || !state.previewFile) return '';
   const file = filesData.byKey.get(state.previewFile);
   if (!file) return '';
-  const tabs = filesData.list.length ? filesData.list : [file];
+  const openedFiles = getOpenedFilesForThread(ws, thr, filesData);
+  const tabs = openedFiles.length ? openedFiles : [file];
   const modes = getAvailablePreviewModes(file);
   const activeMode = resolvePreviewMode(file, state.previewMode);
   state.previewMode = activeMode;
+  const returnSub = (state.subagentReturnId && thr && Array.isArray(thr.subagents))
+    ? thr.subagents.find(s => s.id === state.subagentReturnId)
+    : null;
+  const crumbHtml = returnSub ? `
+    <div class="insp-crumb">
+      <button type="button" class="insp-crumb-btn" data-action="return-to-subagent" data-subagent-id="${esc(returnSub.id)}">
+        <span>← 返回子代理：${esc(returnSub.title)}</span>
+      </button>
+      <span>文件联动</span>
+    </div>` : '';
 
   let bodyHtml = '';
-  if (activeMode === 'web' && file.kind === 'html' && file.rawText) {
-    bodyHtml = `
-      <div class="web-stage">
-        <div class="web-frame-wrap${state.previewViewport === 'mobile' ? ' mobile' : ''}" id="webFrameWrap">
-          <iframe sandbox="allow-scripts" srcdoc="${esc(file.rawText)}" title="HTML 实时网页预览"></iframe>
-        </div>
-      </div>`;
-  } else if (activeMode === 'md' && file.kind === 'md' && file.rawText) {
-    bodyHtml = `<div class="preview-md md-body">${renderMarkdown(file.rawText, false)}</div>`;
+  if (activeMode === 'web' && file.kind === 'html') {
+    if (!file.fullLoaded && (file.loading || (!file.failed && !isLikelyCompleteHtml(file.rawText)))) {
+      bodyHtml = `<div class="preview-empty"><div class="preview-spinner"></div><span>正在加载完整 HTML 文件内容…</span></div>`;
+    } else if (file.rawText) {
+      const truncWarn = file.truncated
+        ? `<div class="web-warn-bar"><span>当前 HTML 文件较大，预览接口已截断，页面渲染可能不完整（建议重启控制台或在新标签页打开）。</span><button type="button" class="btn-compact" data-action="open-html-new-tab" data-file-key="${esc(file.key)}">${icon('externalLink')}新标签页打开</button></div>`
+        : '';
+      bodyHtml = `
+        <div class="web-stage">
+          ${truncWarn}
+          <div class="web-frame-wrap${state.previewViewport === 'mobile' ? ' mobile' : ''}" id="webFrameWrap">
+            <iframe id="htmlPreviewFrame" sandbox="allow-scripts allow-forms allow-popups allow-modals" title="HTML 实时网页预览"></iframe>
+          </div>
+        </div>`;
+    } else if (file.failed) {
+      bodyHtml = `<div class="preview-empty"><span>无法加载 HTML 预览：${esc(file.errorMsg || '文件不存在或超出工作区边界')}</span><button type="button" class="btn-compact" data-action="retry-file-preview" data-file-key="${esc(file.key)}">${icon('rotateCcw')}重试加载</button></div>`;
+    } else {
+      bodyHtml = `<div class="preview-empty"><div class="preview-spinner"></div><span>正在准备 HTML 实时网页预览…</span></div>`;
+    }
+  } else if (activeMode === 'md' && file.kind === 'md') {
+    if (!file.fullLoaded && file.loading && !file.rawText) {
+      bodyHtml = `<div class="preview-empty"><div class="preview-spinner"></div><span>正在加载 Markdown 文档…</span></div>`;
+    } else if (file.rawText) {
+      bodyHtml = `<div class="preview-md md-body">${renderMarkdown(file.rawText, false)}</div>`;
+    } else {
+      bodyHtml = `<div class="preview-empty"><span>暂无可预览的 Markdown 内容</span></div>`;
+    }
   } else if (activeMode === 'diff' && file.hasDiff) {
     bodyHtml = `
       <div class="preview-code">
@@ -3962,17 +4761,26 @@ const renderPreviewInnerHtml = (ws, filesData) => {
       <div class="preview-code">
         ${file.codeLines.map(l => `<div class="code-line"><span class="ln">${esc(l.n)}</span><span class="lc">${esc(l.text)}</span></div>`).join('')}
       </div>`;
+  } else if (file.loading) {
+    bodyHtml = `<div class="preview-empty"><div class="preview-spinner"></div><span>正在读取文件内容…</span></div>`;
+  } else if (file.failed) {
+    bodyHtml = `<div class="preview-empty"><span>读取文件失败：${esc(file.errorMsg || '文件不存在或超出工作区边界')}</span><button type="button" class="btn-compact" data-action="retry-file-preview" data-file-key="${esc(file.key)}">${icon('rotateCcw')}重试加载</button></div>`;
   } else {
     bodyHtml = `<div class="preview-empty"><span>该步骤暂无可预览的源码内容</span></div>`;
   }
 
   return `
+    ${renderInspectorModeBarHtml(ws, thr, filesData, 'file')}
+    ${crumbHtml}
     <div class="preview-tabs">
       ${tabs.map(item => `
-        <button type="button" class="preview-ftab${item.key === file.key ? ' on' : ''}" data-action="open-file-preview" data-file-key="${esc(item.key)}" title="${esc(item.displayPath)}">
-          ${icon(item.kind === 'html' ? 'globe' : item.kind === 'md' ? 'fileText' : 'code')}
-          <span>${esc(item.name)}</span>
-        </button>`).join('')}
+        <div class="preview-ftab-wrap${item.key === file.key ? ' on' : ''}">
+          <button type="button" class="preview-ftab" data-action="open-file-preview" data-file-key="${esc(item.key)}" title="${esc(item.displayPath)}">
+            ${icon(item.kind === 'html' ? 'globe' : item.kind === 'md' ? 'fileText' : 'code')}
+            <span>${esc(item.name)}</span>
+          </button>
+          <button type="button" class="preview-ftab-close" data-action="close-file-tab" data-file-key="${esc(item.key)}" title="关闭此文件标签" aria-label="关闭此文件标签">${icon('x')}</button>
+        </div>`).join('')}
     </div>
     <div class="preview-bar">
       <div class="preview-seg-group">
@@ -3985,13 +4793,12 @@ const renderPreviewInnerHtml = (ws, filesData) => {
         ${activeMode === 'web' ? `
           <button type="button" class="preview-icon-btn${state.previewViewport === 'desktop' ? ' on' : ''}" data-action="set-preview-vp" data-vp="desktop" title="桌面视口" aria-label="桌面视口">${icon('monitor')}</button>
           <button type="button" class="preview-icon-btn${state.previewViewport === 'mobile' ? ' on' : ''}" data-action="set-preview-vp" data-vp="mobile" title="390px 手机视口" aria-label="手机视口">${icon('phone')}</button>
+          <button type="button" class="preview-icon-btn" data-action="open-html-new-tab" data-file-key="${esc(file.key)}" title="在新标签页打开完整 HTML" aria-label="在新标签页打开完整 HTML">${icon('externalLink')}</button>
         ` : ''}
-        <button type="button" class="preview-icon-btn${state.previewExpanded ? ' on' : ''}" data-action="toggle-preview-expand" title="展开/还原预览栏" aria-label="展开或还原预览栏">${icon('maximize')}</button>
-        <button type="button" class="preview-icon-btn" data-action="close-preview" title="关闭预览 (Esc)" aria-label="关闭预览">${icon('x')}</button>
       </div>
     </div>
     <div class="preview-path">
-      <span class="preview-path-text" title="${esc(file.rawPath)}">${esc(file.displayPath)}</span>
+      <span class="preview-path-text" title="${esc(file.rawPath)}">${esc(file.displayPath)}${file.truncated ? ' (已截断)' : ''}</span>
       <span style="display:inline-flex;align-items:center;gap:6px;flex:none">
         ${(file.added || file.removed) ? `<span class="diff-stat"><span class="add">+${file.added}</span><span class="del">-${file.removed}</span></span>` : ''}
         <button type="button" class="preview-icon-btn" style="width:22px;height:22px;border-radius:6px" data-action="copy-prompt-text" data-text="${esc(file.rawPath)}" title="复制文件路径" aria-label="复制文件路径">${icon('copy')}</button>
@@ -4017,21 +4824,52 @@ const computeActivityStageData = (ws, list, opts = {}) => {
     state.selectedThreadId = selected.id;
   }
   const filesData = selected ? collectThreadFiles(ws, selected, model.childrenMap) : { list: [], byKey: new Map() };
-  if (state.previewFile && (!selected || !filesData.byKey.has(state.previewFile))) {
+  const subagents = (selected && Array.isArray(selected.subagents)) ? selected.subagents : [];
+
+  if (state.inspectorMode === 'subagent') {
+    const hitSub = subagents.find(s => s.id === state.selectedSubagentId) || subagents[0] || null;
+    if (hitSub) {
+      state.selectedSubagentId = hitSub.id;
+    } else if (activityLogReady(ws)) {
+      state.inspectorMode = state.previewFile && filesData.byKey.has(state.previewFile) ? 'file' : '';
+      state.selectedSubagentId = '';
+      if (!state.inspectorMode) {
+        state.previewExpanded = false;
+        lastPreviewRenderSig = '';
+      }
+    }
+  } else if (state.previewFile) {
+    state.inspectorMode = 'file';
+  }
+
+  if (state.inspectorMode === 'file' && state.previewFile && (!selected || !filesData.byKey.has(state.previewFile))) {
     if (activityLogReady(ws)) {
       state.previewFile = '';
+      state.inspectorMode = '';
       state.previewExpanded = false;
       lastPreviewRenderSig = '';
     }
   }
-  const activePreviewFile = (selected && state.previewFile) ? (filesData.byKey.get(state.previewFile) || null) : null;
-  const hasPreview = Boolean(activePreviewFile);
+
+  const activeSubagent = (state.inspectorMode === 'subagent' && selected)
+    ? (subagents.find(s => s.id === state.selectedSubagentId) || null)
+    : null;
+  const activePreviewFile = (state.inspectorMode === 'file' && selected && state.previewFile)
+    ? (filesData.byKey.get(state.previewFile) || null)
+    : null;
+  const hasPreview = Boolean(activeSubagent || activePreviewFile);
   const totalThreads = model.allThreads.length;
   const sidebarThreadsHtml = renderSidebarThreadsHtml(ws, model, selected ? selected.id : '');
   const streamInnerHtml = buildStreamPaneInnerHtml(ws, selected, model.childrenMap, hasFilter, filesData);
-  const previewInnerHtml = hasPreview ? renderPreviewInnerHtml(ws, filesData) : '';
-  const previewSig = hasPreview ? buildPreviewSignature(activePreviewFile, filesData.list, state.previewMode) : '';
-  return { model, selected, filesData, activePreviewFile, hasPreview, previewInnerHtml, previewSig, sidebarThreadsHtml, totalThreads, streamInnerHtml, hasFilter };
+  const previewInnerHtml = activeSubagent
+    ? renderSubagentInspectorHtml(ws, selected, activeSubagent, filesData, model.childrenMap)
+    : (activePreviewFile ? renderPreviewInnerHtml(ws, selected, filesData) : '');
+  const openedFiles = selected ? getOpenedFilesForThread(ws, selected, filesData) : [];
+  const openedSubs = selected ? getOpenedSubagentsForThread(ws, selected) : [];
+  const previewSig = hasPreview
+    ? buildPreviewSignature(activeSubagent ? 'subagent' : 'file', activePreviewFile, openedFiles, state.previewMode, activeSubagent, selected, openedSubs)
+    : '';
+  return { model, selected, filesData, activePreviewFile, activeSubagent, hasPreview, previewInnerHtml, previewSig, sidebarThreadsHtml, totalThreads, streamInnerHtml, hasFilter };
 };
 
 const renderActivityStage = (ws, opts = {}) => {
@@ -4053,7 +4891,7 @@ const renderActivityStage = (ws, opts = {}) => {
     });
   }
 
-  const headHtml = renderActivityStageHeadHtml(ws, data.selected, ready, source.length, filtered.length);
+  const headHtml = renderActivityStageHeadHtml(ws, data.selected, ready, source.length, filtered.length, data.filesData.list.length);
   const jobHtml = jobBarHtml(ws);
   const streamBodyHtml = loadError
     ? `<div class="stream-body-wrap"><div class="stream-body" id="streamBody"><div class="stream-inner"><section class="state-card" style="margin-top:24px"><p class="err-text">${esc(loadError)}</p><button class="btn-compact" data-action="reload-activity">${icon('rotateCcw')}重试</button></section></div></div></div>`
@@ -5065,19 +5903,25 @@ function syncActivePreviewRows() {
 
 function updatePreviewPaneDOM() {
   const inner = document.getElementById('previewInner');
-  if (!inner || !state.previewFile) return;
+  if (!inner || !state.inspectorMode) return;
   const res = getCurrentThreadFilesData();
   if (!res || !res.data.hasPreview) return;
   inner.innerHTML = res.data.previewInnerHtml;
   lastPreviewRenderSig = res.data.previewSig;
+  if (state.inspectorMode === 'file') {
+    hydrateHtmlPreviewFrames(res.ws, res.data.filesData);
+  }
 }
 
-async function ensureFilePreviewContent(ws, file) {
+async function ensureFilePreviewContent(ws, file, force = false) {
   if (!ws || !file || !file.rawPath) return;
   const cacheKey = `${ws.id}:${file.key}`;
   const existing = state.filePreviewCache.get(cacheKey);
-  if (existing && (existing.loaded || existing.loading)) return;
+  if (!force && existing && (existing.loaded || existing.loading)) return;
   state.filePreviewCache.set(cacheKey, { loading: true, loaded: false, content: '', truncated: false });
+  if (state.tab === 'activity' && activeWs()?.id === ws.id && state.inspectorMode === 'file' && state.previewFile === file.key) {
+    updatePreviewPaneDOM();
+  }
   try {
     const data = await apiFetch(`/api/workspaces/${encodeURIComponent(ws.id)}/file-preview?path=${encodeURIComponent(file.rawPath)}`, { cache: 'no-store' });
     if (data && typeof data.content === 'string') {
@@ -5087,14 +5931,25 @@ async function ensureFilePreviewContent(ws, file) {
         content: data.content,
         truncated: Boolean(data.truncated)
       });
-      if (state.tab === 'activity' && activeWs()?.id === ws.id && state.previewFile === file.key) {
+      if (state.tab === 'activity' && activeWs()?.id === ws.id && state.inspectorMode === 'file' && state.previewFile === file.key) {
+        if (!state.previewModeManual) {
+          if (file.kind === 'html') state.previewMode = 'web';
+          else if (file.kind === 'md') state.previewMode = 'md';
+        }
         updatePreviewPaneDOM();
       }
     } else {
-      state.filePreviewCache.set(cacheKey, { loading: false, loaded: false, error: '无内容' });
+      state.filePreviewCache.set(cacheKey, { loading: false, loaded: false, failed: true, error: '无内容' });
+      if (state.tab === 'activity' && activeWs()?.id === ws.id && state.inspectorMode === 'file' && state.previewFile === file.key) {
+        updatePreviewPaneDOM();
+      }
     }
-  } catch {
-    state.filePreviewCache.set(cacheKey, { loading: false, loaded: false, failed: true });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '读取文件失败';
+    state.filePreviewCache.set(cacheKey, { loading: false, loaded: false, failed: true, error: msg });
+    if (state.tab === 'activity' && activeWs()?.id === ws.id && state.inspectorMode === 'file' && state.previewFile === file.key) {
+      updatePreviewPaneDOM();
+    }
   }
 }
 
@@ -5137,6 +5992,74 @@ async function openSkillModal(skillName) {
   }
 }
 
+function animateOpenInspectorPane(stage, pane, inner, wasOpen) {
+  if (wasOpen) return;
+  if (window.innerWidth > 860 && stage.clientWidth > 0) {
+    const targetW = state.previewExpanded
+      ? stage.clientWidth
+      : Math.max(Math.min(360, stage.clientWidth * 0.52), stage.clientWidth * (state.previewWidthPct / 100));
+    inner.style.minWidth = `${Math.round(targetW)}px`;
+    previewCloseTimer = setTimeout(() => {
+      if (state.inspectorMode && inner) inner.style.minWidth = '';
+      previewCloseTimer = null;
+    }, 320);
+  }
+  pane.style.setProperty('--preview-w', `${state.previewWidthPct}%`);
+  pane.setAttribute('aria-hidden', 'false');
+  void pane.offsetWidth;
+  stage.classList.add('has-preview');
+  pane.classList.add('is-open');
+  if (state.previewExpanded) {
+    stage.classList.add('preview-expanded');
+    pane.classList.add('expanded');
+  }
+}
+
+function openSubagentInspector(subagentId) {
+  const sid = String(subagentId || '').trim();
+  if (!sid) return;
+  closeAllMenusInPlace();
+  clearPreviewCloseCleanup();
+  const stage = document.getElementById('actStage');
+  const pane = document.getElementById('panePreview');
+  const inner = document.getElementById('previewInner');
+  const ws = activeWs();
+  if (!ws || state.tab !== 'activity' || !stage || !pane || !inner) {
+    state.tab = 'activity';
+    state.inspectorMode = 'subagent';
+    state.selectedSubagentId = sid;
+    state.subagentReturnId = '';
+    render({ animatePreviewEnter: true });
+    return;
+  }
+  const source = currentActivityList(ws);
+  const filtered = filterActivities(source, ws);
+  const hasFilter = Boolean(state.actSessionFilter || state.actFilterQuery.trim());
+  const model = buildThreadModel(filtered, ws, { includeEmpty: !hasFilter, query: state.actFilterQuery });
+  const selected = state.selectedThreadId ? (model.threadsById.get(state.selectedThreadId) || null) : null;
+  if (!selected) return;
+  const subs = Array.isArray(selected.subagents) ? selected.subagents : [];
+  const sub = subs.find(s => s.id === sid) || subs[0] || null;
+  if (!sub) {
+    showToast('当前对话中暂无子代理执行记录');
+    return;
+  }
+  const filesData = collectThreadFiles(ws, selected, model.childrenMap);
+  const wasOpen = Boolean(state.inspectorMode) && pane.classList.contains('is-open');
+  recordOpenedSubagent(ws, selected.id, sub.id);
+  state.inspectorMode = 'subagent';
+  state.selectedSubagentId = sub.id;
+  state.subagentReturnId = '';
+  inner.style.minWidth = '';
+  inner.innerHTML = renderSubagentInspectorHtml(ws, selected, sub, filesData, model.childrenMap);
+  lastPreviewRenderSig = buildPreviewSignature('subagent', null, getOpenedFilesForThread(ws, selected, filesData), state.previewMode, sub, selected, getOpenedSubagentsForThread(ws, selected));
+  syncActivePreviewRows();
+  animateOpenInspectorPane(stage, pane, inner, wasOpen);
+  document.querySelectorAll('.sub-item[data-subagent-id]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.subagentId === sub.id);
+  });
+}
+
 function openFilePreview(fileKey, opts = {}) {
   const normKey = String(fileKey || '').trim().toLowerCase();
   if (!normKey) return;
@@ -5147,9 +6070,13 @@ function openFilePreview(fileKey, opts = {}) {
   const pane = document.getElementById('panePreview');
   const inner = document.getElementById('previewInner');
   const targetThread = opts.threadId || state.selectedThreadId;
+  const wsNow = activeWs();
+  if (wsNow && opts.rawPath) {
+    state.adHocPreviewFiles.set(`${wsNow.id}:${normKey}`, String(opts.rawPath));
+  }
 
   if (state.tab === 'activity' && stage && pane && inner && (!opts.threadId || opts.threadId === state.selectedThreadId)) {
-    const ws = activeWs();
+    const ws = wsNow;
     if (!ws || !activityLogReady(ws)) return;
     const source = currentActivityList(ws);
     const filtered = filterActivities(source, ws);
@@ -5158,71 +6085,142 @@ function openFilePreview(fileKey, opts = {}) {
     const selected = state.selectedThreadId ? (model.threadsById.get(state.selectedThreadId) || null) : null;
     if (!selected) return;
     const filesData = collectThreadFiles(ws, selected, model.childrenMap);
-    const file = filesData.byKey.get(normKey);
+    let file = filesData.byKey.get(normKey);
+    if (!file && opts.rawPath) {
+      const rawNorm = normalizeFilePreviewKey(opts.rawPath, ws);
+      file = filesData.byKey.get(rawNorm.key) || null;
+    }
+    if (!file) {
+      file = filesData.list.find(f => {
+        const fk = String(f.key || '').toLowerCase();
+        return fk.endsWith('/' + normKey) || baseNameOf(fk).toLowerCase() === normKey;
+      }) || null;
+    }
     if (!file) {
       showToast('当前对话中未找到可预览的文件内容');
       return;
     }
 
-    const isSameFile = state.previewFile === file.key && pane.classList.contains('is-open');
+    const isSameFile = state.inspectorMode === 'file' && state.previewFile === file.key && pane.classList.contains('is-open');
     if (isSameFile) {
       void ensureFilePreviewContent(ws, file);
+      hydrateHtmlPreviewFrames(ws, filesData);
       return;
     }
 
-    const wasOpen = Boolean(state.previewFile) && pane.classList.contains('is-open');
+    const wasOpen = Boolean(state.inspectorMode) && pane.classList.contains('is-open');
+    recordOpenedFile(ws, selected.id, file.key);
+    state.inspectorMode = 'file';
     state.previewFile = file.key;
+    state.previewModeManual = false;
     state.previewMode = resolvePreviewMode(file, '');
+    if (opts.fromSubagent) state.subagentReturnId = String(opts.fromSubagent);
+    else if (!opts.preserveReturn) state.subagentReturnId = '';
     inner.style.minWidth = '';
-    inner.innerHTML = renderPreviewInnerHtml(ws, filesData);
-    lastPreviewRenderSig = buildPreviewSignature(file, filesData.list, state.previewMode);
+    inner.innerHTML = renderPreviewInnerHtml(ws, selected, filesData);
+    lastPreviewRenderSig = buildPreviewSignature('file', file, getOpenedFilesForThread(ws, selected, filesData), state.previewMode, null, selected, getOpenedSubagentsForThread(ws, selected));
     syncActivePreviewRows();
+    hydrateHtmlPreviewFrames(ws, filesData);
     void ensureFilePreviewContent(ws, file);
-
-    if (!wasOpen) {
-      if (window.innerWidth > 860 && stage.clientWidth > 0) {
-        const targetW = state.previewExpanded
-          ? stage.clientWidth
-          : Math.max(Math.min(360, stage.clientWidth * 0.52), stage.clientWidth * (state.previewWidthPct / 100));
-        inner.style.minWidth = `${Math.round(targetW)}px`;
-        previewCloseTimer = setTimeout(() => {
-          if (state.previewFile && inner) inner.style.minWidth = '';
-          previewCloseTimer = null;
-        }, 320);
-      }
-      pane.style.setProperty('--preview-w', `${state.previewWidthPct}%`);
-      pane.setAttribute('aria-hidden', 'false');
-      void pane.offsetWidth;
-      stage.classList.add('has-preview');
-      pane.classList.add('is-open');
-      if (state.previewExpanded) {
-        stage.classList.add('preview-expanded');
-        pane.classList.add('expanded');
-      }
-    }
+    animateOpenInspectorPane(stage, pane, inner, wasOpen);
     return;
   }
 
   state.tab = 'activity';
   if (targetThread) state.selectedThreadId = targetThread;
+  if (wsNow && targetThread) recordOpenedFile(wsNow, targetThread, normKey);
+  state.inspectorMode = 'file';
   state.previewFile = normKey;
+  state.previewModeManual = false;
   state.previewMode = '';
+  state.subagentReturnId = opts.fromSubagent ? String(opts.fromSubagent) : '';
   render({ animatePreviewEnter: true });
   const ws = activeWs();
   if (ws && !activityLogReady(ws)) void ensureActivityLog(ws.id);
 }
 
+function closeOpenedFileTab(fileKey) {
+  const key = String(fileKey || '').trim().toLowerCase();
+  const res = getCurrentThreadFilesData();
+  if (!res || !res.data.selected || !key) return;
+  const { ws, data } = res;
+  const scope = inspectorScopeKey(ws, data.selected.id);
+  const current = getOpenedFilesForThread(ws, data.selected, data.filesData).map(f => f.key);
+  const idx = current.indexOf(key);
+  if (idx >= 0) current.splice(idx, 1);
+  state.openPreviewFiles.set(scope, current);
+
+  if (state.inspectorMode !== 'file' || state.previewFile !== key) {
+    updatePreviewPaneDOM();
+    return;
+  }
+  if (current.length > 0) {
+    const nextKey = current[Math.min(idx, current.length - 1)];
+    openFilePreview(nextKey, { preserveReturn: true });
+    return;
+  }
+  state.previewFile = '';
+  const openSubs = getOpenedSubagentsForThread(ws, data.selected);
+  if (openSubs.length > 0) {
+    const nextSub = openSubs.find(s => s.id === state.selectedSubagentId) || openSubs[openSubs.length - 1];
+    openSubagentInspector(nextSub.id);
+    return;
+  }
+  closeFilePreview();
+}
+
+function closeOpenedSubagentTab(subId) {
+  const sid = String(subId || '').trim();
+  const res = getCurrentThreadFilesData();
+  if (!res || !res.data.selected || !sid) return;
+  const { ws, data } = res;
+  const scope = inspectorScopeKey(ws, data.selected.id);
+  const current = getOpenedSubagentsForThread(ws, data.selected).map(s => s.id);
+  const idx = current.indexOf(sid);
+  if (idx >= 0) current.splice(idx, 1);
+  state.openSubagentIds.set(scope, current);
+  if (state.subagentReturnId === sid) state.subagentReturnId = '';
+
+  if (state.inspectorMode !== 'subagent' || state.selectedSubagentId !== sid) {
+    updatePreviewPaneDOM();
+    return;
+  }
+  if (current.length > 0) {
+    const nextSid = current[Math.min(idx, current.length - 1)];
+    openSubagentInspector(nextSid);
+    return;
+  }
+  state.selectedSubagentId = '';
+  const openFiles = getOpenedFilesForThread(ws, data.selected, data.filesData);
+  if (openFiles.length > 0) {
+    const nextFile = openFiles.find(f => f.key === state.previewFile) || openFiles[openFiles.length - 1];
+    openFilePreview(nextFile.key);
+    return;
+  }
+  closeFilePreview();
+}
+
 function closeFilePreview(opts = {}) {
-  if (!state.previewFile) return;
+  if (!state.inspectorMode && !state.previewFile && !state.selectedSubagentId) return;
   clearPreviewCloseCleanup();
   const stage = document.getElementById('actStage');
   const pane = document.getElementById('panePreview');
   const inner = document.getElementById('previewInner');
 
+  const wsNow = activeWs();
+  if (wsNow && state.selectedThreadId) {
+    const scope = inspectorScopeKey(wsNow, state.selectedThreadId);
+    state.openPreviewFiles.delete(scope);
+    state.openSubagentIds.delete(scope);
+  }
+  state.inspectorMode = '';
   state.previewFile = '';
+  state.selectedSubagentId = '';
+  state.subagentReturnId = '';
   state.previewExpanded = false;
   lastPreviewRenderSig = '';
   syncActivePreviewRows();
+  document.querySelectorAll('.sub-item.active').forEach(b => b.classList.remove('active'));
 
   if (!stage || !pane || !inner) return;
   pane.setAttribute('aria-hidden', 'true');
@@ -5243,7 +6241,7 @@ function closeFilePreview(opts = {}) {
 
   const finalizeClose = () => {
     clearPreviewCloseCleanup();
-    if (!state.previewFile) {
+    if (!state.inspectorMode) {
       inner.innerHTML = '';
       inner.style.minWidth = '';
     }
@@ -5264,7 +6262,7 @@ function bindResizer() {
   const inner = document.getElementById('previewInner');
   if (!handle || !stage || !pane) return;
   handle.onmousedown = (e) => {
-    if (!state.previewFile || !pane.classList.contains('is-open')) return;
+    if (!state.inspectorMode || !pane.classList.contains('is-open')) return;
     e.preventDefault();
     closeAllMenusInPlace();
     clearPreviewCloseCleanup();
@@ -5312,7 +6310,16 @@ function render(opts = {}) {
     if (tab === 'activity') {
       bindStreamScrollTracking();
       bindResizer();
-      if (opts.animatePreviewEnter && state.previewFile) {
+      if (state.inspectorMode === 'file' && state.previewFile) {
+        const res = getCurrentThreadFilesData();
+        if (res && res.data.activePreviewFile) {
+          hydrateHtmlPreviewFrames(res.ws, res.data.filesData);
+          if (!res.data.activePreviewFile.fullLoaded) {
+            void ensureFilePreviewContent(res.ws, res.data.activePreviewFile);
+          }
+        }
+      }
+      if (opts.animatePreviewEnter && state.inspectorMode) {
         const stage = document.getElementById('actStage');
         const pane = document.getElementById('panePreview');
         const inner = document.getElementById('previewInner');
@@ -5323,13 +6330,13 @@ function render(opts = {}) {
               : Math.max(Math.min(360, stage.clientWidth * 0.52), stage.clientWidth * (state.previewWidthPct / 100));
             inner.style.minWidth = `${Math.round(targetW)}px`;
             previewCloseTimer = setTimeout(() => {
-              if (state.previewFile && inner) inner.style.minWidth = '';
+              if (state.inspectorMode && inner) inner.style.minWidth = '';
               previewCloseTimer = null;
             }, 340);
           }
           void pane.offsetWidth;
           requestAnimationFrame(() => {
-            if (state.tab === 'activity' && state.previewFile) {
+            if (state.tab === 'activity' && state.inspectorMode) {
               pane.setAttribute('aria-hidden', 'false');
               stage.classList.add('has-preview');
               pane.classList.add('is-open');
@@ -6083,7 +7090,7 @@ function updateFilteredActivityDom(opts = {}) {
   }
 
   const headEl = document.getElementById('activityStageHead');
-  if (headEl) headEl.innerHTML = renderActivityStageHeadHtml(ws, data.selected, true, source.length, filtered.length);
+  if (headEl) headEl.innerHTML = renderActivityStageHeadHtml(ws, data.selected, true, source.length, filtered.length, data.filesData.list.length);
 
   const stageEl = document.getElementById('actStage');
   const streamPaneEl = document.getElementById('streamPane');
@@ -6097,6 +7104,9 @@ function updateFilteredActivityDom(opts = {}) {
         if (data.previewSig !== lastPreviewRenderSig) {
           previewInnerEl.innerHTML = data.previewInnerHtml;
           lastPreviewRenderSig = data.previewSig;
+          if (state.inspectorMode === 'file') {
+            hydrateHtmlPreviewFrames(ws, data.filesData);
+          }
         }
         previewPaneEl.style.setProperty('--preview-w', `${state.previewWidthPct}%`);
         previewPaneEl.setAttribute('aria-hidden', 'false');
@@ -6370,7 +7380,10 @@ async function handleAppActionClick(e) {
       const model = buildThreadModel(filterActivities(source, ws), ws, { includeEmpty: !hasFilter, query: state.actFilterQuery });
       if (!model.threadsById.has(state.selectedThreadId)) {
         state.selectedThreadId = model.allThreads[0]?.id || '';
+        state.inspectorMode = '';
         state.previewFile = '';
+        state.selectedSubagentId = '';
+        state.subagentReturnId = '';
         state.previewExpanded = false;
         lastPreviewRenderSig = '';
       }
@@ -6435,13 +7448,107 @@ async function handleAppActionClick(e) {
   }
   if (action === 'open-file-preview' && fileKey) {
     e.stopPropagation();
-    openFilePreview(fileKey, { threadId: thread || '' });
+    const subScope = el.closest('[data-subagent-scope]');
+    const fromSubagent = subScope ? (subScope.dataset.subagentScope || '') : '';
+    openFilePreview(fileKey, {
+      threadId: thread || '',
+      rawPath: el.dataset.rawPath || '',
+      fromSubagent
+    });
+    return;
+  }
+  if (action === 'open-subagent') {
+    e.stopPropagation();
+    openSubagentInspector(el.dataset.subagentId || '');
+    return;
+  }
+  if (action === 'toggle-sub-panel') {
+    e.stopPropagation();
+    const pk = el.dataset.panelKey || '';
+    if (pk) {
+      if (state.collapsedSubPanels.has(pk)) state.collapsedSubPanels.delete(pk);
+      else state.collapsedSubPanels.add(pk);
+      updateFilteredActivityDom();
+    }
+    return;
+  }
+  if (action === 'set-sub-detail-tab') {
+    const nextTab = el.dataset.tab || 'steps';
+    if (state.subagentDetailTab === nextTab) return;
+    state.subagentDetailTab = nextTab;
+    updatePreviewPaneDOM();
+    return;
+  }
+  if (action === 'close-file-tab' && fileKey) {
+    e.stopPropagation();
+    closeOpenedFileTab(fileKey);
+    return;
+  }
+  if (action === 'close-subagent-tab') {
+    e.stopPropagation();
+    closeOpenedSubagentTab(el.dataset.subagentId || '');
+    return;
+  }
+  if (action === 'switch-inspector-mode') {
+    const nextMode = el.dataset.mode || '';
+    const res = getCurrentThreadFilesData();
+    if (!res || !res.data.selected) return;
+    if (nextMode === 'subagent') {
+      const openSubs = getOpenedSubagentsForThread(res.ws, res.data.selected);
+      if (!openSubs.length) return;
+      const targetSub = openSubs.find(s => s.id === state.selectedSubagentId) || openSubs[openSubs.length - 1];
+      openSubagentInspector(targetSub.id);
+    } else if (nextMode === 'file') {
+      const openFiles = getOpenedFilesForThread(res.ws, res.data.selected, res.data.filesData);
+      if (!openFiles.length) return;
+      const targetFile = openFiles.find(f => f.key === state.previewFile) || openFiles[openFiles.length - 1];
+      openFilePreview(targetFile.key, { preserveReturn: true });
+    }
+    return;
+  }
+  if (action === 'return-to-subagent') {
+    const sid = el.dataset.subagentId || state.subagentReturnId || '';
+    if (sid) openSubagentInspector(sid);
+    return;
+  }
+  if (action === 'open-inspector-files') {
+    const res = getCurrentThreadFilesData();
+    const firstFile = res && res.data.filesData && res.data.filesData.list[0];
+    if (firstFile) openFilePreview(state.previewFile && res.data.filesData.byKey.has(state.previewFile) ? state.previewFile : firstFile.key);
+    return;
+  }
+  if (action === 'retry-file-preview' && fileKey) {
+    const res = getCurrentThreadFilesData();
+    const f = res && res.data.filesData.byKey.get(fileKey);
+    if (res && f) void ensureFilePreviewContent(res.ws, f, true);
     return;
   }
   if (action === 'set-preview-mode' && mode) {
     if (state.previewMode === mode) return;
     state.previewMode = mode;
+    state.previewModeManual = true;
     updatePreviewPaneDOM();
+    const res = getCurrentThreadFilesData();
+    const f = res && state.previewFile ? res.data.filesData.byKey.get(state.previewFile) : null;
+    if (res && f && !f.fullLoaded) void ensureFilePreviewContent(res.ws, f);
+    return;
+  }
+  if (action === 'open-html-new-tab') {
+    const res = getCurrentThreadFilesData();
+    const targetKey = fileKey || state.previewFile;
+    const f = res && targetKey ? res.data.filesData.byKey.get(targetKey) : null;
+    if (!res || !f) return;
+    const assetUrl = buildPreviewAssetUrl(res.ws, f.rawPath || f.displayPath);
+    if (assetUrl) {
+      window.open(assetUrl, '_blank', 'noopener');
+      return;
+    }
+    if (f.rawText) {
+      const blob = new Blob([f.rawText], { type: 'text/html;charset=utf-8' });
+      const blobUrl = URL.createObjectURL(blob);
+      window.open(blobUrl, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    }
     return;
   }
   if (action === 'set-preview-vp' && vp) {
@@ -6461,7 +7568,7 @@ async function handleAppActionClick(e) {
     return;
   }
   if (action === 'toggle-preview-expand') {
-    if (!state.previewFile) return;
+    if (!state.inspectorMode) return;
     state.previewExpanded = !state.previewExpanded;
     const stage = document.getElementById('actStage');
     const pane = document.getElementById('panePreview');
@@ -6491,7 +7598,10 @@ async function handleAppActionClick(e) {
     state.expandedThoughts.clear();
     state.collapsedThoughts.clear();
     state.selectedThreadId = '';
+    state.inspectorMode = '';
     state.previewFile = '';
+    state.selectedSubagentId = '';
+    state.subagentReturnId = '';
     state.previewExpanded = false;
     lastPreviewRenderSig = '';
     state.actFilterQuery = '';
@@ -6680,13 +7790,16 @@ async function handleAppActionClick(e) {
     const needTabSwitch = state.tab !== 'activity';
     const switchingThread = state.selectedThreadId !== thread;
     if (!needTabSwitch && !switchingThread) {
-      if (state.previewFile) closeFilePreview();
+      if (state.inspectorMode || state.previewFile) closeFilePreview();
       return;
     }
     state.tab = 'activity';
     state.selectedThreadId = thread;
     if (switchingThread) {
+      state.inspectorMode = '';
       state.previewFile = '';
+      state.selectedSubagentId = '';
+      state.subagentReturnId = '';
       state.previewExpanded = false;
       lastPreviewRenderSig = '';
     }
@@ -6711,7 +7824,10 @@ async function handleAppActionClick(e) {
   if (action === 'close-thread') {
     closeAllMenusInPlace();
     state.selectedThreadId = '';
+    state.inspectorMode = '';
     state.previewFile = '';
+    state.selectedSubagentId = '';
+    state.subagentReturnId = '';
     state.previewExpanded = false;
     lastPreviewRenderSig = '';
     state.focusCallId = '';
@@ -7136,7 +8252,7 @@ document.addEventListener('keydown', (e) => {
     state.editingLease = null;
     state.editingThreadId = null;
     renderOverlay();
-  } else if (e.key === 'Escape' && state.tab === 'activity' && state.previewFile) {
+  } else if (e.key === 'Escape' && state.tab === 'activity' && (state.inspectorMode || state.previewFile)) {
     closeFilePreview();
   } else if (e.key === 'Enter' && state.overlay && e.target && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') {
     e.preventDefault();

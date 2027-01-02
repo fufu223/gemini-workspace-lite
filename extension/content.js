@@ -3,12 +3,14 @@
 
   const DEBOUNCE_MS = 380;
   const URL_POLL_MS = 1000;
-  const STREAM_SETTLE_MS = 2200;
+  const STREAM_SETTLE_MS = 1800;
+  const CONTENT_STREAM_WINDOW_MS = 1600;
 
   let enabled = true;
   let lastUrl = location.href;
   let lastHash = "";
-  let lastMutationAt = 0;
+  let lastContentSig = "";
+  let lastContentChangeAt = 0;
   let debounceTimer = null;
   let settleTimer = null;
 
@@ -332,16 +334,26 @@
     return { thoughtsText, assistantText };
   }
 
-  function isResponseStreaming(respEl) {
+  function hasCompletedResponseActions(respEl) {
+    if (!respEl) return false;
+    const actionEl = respEl.querySelector(
+      "message-actions, response-actions, feedback-buttons, .response-footer button[aria-label*='Copy' i], .response-footer button[aria-label*='复制'], button[aria-label*='Good response' i], button[aria-label*='Redo' i], button[aria-label*='重新生成']"
+    );
+    return Boolean(actionEl && actionEl.offsetParent !== null);
+  }
+
+  function isResponseStreaming(respEl, hasFreshContentChange) {
     const stopBtn = document.querySelector(
       "button[aria-label*='Stop' i], button[aria-label*='停止'], [data-test-id='stop-button']",
     );
-    if (stopBtn && stopBtn.offsetParent !== null) return true;
-    if (respEl) {
+    if (stopBtn && stopBtn.offsetParent !== null && !stopBtn.disabled) return true;
+    const hasDoneActions = hasCompletedResponseActions(respEl);
+    if (respEl && !hasDoneActions) {
       if (respEl.getAttribute("aria-busy") === "true") return true;
       if (respEl.querySelector("[aria-busy='true'], .loading-indicator, .response-streaming")) return true;
     }
-    return Date.now() - lastMutationAt < 1400;
+    if (hasDoneActions) return false;
+    return Boolean(hasFreshContentChange && (Date.now() - lastContentChangeAt < CONTENT_STREAM_WINDOW_MS));
   }
 
   function extractTurns() {
@@ -349,62 +361,64 @@
       document.querySelectorAll("div.conversation-container, [data-test-id='conversation-turn']"),
     );
     const turns = [];
+    const rawItems = [];
 
     if (turnContainers.length) {
-      turnContainers.forEach((box, idx) => {
+      turnContainers.forEach((box) => {
         const q = box.querySelector("user-query, [data-test-id='user-query']");
         const r = box.querySelector("model-response, [data-test-id='model-response']");
         const userText = extractUserText(q);
         const { thoughtsText, assistantText } = extractModelParts(r);
         if (!userText && !thoughtsText && !assistantText) return;
-        const isLast = idx === turnContainers.length - 1;
-        turns.push({
-          turnIndex: turns.length,
-          userText,
-          thoughtsText,
-          assistantText,
-          streaming: isLast && isResponseStreaming(r),
-        });
+        rawItems.push({ userText, thoughtsText, assistantText, respEl: r });
       });
-      if (turns.length) return turns;
     }
 
-    // Fallback: pair standalone user-query and model-response elements in document order
-    const nodes = Array.from(document.querySelectorAll("user-query, model-response"));
-    let current = null;
-    for (let i = 0; i < nodes.length; i++) {
-      const el = nodes[i];
-      const tag = el.tagName.toLowerCase();
-      if (tag === "user-query") {
-        const userText = extractUserText(el);
-        current = {
-          turnIndex: turns.length,
-          userText,
-          thoughtsText: "",
-          assistantText: "",
-          streaming: false,
-        };
-        turns.push(current);
-      } else if (tag === "model-response") {
-        const { thoughtsText, assistantText } = extractModelParts(el);
-        const isLast = i === nodes.length - 1;
-        if (!current || current.assistantText) {
-          current = {
-            turnIndex: turns.length,
-            userText: "",
-            thoughtsText,
-            assistantText,
-            streaming: isLast && isResponseStreaming(el),
-          };
-          turns.push(current);
-        } else {
-          current.thoughtsText = thoughtsText;
-          current.assistantText = assistantText;
-          current.streaming = isLast && isResponseStreaming(el);
+    if (!rawItems.length) {
+      // Fallback: pair standalone user-query and model-response elements in document order
+      const nodes = Array.from(document.querySelectorAll("user-query, model-response"));
+      let current = null;
+      for (let i = 0; i < nodes.length; i++) {
+        const el = nodes[i];
+        const tag = el.tagName.toLowerCase();
+        if (tag === "user-query") {
+          const userText = extractUserText(el);
+          current = { userText, thoughtsText: "", assistantText: "", respEl: null };
+          rawItems.push(current);
+        } else if (tag === "model-response") {
+          const { thoughtsText, assistantText } = extractModelParts(el);
+          if (!current || current.assistantText) {
+            current = { userText: "", thoughtsText, assistantText, respEl: el };
+            rawItems.push(current);
+          } else {
+            current.thoughtsText = thoughtsText;
+            current.assistantText = assistantText;
+            current.respEl = el;
+          }
         }
       }
     }
-    return turns.filter((t) => Boolean(t.userText || t.thoughtsText || t.assistantText));
+
+    const filtered = rawItems.filter((t) => Boolean(t.userText || t.thoughtsText || t.assistantText));
+    const last = filtered[filtered.length - 1];
+    const contentSig = last ? `${filtered.length}:${last.thoughtsText.length}:${last.assistantText.length}:${last.assistantText.slice(-40)}` : "";
+    const hasFreshContentChange = Boolean(contentSig && contentSig !== lastContentSig);
+    if (hasFreshContentChange) {
+      lastContentSig = contentSig;
+      lastContentChangeAt = Date.now();
+    }
+
+    filtered.forEach((item, idx) => {
+      const isLast = idx === filtered.length - 1;
+      turns.push({
+        turnIndex: idx,
+        userText: item.userText,
+        thoughtsText: item.thoughtsText,
+        assistantText: item.assistantText,
+        streaming: isLast && isResponseStreaming(item.respEl, Date.now() - lastContentChangeAt < CONTENT_STREAM_WINDOW_MS),
+      });
+    });
+    return turns;
   }
 
   function fastHash(str) {
@@ -443,7 +457,6 @@
 
   function scheduleSync() {
     if (!enabled) return;
-    lastMutationAt = Date.now();
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
       debounceTimer = null;

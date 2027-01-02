@@ -1306,6 +1306,44 @@
     font-size:13px;line-height:1.68;color:var(--text-secondary);
     overflow-wrap:anywhere;
   }
+  /* Codex Unified Work Fold (merges thought + tool steps into "已工作 Xm >" once done) */
+  .work-fold{
+    display:flex;flex-direction:column;gap:4px;min-width:0;
+  }
+  .work-fold-toggle{
+    display:inline-flex;align-items:center;gap:6px;align-self:flex-start;
+    padding:4px 10px 4px 2px;border-radius:8px;
+    font-size:13px;font-weight:500;color:var(--text-muted);
+    transition:color .14s var(--ease),background .14s var(--ease),padding .14s var(--ease);
+  }
+  .work-fold-toggle:hover{
+    color:var(--text-heading);background:rgba(28,42,37,.045);padding-left:8px;
+  }
+  .work-fold-sub{
+    font-size:12px;color:var(--text-muted);opacity:.76;font-weight:400;
+  }
+  .work-fold-chev{
+    display:inline-grid;place-items:center;width:14px;height:14px;
+    transition:transform .16s var(--ease);
+  }
+  .work-fold-chev svg{width:13px;height:13px;stroke-width:1.8}
+  .work-fold.open .work-fold-chev{transform:rotate(90deg)}
+  .work-fold-body{
+    display:flex;flex-direction:column;gap:8px;min-width:0;
+    margin:2px 0 6px 6px;padding:6px 0 6px 14px;
+    border-left:2px solid rgba(31,107,84,.16);
+  }
+  .work-thought-box{
+    padding:8px 11px;border-radius:10px;
+    background:rgba(243,238,229,.52);
+    border:1px solid rgba(28,42,37,.07);
+    font-size:13px;line-height:1.66;color:var(--text-secondary);
+    overflow-wrap:anywhere;
+  }
+  .work-thought-label{
+    font-size:11px;font-weight:600;color:var(--text-muted);
+    margin-bottom:4px;letter-spacing:.02em;
+  }
   .assistant-prose{
     position:relative;
     display:flex;flex-direction:column;gap:6px;min-width:0;
@@ -2317,6 +2355,8 @@ const state = {
   collapsedChildren: new Set(),
   expandedThoughts: new Set(),
   collapsedThoughts: new Set(),
+  expandedWorkFolds: new Set(),
+  collapsedWorkFolds: new Set(),
   activityLog: { wsId: '', items: [], mirrorTurns: [], loaded: false, loading: false, error: '' },
   mirrorCache: new Map(),
   mirrorSetup: { loading: false, error: '', mirrorToken: '', consoleUrl: '', extensionDir: '', revealed: false },
@@ -3048,40 +3088,8 @@ const buildThreadModel = (list, ws, opts = {}) => {
       }
     }
 
-    // Detect concurrent multi-session subagents inside a main thread (overlapping within 5 min).
+    // Only show real backend-tracked subagents (kind === 'subagent'); never guess from rotating MCP session IDs.
     for (const thr of mainThreads) {
-      const bySess = new Map();
-      for (const it of thr.items) {
-        const s = String(it.session || '').trim();
-        if (!s || s === 'stateless') continue;
-        let bucket = bySess.get(s);
-        if (!bucket) {
-          bucket = { session: s, items: [], minTs: Infinity, maxTs: 0, live: false };
-          bySess.set(s, bucket);
-        }
-        const ts = Date.parse(it.createdAt) || 0;
-        if (ts > 0 && ts < bucket.minTs) bucket.minTs = ts;
-        if (ts > bucket.maxTs) bucket.maxTs = ts;
-        if (isLiveActivity(it)) bucket.live = true;
-        bucket.items.push(it);
-      }
-      if (bySess.size >= 2) {
-        const sessList = [...bySess.values()].sort((a, b) => a.minTs - b.minTs);
-        const primary = sessList[0];
-        const OVERLAP_MS = 5 * 60 * 1000;
-        let subIdx = 1;
-        for (let i = 1; i < sessList.length; i++) {
-          const cur = sessList[i];
-          const overlaps = cur.live || (cur.minTs <= primary.maxTs + OVERLAP_MS && cur.maxTs >= primary.minTs - OVERLAP_MS);
-          if (!overlaps) continue;
-          const label = (ws ? sessionLabelOf(ws, cur.session) : '') || `子代理 #${subIdx}`;
-          const firstIntent = cur.items.find(x => x.intent)?.intent || '';
-          thr.subagents.push(
-            buildSubagentSummary(`sess:${cur.session}`, firstIntent ? `${label} · ${firstIntent}` : label, '并行会话', cur.items, cur.live, thr.id)
-          );
-          subIdx += 1;
-        }
-      }
       thr.subagents.sort((a, b) => (b.running ? 1 : 0) - (a.running ? 1 : 0) || b.stepCount - a.stepCount);
       thr.subagentCount = thr.subagents.length;
       thr.runningSubagents = thr.subagents.filter(s => s.running).length;
@@ -4082,6 +4090,26 @@ const buildCodexTurns = (items) => {
   return turns;
 };
 
+const FRONTEND_STREAM_STALE_MS = 14_000;
+
+const isMirrorTurnActivelyStreaming = (mt, nowMs = Date.now()) => {
+  if (!mt || !mt.streaming) return false;
+  const updMs = Date.parse(mt.updatedAt || mt.startedAt || '');
+  if (Number.isFinite(updMs) && updMs > 0 && (nowMs - updMs) > FRONTEND_STREAM_STALE_MS) return false;
+  return true;
+};
+
+const formatWorkedDuration = (ms) => {
+  const n = Number(ms) || 0;
+  if (n <= 0) return '';
+  if (n < 1000) return '<1s';
+  const totalSec = Math.round(n / 1000);
+  if (totalSec < 60) return `${totalSec}s`;
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return s > 0 ? `${m}m ${s}s` : `${m}m`;
+};
+
 const buildHybridTurns = (thr, mirrorTurns) => {
   const items = Array.isArray(thr && thr.items) ? thr.items : [];
   const mTurns = (Array.isArray(mirrorTurns) ? mirrorTurns : [])
@@ -4090,12 +4118,13 @@ const buildHybridTurns = (thr, mirrorTurns) => {
 
   if (!mTurns.length) return buildCodexTurns(items);
 
-  const buckets = mTurns.map(mt => ({
+  const nowMs = Date.now();
+  const buckets = mTurns.map((mt, idx) => ({
     prompt: mt.userText || '',
     promptAt: mt.startedAt || mt.updatedAt || '',
     thoughtsText: mt.thoughtsText || '',
     assistantText: mt.assistantText || '',
-    streaming: Boolean(mt.streaming),
+    streaming: idx === mTurns.length - 1 && isMirrorTurnActivelyStreaming(mt, nowMs),
     startedMs: Date.parse(mt.startedAt || mt.updatedAt) || 0,
     updatedMs: Date.parse(mt.updatedAt || mt.startedAt) || 0,
     items: []
@@ -4343,38 +4372,44 @@ const extractDeliverablesForTurn = (ws, turn, filesData, previewLookup) => {
       }
     }
   }
-  // 2. Files explicitly referenced in mirrored assistantText (backticks or deliverable paths)
+  // 2. Explicit browser-mirrored deliverable footer line (e.g. "交付文件：`foo.html`") only —
+  // never scrape casual filename mentions from general prose discussion.
   const text = String(turn.assistantText || '');
   if (text) {
-    const fileRe = /`([^`\n]+\.(?:html?|md|markdown|tsx?|jsx?|css|json|py|sql|ya?ml|txt|csv|svg))`|(?:^|[\s（(：:])([A-Za-z0-9_./-]+\.(?:html?|md|markdown|tsx?|jsx?|css|json|py|sql))\b/gi;
-    let m;
-    while ((m = fileRe.exec(text)) !== null) {
-      const rawCandidate = String(m[1] || m[2] || '').trim();
-      if (!rawCandidate || /^https?:\/\//i.test(rawCandidate) || rawCandidate.length > 180) continue;
-      const normKey = rawCandidate.replaceAll('\\', '/').replace(/^\.\/+/, '').toLowerCase();
-      let matched = (previewLookup && (previewLookup.get(normKey) || previewLookup.get(baseNameOf(normKey).toLowerCase()))) || null;
-      if (!matched && filesData && Array.isArray(filesData.list)) {
-        matched = filesData.list.find(f => {
-          const fk = String(f.key || '').toLowerCase();
-          const fd = String(f.displayPath || '').replaceAll('\\', '/').toLowerCase();
-          return fk === normKey || fk.endsWith('/' + normKey) || fd.endsWith('/' + normKey);
-        }) || null;
+    const explicitLineRe = /(?:^|\n)\s*交付文件[：:]\s*([^\n]+)/g;
+    let lineMatch;
+    while ((lineMatch = explicitLineRe.exec(text)) !== null) {
+      const lineBody = lineMatch[1] || '';
+      const chipRe = /`([^`\n]+\.(?:html?|md|markdown|tsx?|jsx?|css|json|py|sql|ya?ml|txt|csv|svg|pdf|docx?|xlsx?|pptx?))`/gi;
+      let m;
+      while ((m = chipRe.exec(lineBody)) !== null) {
+        const rawCandidate = String(m[1] || '').trim();
+        if (!rawCandidate || /^https?:\/\//i.test(rawCandidate) || rawCandidate.length > 180) continue;
+        const normKey = rawCandidate.replaceAll('\\', '/').replace(/^\.\/+/, '').toLowerCase();
+        let matched = (previewLookup && (previewLookup.get(normKey) || previewLookup.get(baseNameOf(normKey).toLowerCase()))) || null;
+        if (!matched && filesData && Array.isArray(filesData.list)) {
+          matched = filesData.list.find(f => {
+            const fk = String(f.key || '').toLowerCase();
+            const fd = String(f.displayPath || '').replaceAll('\\', '/').toLowerCase();
+            return fk === normKey || fk.endsWith('/' + normKey) || fd.endsWith('/' + normKey);
+          }) || null;
+        }
+        if (matched) {
+          pushFile(matched);
+        } else {
+          const norm = normalizeFilePreviewKey(rawCandidate, ws);
+          pushFile({
+            key: norm.key,
+            name: baseNameOf(norm.displayPath) || norm.displayPath,
+            displayPath: norm.displayPath,
+            rawPath: norm.rawPath,
+            kind: detectPreviewKind(norm.displayPath),
+            added: 0,
+            removed: 0
+          });
+        }
+        if (out.length >= 6) break;
       }
-      if (matched) {
-        pushFile(matched);
-      } else if (m[1] || rawCandidate.includes('/') || /\.html?$/i.test(rawCandidate) || /\.md$/i.test(rawCandidate)) {
-        const norm = normalizeFilePreviewKey(rawCandidate, ws);
-        pushFile({
-          key: norm.key,
-          name: baseNameOf(norm.displayPath) || norm.displayPath,
-          displayPath: norm.displayPath,
-          rawPath: norm.rawPath,
-          kind: detectPreviewKind(norm.displayPath),
-          added: 0,
-          removed: 0
-        });
-      }
-      if (out.length >= 6) break;
     }
   }
   // Prioritize HTML & Markdown deliverables first
@@ -4451,6 +4486,7 @@ const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter, filesDa
     ? turns.map((turn, turnIdx) => {
         const hasSteps = Array.isArray(turn.items) && turn.items.length > 0;
         const hasRunningSteps = hasSteps && turn.items.some(it => it && (it.status === 'running' || it.status === 'pending'));
+        const turnActive = Boolean(turn.streaming || hasRunningSteps);
         const promptHtml = turn.prompt ? `
           <div class="prompt-row">
             <div class="prompt-bubble">${esc(turn.prompt)}</div>
@@ -4459,32 +4495,58 @@ const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter, filesDa
               <button type="button" class="prompt-copy" data-action="copy-prompt-text" data-text="${esc(turn.prompt)}" title="复制原话" aria-label="复制原话">${icon('copy')}</button>
             </div>
           </div>` : '';
-        const thoughtKey = `${ws.id}:${thr.id}:${turnIdx}`;
-        const autoOpenThought = Boolean(turn.streaming && !turn.assistantText);
-        const thoughtOpen = autoOpenThought
-          ? !state.collapsedThoughts.has(thoughtKey)
-          : state.expandedThoughts.has(thoughtKey);
-        const thoughtHtml = turn.thoughtsText ? `
-          <div class="thought-row${thoughtOpen ? ' open' : ''}">
-            <button type="button" class="thought-toggle" data-action="toggle-thought" data-thought-key="${esc(thoughtKey)}" data-auto-open="${autoOpenThought ? '1' : '0'}" aria-expanded="${thoughtOpen}">
-              ${icon(thoughtOpen ? 'chevronDown' : 'chevronRight')}
-              ${autoOpenThought
-                ? '<span class="wave-dots sm" aria-hidden="true"><i></i><i></i><i></i></span><span class="wait-shimmer-txt">正在深度思考…</span>'
-                : '<span>思考过程</span>'}
-            </button>
-            ${thoughtOpen ? `<div class="thought-body md-body">${renderMarkdown(turn.thoughtsText, autoOpenThought, previewLookup)}</div>` : ''}
+
+        const workKey = `${ws.id}:${thr.id}:${turnIdx}`;
+        const hasWorkContent = Boolean(turn.thoughtsText || hasSteps);
+        // Open live while thinking/running tools before reply completes; collapse cleanly into Codex "已工作 Xm >" once done
+        const autoOpenWork = Boolean((turn.streaming && !turn.assistantText) || hasRunningSteps);
+        const workOpen = autoOpenWork
+          ? !state.collapsedWorkFolds.has(workKey)
+          : state.expandedWorkFolds.has(workKey);
+
+        const stepsDurationMs = hasSteps
+          ? turn.items.reduce((acc, it) => acc + (Number(it.durationMs) || 0), 0)
+          : 0;
+        const spanMs = (turn.startedMs > 0 && turn.updatedMs > turn.startedMs && (turn.updatedMs - turn.startedMs) < 3_600_000)
+          ? (turn.updatedMs - turn.startedMs)
+          : 0;
+        const workedLabel = formatWorkedDuration(Math.max(stepsDurationMs, spanMs));
+        const metaParts = [];
+        if (turn.thoughtsText) metaParts.push('思考');
+        if (hasSteps) metaParts.push(`${turn.items.length} 步`);
+        const workSubSummary = metaParts.length ? `· ${metaParts.join(' + ')}` : '';
+        const liveWorkText = hasRunningSteps
+          ? '正在执行工具…'
+          : (turn.thoughtsText ? '正在深度思考…' : '正在处理…');
+
+        const innerThoughtHtml = turn.thoughtsText ? `
+          <div class="work-thought-box">
+            <div class="work-thought-label">思考过程</div>
+            <div class="md-body">${renderMarkdown(turn.thoughtsText, Boolean(turn.streaming && !turn.assistantText), previewLookup)}</div>
           </div>` : '';
         const stepsHtml = hasSteps ? `
           <div class="turn-steps">
             ${turn.items.map(item => activityCardHtml(ws, item, { childrenMap, depth: 0, focus: state.focusCallId === (item.callId || item.id), allowInlineOutput: true })).join('')}
           </div>` : '';
+
+        const workFoldHtml = hasWorkContent ? `
+          <div class="work-fold${workOpen ? ' open' : ''}" data-work-key="${esc(workKey)}">
+            <button type="button" class="work-fold-toggle" data-action="toggle-work-fold" data-work-key="${esc(workKey)}" data-auto-open="${autoOpenWork ? '1' : '0'}" aria-expanded="${workOpen}">
+              ${autoOpenWork
+                ? `<span class="wave-dots sm" aria-hidden="true"><i></i><i></i><i></i></span><span class="wait-shimmer-txt">${liveWorkText}</span>`
+                : `<span>${workedLabel ? `已工作 ${esc(workedLabel)}` : '已工作'}</span>${workSubSummary ? `<span class="work-fold-sub">${esc(workSubSummary)}</span>` : ''}`}
+              <span class="work-fold-chev">${icon('chevronRight')}</span>
+            </button>
+            ${workOpen ? `<div class="work-fold-body">${innerThoughtHtml}${stepsHtml}</div>` : ''}
+          </div>` : '';
+
         const deliverables = turn.assistantText ? extractDeliverablesForTurn(ws, turn, filesData, previewLookup) : [];
         const deliverablesHtml = renderDeliverablesHtml(deliverables);
         const subPanelHere = (turnIdx === turns.length - 1) ? renderSubagentPanelHtml(ws, thr) : '';
         const waitLabel = hasRunningSteps
           ? '工具执行中，等待结果返回…'
           : (hasSteps ? '工具结果已回传，等待模型整理回复…' : '等待模型响应…');
-        const waitSessionHtml = (turn.streaming && !turn.assistantText && !turn.thoughtsText) ? `
+        const waitSessionHtml = (turn.streaming && !turn.assistantText && !turn.thoughtsText && !hasRunningSteps) ? `
           <div class="wait-session-pill" role="status" aria-live="polite">
             <span class="wave-dots" aria-hidden="true"><i></i><i></i><i></i></span>
             <span class="wait-shimmer-txt">${waitLabel}</span>
@@ -4501,9 +4563,8 @@ const buildStreamPaneInnerHtml = (ws, thr, childrenMap, hasActiveFilter, filesDa
         return `
           <div class="turn-block" data-turn-idx="${turnIdx}">
             ${promptHtml}
-            ${thoughtHtml}
+            ${workFoldHtml}
             ${subPanelHere}
-            ${stepsHtml}
             ${waitSessionHtml}
             ${replyHtml}
           </div>`;
@@ -6908,6 +6969,7 @@ function handleSseEvent(raw) {
     }
     const cur = activeWs();
     if (cur && cur.id === workspaceId) refreshActivitySurfaces({ stickBottom: true, fromSse: true });
+    scheduleMirrorStaleCheck(workspaceId);
   } else if (type === 'mirror' && workspaceId && payload) {
     const ws = state.workspaces.find(w => w.id === workspaceId);
     if (!ws) return;
@@ -6950,6 +7012,7 @@ function handleSseEvent(raw) {
     }
     const cur = activeWs();
     if (cur && cur.id === workspaceId) refreshActivitySurfaces({ stickBottom: true, fromSse: true });
+    scheduleMirrorStaleCheck(workspaceId);
   } else if (type === 'job' && workspaceId && payload) {
     const ws = state.workspaces.find(w => w.id === workspaceId);
     if (!ws) return;
@@ -7149,6 +7212,42 @@ function updateSidebarThreadsDom(ws) {
   sbEl.scrollTop = prevTop;
 }
 
+let mirrorStaleTimer = 0;
+
+function scheduleMirrorStaleCheck(workspaceId) {
+  if (mirrorStaleTimer) {
+    clearTimeout(mirrorStaleTimer);
+    mirrorStaleTimer = 0;
+  }
+  const turns = state.mirrorCache.get(workspaceId) || [];
+  if (!turns.some(t => t && t.streaming)) return;
+  mirrorStaleTimer = setTimeout(() => {
+    mirrorStaleTimer = 0;
+    const ws = state.workspaces.find(w => w.id === workspaceId);
+    if (!ws) return;
+    const nowMs = Date.now();
+    let changed = false;
+    const settleList = (list) => (Array.isArray(list) ? list.map(t => {
+      if (t && t.streaming && !isMirrorTurnActivelyStreaming(t, nowMs)) {
+        changed = true;
+        return { ...t, streaming: false };
+      }
+      return t;
+    }) : list);
+    const cached = state.mirrorCache.get(workspaceId);
+    if (cached) state.mirrorCache.set(workspaceId, settleList(cached));
+    if (state.activityLog.wsId === workspaceId && state.activityLog.loaded) {
+      state.activityLog.mirrorTurns = settleList(state.activityLog.mirrorTurns);
+    }
+    if (changed && Array.isArray(ws.threads)) {
+      const activeSet = new Set((state.mirrorCache.get(workspaceId) || []).filter(t => t && t.streaming).map(t => t.threadId));
+      ws.threads = ws.threads.map(thr => (thr.mirrorStreaming && !activeSet.has(thr.id)) ? { ...thr, mirrorStreaming: false } : thr);
+      const cur = activeWs();
+      if (cur && cur.id === workspaceId) refreshActivitySurfaces({ fromSse: true });
+    }
+  }, FRONTEND_STREAM_STALE_MS + 1000);
+}
+
 let pendingSseRefreshRaf = 0;
 let pendingSseRefreshOpts = null;
 let lastSidebarThreadsHtml = '';
@@ -7171,26 +7270,35 @@ function patchTurnBlockInPlace(curBlock, nextBlock) {
   };
 
   // Preserve exact child slot order when new slots appear mid-stream
-  const slotOrder = ['prompt-row', 'thought-row', 'subagent-panel', 'turn-steps', 'wait-session-pill', 'assistant-prose'];
+  const slotOrder = ['prompt-row', 'work-fold', 'subagent-panel', 'wait-session-pill', 'assistant-prose'];
 
   syncSlot('prompt-row');
-  syncSlot('thought-row', (cur, nxt) => {
+  syncSlot('work-fold', (cur, nxt) => {
     const curOpen = cur.classList.contains('open');
     const nxtOpen = nxt.classList.contains('open');
     if (curOpen !== nxtOpen) cur.classList.toggle('open', nxtOpen);
-    const curBtn = cur.querySelector('.thought-toggle');
-    const nxtBtn = nxt.querySelector('.thought-toggle');
+    const curBtn = cur.querySelector(':scope > .work-fold-toggle');
+    const nxtBtn = nxt.querySelector(':scope > .work-fold-toggle');
     if (curBtn && nxtBtn) {
       const curAuto = curBtn.getAttribute('data-auto-open');
       const nxtAuto = nxtBtn.getAttribute('data-auto-open');
       const curExp = curBtn.getAttribute('aria-expanded');
       const nxtExp = nxtBtn.getAttribute('aria-expanded');
-      if (curAuto !== nxtAuto || curExp !== nxtExp) {
+      if (curAuto !== nxtAuto) {
         curBtn.replaceWith(nxtBtn.cloneNode(true));
+      } else {
+        if (curExp !== nxtExp) curBtn.setAttribute('aria-expanded', nxtExp || 'false');
+        const curTxt = curBtn.querySelector('.wait-shimmer-txt');
+        const nxtTxt = nxtBtn.querySelector('.wait-shimmer-txt');
+        if (curTxt && nxtTxt) {
+          if (curTxt.textContent !== nxtTxt.textContent) curTxt.textContent = nxtTxt.textContent;
+        } else if (curBtn.innerHTML !== nxtBtn.innerHTML) {
+          curBtn.replaceWith(nxtBtn.cloneNode(true));
+        }
       }
     }
-    const curBody = cur.querySelector('.thought-body');
-    const nxtBody = nxt.querySelector('.thought-body');
+    const curBody = cur.querySelector(':scope > .work-fold-body');
+    const nxtBody = nxt.querySelector(':scope > .work-fold-body');
     if (curBody && nxtBody) {
       if (curBody.innerHTML !== nxtBody.innerHTML) curBody.innerHTML = nxtBody.innerHTML;
     } else if (curBody && !nxtBody) {
@@ -7201,7 +7309,6 @@ function patchTurnBlockInPlace(curBlock, nextBlock) {
     return true;
   });
   syncSlot('subagent-panel');
-  syncSlot('turn-steps');
   syncSlot('wait-session-pill', (cur, nxt) => {
     const curTxt = cur.querySelector('.wait-shimmer-txt');
     const nxtTxt = nxt.querySelector('.wait-shimmer-txt');
@@ -7892,6 +7999,8 @@ async function handleAppActionClick(e) {
     state.collapsedChildren.clear();
     state.expandedThoughts.clear();
     state.collapsedThoughts.clear();
+    state.expandedWorkFolds.clear();
+    state.collapsedWorkFolds.clear();
     state.selectedThreadId = '';
     state.inspectorMode = '';
     state.previewFile = '';
@@ -8056,6 +8165,19 @@ async function handleAppActionClick(e) {
     if (state.expandedActs.has(targetKey)) state.expandedActs.delete(targetKey);
     else state.expandedActs.add(targetKey);
     refreshActivitySurfaces();
+    return;
+  }
+  if (action === 'toggle-work-fold') {
+    const workKey = el.dataset.workKey || '';
+    if (!workKey) return;
+    if (autoOpen === '1') {
+      if (state.collapsedWorkFolds.has(workKey)) state.collapsedWorkFolds.delete(workKey);
+      else state.collapsedWorkFolds.add(workKey);
+    } else {
+      if (state.expandedWorkFolds.has(workKey)) state.expandedWorkFolds.delete(workKey);
+      else state.expandedWorkFolds.add(workKey);
+    }
+    updateFilteredActivityDom();
     return;
   }
   if (action === 'toggle-thought' && thoughtKey) {

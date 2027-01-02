@@ -4069,21 +4069,24 @@ const renderMarkdown = (rawMd, streaming = false, previewLookup = null) => {
 const normalizePromptForMatch = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
 
 const buildCodexTurns = (items) => {
+  const sorted = [...(Array.isArray(items) ? items : [])].sort((a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0));
   const turns = [];
   let cur = null;
   let lastTs = 0;
-  const LEGACY_GAP_MS = 5 * 60 * 1000;
-  for (const item of items) {
+  const TURN_GAP_MS = 90 * 1000;
+  for (const item of sorted) {
     const p = (item.userPrompt || '').trim();
     const ts = Date.parse(item.createdAt) || 0;
-    if (p && (!cur || cur.prompt !== p)) {
-      cur = { prompt: p, promptAt: item.createdAt || '', items: [item], thoughtsText: '', assistantText: '', streaming: false };
+    const isGap = Boolean(cur && ts > 0 && lastTs > 0 && (ts - lastTs) > TURN_GAP_MS);
+    if (p && (!cur || cur.prompt !== p || isGap)) {
+      cur = { prompt: p, promptAt: item.createdAt || '', startedMs: ts, updatedMs: ts, items: [item], thoughtsText: '', assistantText: '', streaming: false };
       turns.push(cur);
-    } else if (!cur || (!cur.prompt && !p && ts > 0 && lastTs > 0 && ts - lastTs > LEGACY_GAP_MS)) {
-      cur = { prompt: '', promptAt: item.createdAt || '', items: [item], thoughtsText: '', assistantText: '', streaming: false };
+    } else if (!cur || (!p && isGap)) {
+      cur = { prompt: '', promptAt: item.createdAt || '', startedMs: ts, updatedMs: ts, items: [item], thoughtsText: '', assistantText: '', streaming: false };
       turns.push(cur);
     } else {
       cur.items.push(item);
+      if (ts > cur.updatedMs) cur.updatedMs = ts;
     }
     if (ts > 0) lastTs = ts;
   }
@@ -4129,44 +4132,79 @@ const buildHybridTurns = (thr, mirrorTurns) => {
     updatedMs: Date.parse(mt.updatedAt || mt.startedAt) || 0,
     items: []
   }));
-  const preItems = [];
+  // Group MCP tool items into independent chronological turn-groups first so follow-up calls
+  // without userPrompt stay attached to their own turn and NEVER bleed into newer turns.
+  const mcpGroups = buildCodexTurns(items);
+  const preGroups = [];
+  let minBucketIdx = 0;
 
-  for (const item of items) {
-    const pNorm = normalizePromptForMatch(item.userPrompt);
+  for (const grp of mcpGroups) {
+    const gStart = grp.startedMs || (Date.parse(grp.promptAt) || 0);
+    const pNorm = normalizePromptForMatch(grp.prompt);
     let targetIdx = -1;
+
+    // 1. Match by prompt strictly forward from minBucketIdx, picking the closest-in-time bucket
     if (pNorm) {
-      for (let i = buckets.length - 1; i >= 0; i--) {
+      let bestScore = Infinity;
+      for (let i = minBucketIdx; i < buckets.length; i++) {
         const bNorm = normalizePromptForMatch(buckets[i].prompt);
         if (!bNorm) continue;
-        if (bNorm === pNorm || bNorm.includes(pNorm.slice(0, 32)) || pNorm.includes(bNorm.slice(0, 32))) {
+        const promptMatches = bNorm === pNorm
+          || (pNorm.length >= 6 && bNorm.includes(pNorm.slice(0, 32)))
+          || (bNorm.length >= 6 && pNorm.includes(bNorm.slice(0, 32)));
+        if (!promptMatches) continue;
+        const bStart = buckets[i].startedMs;
+        const dist = (gStart > 0 && bStart > 0) ? Math.abs(gStart - bStart) : (i - minBucketIdx) * 1000;
+        if (dist < bestScore) {
+          bestScore = dist;
           targetIdx = i;
-          break;
         }
       }
     }
-    if (targetIdx < 0) {
-      const ts = Date.parse(item.createdAt) || 0;
-      if (ts > 0 && buckets[0].startedMs > 0 && ts < buckets[0].startedMs - 60_000) {
-        preItems.push(item);
+
+    // 2. Fallback to strict chronological window matching (never dump old turns into the newest bucket)
+    if (targetIdx < 0 && gStart > 0) {
+      if (buckets[0].startedMs > 0 && gStart < buckets[0].startedMs - 60_000) {
+        preGroups.push(grp);
         continue;
       }
-      targetIdx = buckets.length - 1;
-      for (let i = 0; i < buckets.length; i++) {
+      for (let i = minBucketIdx; i < buckets.length; i++) {
         const curStart = buckets[i].startedMs;
         const nextStart = i + 1 < buckets.length ? buckets[i + 1].startedMs : Infinity;
-        if (ts >= curStart - 5000 && ts < nextStart - 5000) {
+        if (curStart > 0 && gStart >= curStart - 8_000 && gStart < nextStart - 8_000) {
           targetIdx = i;
           break;
         }
       }
+      if (targetIdx < 0) {
+        // Pick the closest bucket whose startedMs is <= gStart + 8s (avoid attributing old tools to a brand-new turn)
+        let closestIdx = -1;
+        let closestDist = Infinity;
+        for (let i = minBucketIdx; i < buckets.length; i++) {
+          const bStart = buckets[i].startedMs;
+          if (bStart <= 0) continue;
+          if (bStart <= gStart + 8_000) {
+            const d = Math.abs(gStart - bStart);
+            if (d < closestDist) {
+              closestDist = d;
+              closestIdx = i;
+            }
+          }
+        }
+        targetIdx = closestIdx;
+      }
     }
-    buckets[targetIdx].items.push(item);
+
+    if (targetIdx < 0) {
+      preGroups.push(grp);
+      continue;
+    }
+    buckets[targetIdx].items.push(...grp.items);
+    minBucketIdx = targetIdx;
   }
 
   const result = [];
-  if (preItems.length) {
-    result.push(...buildCodexTurns(preItems));
-  }
+  if (preGroups.length) result.push(...preGroups);
   result.push(...buckets);
   return result;
 };
@@ -4351,7 +4389,7 @@ const extractDeliverablesForTurn = (ws, turn, filesData, previewLookup) => {
     seen.add(f.key);
     out.push(f);
   };
-  // 1. Files created/edited in this turn's tool steps
+  // 1. Files created/edited in this turn's tool steps (ignore hidden temp helper scripts like .verify-*.cjs)
   if (Array.isArray(turn.items)) {
     for (const it of turn.items) {
       if (activityKindOf(it) !== 'edit') continue;
@@ -4359,10 +4397,12 @@ const extractDeliverablesForTurn = (ws, turn, filesData, previewLookup) => {
       for (const f of files) {
         if (!f || !f.path) continue;
         const norm = normalizeFilePreviewKey(f.path, ws);
+        const baseName = baseNameOf(norm.displayPath) || norm.displayPath;
+        if (/^\.(?:verify|dump|tmp)/i.test(baseName)) continue;
         const existing = filesData && filesData.byKey.get(norm.key);
         pushFile(existing || {
           key: norm.key,
-          name: baseNameOf(norm.displayPath) || norm.displayPath,
+          name: baseName,
           displayPath: norm.displayPath,
           rawPath: norm.rawPath,
           kind: detectPreviewKind(norm.displayPath),
@@ -4372,14 +4412,13 @@ const extractDeliverablesForTurn = (ws, turn, filesData, previewLookup) => {
       }
     }
   }
-  // 2. Explicit browser-mirrored deliverable footer line (e.g. "交付文件：`foo.html`") only —
-  // never scrape casual filename mentions from general prose discussion.
+  // 2. Explicit browser-mirrored deliverable footer appended at the very end of assistantText only —
+  // never match mid-paragraph prose mentions of "交付文件：".
   const text = String(turn.assistantText || '');
   if (text) {
-    const explicitLineRe = /(?:^|\n)\s*交付文件[：:]\s*([^\n]+)/g;
-    let lineMatch;
-    while ((lineMatch = explicitLineRe.exec(text)) !== null) {
-      const lineBody = lineMatch[1] || '';
+    const trailingMatch = text.match(/\n\n交付文件[：:]\s*([^\n]+)\s*$/);
+    if (trailingMatch) {
+      const lineBody = trailingMatch[1] || '';
       const chipRe = /`([^`\n]+\.(?:html?|md|markdown|tsx?|jsx?|css|json|py|sql|ya?ml|txt|csv|svg|pdf|docx?|xlsx?|pptx?))`/gi;
       let m;
       while ((m = chipRe.exec(lineBody)) !== null) {

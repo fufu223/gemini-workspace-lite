@@ -41,7 +41,7 @@ It is also built for developers who need a low-overhead local MCP service for se
 - **Single process, no Docker dependency**: One Node.js process hosts the MCP gateway and local console and manages one `cloudflared` child process. It uses built-in `node:sqlite` and needs no WSL, Electron shell, or external database.
 - **Multiple workspaces on one port**: Every workspace shares `127.0.0.1:7676` and is routed by the request `Host` header plus optional `aliasHosts`. Adding, editing, starting, or stopping a workspace never restarts the tunnel.
 - **Complete MCP toolset**: 16 Gemini-safe tools covering file editing, command execution, cross-session background jobs, batch reading/editing/checks, Code Mode, and task handoff.
-- **Real-time local console**: A zero-build native single-page app with SSE updates, activity filtering and expansion, skill toggles, account aliases, archived task restore, write-lease release, and redacted diagnostics export.
+- **Real-time local console (Codex-style stream & on-demand inspector)**: A zero-build native single-page app using SSE with `rAF` coalescing and in-place DOM patching to prevent flicker or animation resets. Paired with the optional read-only browser mirror extension (`extension/`), each turn isolates its own thinking, tool calls, and deliverables: active turns stream live with warm wave-dot indicators and automatically collapse into a single `Worked Xm >` summary once completed, with an on-demand right inspector for explicit subagents and lossless sandboxed HTML / Markdown / code / Diff previews.
 - **Configurable security boundaries**: Path Jail, read-only mode, OAuth `clientId`-scoped write leases, console Host/Origin validation, and redaction for logs and diagnostics.
 - **Windows-ready operations**: `start.bat`, a single-instance lock, tunnel slot helper, desktop shortcut and tray scripts, and a migration helper for existing Docker data.
 
@@ -91,7 +91,7 @@ pnpm run build
 pnpm test
 ```
 
-Expected result: the build succeeds and all tests pass (currently 10 tests covering end-to-end flows, security isolation, and operational scripts).
+Expected result: the build succeeds and all tests pass (currently 31 tests covering end-to-end flows, browser mirror sync, subagent isolation, security boundaries, and operational scripts).
 
 ### 2. Configure a Cloudflare Named Tunnel
 
@@ -140,7 +140,9 @@ The console provides:
 - Workspace status, active MCP sessions, task progress, and handoff summaries.
 - Start / stop / edit / delete workspaces, alias subdomains, read-only mode, Code Mode, and skill directories.
 - One-click copy of the MCP URL, Owner password, and resume prompt. The Owner password is masked by default and can be revealed before copying.
-- Activity filtering by status, tool, or keyword, with expandable output tails for individual tool calls.
+- Codex-style per-turn activity stream: active turns expand thinking and tool steps live (with GPU wave-dot indicators and in-place DOM patching), then automatically fold into a compact `Worked Xm >` toggle on completion so the final answer stays in focus.
+- Per-turn deliverable cards appear only when files are actually created/edited in that turn (or explicitly emitted as deliverables), opening on demand in the right inspector with lossless HTML sandbox, Markdown, code, and Diff previews; explicit subagent threads appear in the same inspector without false positives from rotating MCP sessions.
+- Optional local read-only browser mirror extension (`extension/`, passive DOM read only, never touches cookies) to stream Gemini Web thoughts and answers with automatic end-of-turn settlement.
 - Archiving the current task into history and restoring an archived task later.
 - Per-`clientId` account aliases and manual release of the current write lease.
 - Tunnel start / stop, recent tunnel logs, and **Stop All and Exit** to shut everything down together.

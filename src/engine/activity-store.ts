@@ -1288,8 +1288,42 @@ export class ActivityStore {
       }
     }
 
+    // Guard against Gemini web virtual scrolling dropping older top turns from the DOM
+    // and shifting all remaining turn_index values left by N.
+    let turnIndexOffset = 0;
+    if (incomingTurns.length > 0) {
+      const existingRows = this.listMirrorTurnsByThreadStmt.all(threadRow.id, MAX_MIRROR_TURNS_PER_SYNC) as Array<{
+        turn_index: number;
+        user_text: string;
+      }>;
+      const first = incomingTurns[0];
+      const firstUser = first.userText.trim();
+      if (firstUser && existingRows.length > 0) {
+        const directRow = existingRows.find((r) => Number(r.turn_index) === first.turnIndex);
+        if (!directRow || String(directRow.user_text ?? "").trim() !== firstUser) {
+          const shiftedMatch = existingRows.find((r) => {
+            const idx = Number(r.turn_index);
+            if (idx <= first.turnIndex) return false;
+            if (String(r.user_text ?? "").trim() !== firstUser) return false;
+            if (incomingTurns.length > 1) {
+              const secondUser = incomingTurns[1].userText.trim();
+              const nextExisting = existingRows.find((e) => Number(e.turn_index) === idx + 1);
+              if (nextExisting && secondUser && String(nextExisting.user_text ?? "").trim() !== secondUser) {
+                return false;
+              }
+            }
+            return true;
+          });
+          if (shiftedMatch) {
+            turnIndexOffset = Number(shiftedMatch.turn_index) - first.turnIndex;
+          }
+        }
+      }
+    }
+
     for (const turn of incomingTurns) {
-      const existing = this.getMirrorTurnStmt.get(cleanWebChatId, turn.turnIndex) as
+      const effectiveIndex = turn.turnIndex + turnIndexOffset;
+      const existing = this.getMirrorTurnStmt.get(cleanWebChatId, effectiveIndex) as
         | {
             thread_id: string;
             user_text: string;
@@ -1310,7 +1344,7 @@ export class ActivityStore {
         this.upsertMirrorTurnStmt.run(
           threadRow.id,
           cleanWebChatId,
-          turn.turnIndex,
+          effectiveIndex,
           turn.userText,
           turn.thoughtsText,
           turn.assistantText,

@@ -4,6 +4,25 @@ All notable changes to **Gemini Workspace Lite** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Codex-style collapsed turn work summary**: Merges per-turn thinking and tool steps into a unified `.work-fold` that stays open while active and automatically collapses into a single `已工作 Xm · 思考 + N 步 >` line upon completion so final results stay cleanly focused.
+- **Warm Parchment Wave Dots waiting states & anti-jank rendering**: Replaces harsh blinking cursors with GPU-composited `.wave-dots` + shimmer indicators across all 4 waiting-for-session states, backed by `patchStreamPaneInPlace` / `patchTurnBlockInPlace` in-place DOM diffing, `requestAnimationFrame` SSE coalescing, and `.turn-block` `content-visibility: auto`.
+- **On-demand Right Inspector & lossless HTML sandbox preview**: Unified right inspector switching between explicit `子代理` details and `文件预览` (HTML sandbox via `/api/workspaces/:id/preview-asset/*?sandbox=1`, Markdown, code, Diff) with per-tab close buttons and multi-repo relative path resolution.
+- **Read-only browser mirror extension (`extension/`)**: Passive MV3 extension syncing Gemini Web turns to the local console over loopback with per-install token auth and secret redaction.
+
+### Fixed
+
+- **Stuck "正在回复" indicator**: Narrowed `extension/content.js` streaming detection to actual content changes and visible Stop buttons (plus completed-response action-bar detection), reduced backend `MIRROR_STREAMING_STALE_MS` to `20s`, and added a `14s` frontend stale-stream guard + settlement timer.
+- **Per-turn isolation & false deliverable cards**: Rewrote `buildHybridTurns` to group MCP tool calls into chronological turn groups and assign them monotonically forward (eliminating reverse prompt-stealing and cross-turn bleed), added backend `turnIndexOffset` calibration against Gemini Web virtual-scroll index shifts, and restricted deliverable cards to real per-turn file edits and trailing explicit deliverable lines.
+- **False-positive subagent panels**: Removed heuristic subagent guessing from rotating MCP `sessionId`s; subagent UI now renders strictly for explicit backend `kind === "subagent"` threads.
+
+### Verified
+
+- `npm run typecheck`, `npm run build`, `npm test` (**31/31 passing**), `node --check extension/content.js`, and headless Edge live console E2E checks (0 console/page errors).
+
 ## [1.0.0] - 2026-12-28
 
 ### Added

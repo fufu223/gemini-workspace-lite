@@ -1,6 +1,6 @@
 # Gemini Workspace Lite — DESIGN.md（设计契约）
 
-> 版本：v1.0.0 · 细粒度租约 / 多账户看板 / 反重力风格调用链路 · 2026-12-30  
+> 版本：v1.0.0+ · Codex 折叠对话流 / 按需右侧检查器 / 细粒度租约 / 多账户看板 · 2027-01-02  
 > 使用与部署文档：[README.md](README.md) · [English](README.en.md)  
 > 拍板预览：[B 方案定稿预览](docs/ui-redesign/preview/design-preview.html)  
 > 定稿方向：**B · 柔光工坊（Lumen Atelier）**。A / C 仅保留作历史参考，不进入正式实现。
@@ -112,7 +112,7 @@ v1.0.0 控制台 API 契约：
 | 新增工作区 | `open-add` → `add-workspace` | 表单无端口字段；必填名称、Windows 绝对路径、主公网子域；校验 `host` 与 `aliasHosts` 格式、跨工作区重复与路径重复 |
 | 编辑工作区 | `save-edit` | 同新增校验；路径 / 主域 / 别名子域不得与其他工作区冲突 |
 | 删除工作区 | `confirm-delete` | 二次确认；移除配置与路由；不删除业务仓库文件 |
-| 浏览器镜像与 Codex 混合舞台 | `open-mirror-setup` → `toggle-mirror-token` / `copy-mirror-token` / `copy-mirror-url` / `copy-mirror-ext-dir` / `rotate-mirror-token`、`toggle-stream-outputs` | 活动页右上角及首页连接卡提供「浏览器镜像」抽屉入口，按需读取本机 `GET /api/mirror/token`（支持显隐、复制、轮换及复制 `extension` 目录路径）；右侧流式舞台支持将 `mirrorTurns` 与 MCP `activities` 按轮融合渲染（原话气泡 → 折叠思考过程 → MCP 工具步骤与可切换的内联 Diff/终端输出 → 安全 Markdown 最终回答 + 代码块复制 + 流式光标） |
+| 浏览器镜像与 Codex 混合舞台 | `open-mirror-setup`、`toggle-work-fold`、`open-file-preview`、`open-subagent`、`toggle-stream-outputs` | 活动页及侧边栏底部提供「浏览器镜像」抽屉入口，按需读取本机 `GET /api/mirror/token`；右侧流式舞台将 `mirrorTurns` 与 MCP `activities` 按回合严格单调隔离融合，服务端通过 `turnIndexOffset` 防止网页虚拟滚动导致旧轮下标漂移；进行中采用「温润三点」等待动效与 `patchStreamPaneInPlace` 就地 DOM 差分（不重置动画、不卡顿），完成后自动合并折叠为单行 `已工作 Xm · 思考 + N 步 >`；仅本轮真实修改文件或末尾显式产物行展示交付卡片；子代理仅展示显式 `kind==="subagent"` 线程；右侧检查器按需切换子代理详情与无损 HTML 沙盒 / Markdown / 代码 / Diff 文件预览 |
 | 状态演示 | `cycle-phase` | 正式版由服务端事件驱动文案，不伪造进度 |
 
 **版本约束（v1.0.0 定稿）**
@@ -124,12 +124,13 @@ v1.0.0 控制台 API 契约：
 - 诊断包与任何 API（除本地回环按需读取的 `/api/workspaces/:id/owner-password` 与 `/api/mirror/token` 外）不得包含 `ownerToken`、`mirrorToken`、`consoleAuthToken` 或任何凭据。
 - THINKING ORBIT 圆环必须由 `progress` 驱动，环心显示活跃会话数，环底显示服务端自动兜底摘要；运行中的后台任务单独显示「后台任务 N 个运行中」，不与活跃会话混算。
 
-### 0.4 回归验证命令与当前证据（v1.0.0 · 2026-12-30）
+### 0.4 回归验证命令与当前证据（2027-01-02）
 
-- **正式实现验证（本轮改造后复跑，Node `v22.23.4`）**：
+- **正式实现验证（本轮改造后复跑）**：
   - `npm run typecheck`（`tsc -p tsconfig.json --noEmit`）→ 通过（exit 0）。
   - `npm run build`（`tsc -p tsconfig.json`）→ 构建通过（exit 0）。
-  - `npm test` → **26 pass / 0 fail / 8 suites**。
+  - `npm test` → **31 pass / 0 fail**（覆盖端到端、多子代理、浏览器镜像、HTML 沙盒预览、路径级租约、安全边界与运维脚本）。
+  - `node --check extension/content.js` 与 `public/index.html` 内联 JS 语法校验 → 均通过；无头 Edge 实机访问 `http://127.0.0.1:17890/` 验证 Codex 折叠态、就地 DOM 差分、多轮隔离与 0 控制台/运行时错误。
   - 测试覆盖（在原有 17 项基础上新增 P0/P1/P2 验收）：Host 路由与 `/web` 阻断、16 工具 schema（含 8 个工具的 `intent` 可选字段）、中文输出与后台任务接管、工作区别名 / 会话名册与别名、CRUD 校验、SSE 初始状态与双阶段 `start`/`finish` 事件、活动摘要与活动历史、大参数结构化截断与历史脏数据兜底、已停工作区遗留 `RUNNING` 任务映射、已停快照历史 `accountSummaries`、Path Jail（含 agy-fast spill 目录）/ 只读 / Code Mode 去 `fetch`、路径级多租约（不同文件并发、同文件冲突文案、workspace 互斥、单路径/clientId/全量释放、`save_handoff` 与末会话关闭自动释放、只读命令/dryRun/只读 execute 不抢锁、execute 写文件按路径抢锁）、命令意图分类、OAuth `account_label` 持久化与热更新、`shortClientId` 防撞名、多账户状态/实时工具/持有租约聚合、任意 `clientId` 改名不重启、结构化 Diff 脱敏、Code Mode 子调用 `parentCallId` 落库、旧 SQLite 幂等迁移、脱敏、单实例锁与隧道槽位脚本 dry-run。
 - **浏览器验证（Headless Chrome 159，真实 SSE 服务）**：
   - 桌面 1440×900 与移动端 390×844：工作区首页、活动页、账户看板、编辑 Diff 展开均无横向溢出；控制台无 JS 报错/异常。
